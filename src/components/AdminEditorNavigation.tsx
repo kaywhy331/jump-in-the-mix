@@ -9,7 +9,7 @@ function reveal(id: string) {
   if (details) details.open = true;
   target.tabIndex = -1;
   target.focus({ preventScroll: true });
-  target.scrollIntoView({ block: "start", behavior: "smooth" });
+  target.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
 }
 export function AdminEditorNavigation({ prefix }: { prefix: string }) {
   useEffect(() => { if (window.location.hash.startsWith(`#${prefix}-`)) reveal(window.location.hash.slice(1)); }, [prefix]);
