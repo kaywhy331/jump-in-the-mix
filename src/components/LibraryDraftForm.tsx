@@ -36,7 +36,7 @@ export function LibraryDraftForm({ id, revision, content, returnTo = "/admin/tem
     const target = form.current?.querySelectorAll<HTMLElement>(`[name="${problem.name}"]`)[problem.index ?? 0];
     if (!target) return;
     const panel = target.closest("details"); if (panel) { panel.open = true; if (problem.index !== undefined) setExpanded(problem.index); }
-    requestAnimationFrame(() => { target.focus(); target.scrollIntoView({ block: "center", behavior: "smooth" }); });
+    requestAnimationFrame(() => { target.focus(); target.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" }); });
   }
   return <form ref={form} action={action} className="admin-template-editor-form" onInvalid={event => { const panel = (event.target as HTMLElement).closest("details"); if (panel) { panel.open = true; const first = form.current?.querySelector(":invalid"); if (first === event.target) setExpanded(Number(panel.dataset.beat)); } }}>
     <input type="hidden" name="sharedMixId" value={id ?? ""} /><input type="hidden" name="sourceMixId" value={sourceKey === "new" ? "" : sourceKey} /><input type="hidden" name="revision" value={draft.value.revision} /><input type="hidden" name="returnTo" value={returnTo} />
