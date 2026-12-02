@@ -1,0 +1,153 @@
+import { readFile } from "node:fs/promises";
+import { build } from "esbuild";
+import { expect, test, type Page } from "@playwright/test";
+
+// Exercise the real wizard and parsers with synthetic responses; no account or database writes.
+let bundle: string;
+let css: string;
+const origin = "http://contact-import.test";
+const csv = "Name,Email\nSynthetic Example,synthetic@example.test";
+const vcard = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Synthetic Example\r\nEMAIL:synthetic@example.test\r\nEND:VCARD";
+const png = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
+const message = "This file is not supported. Choose a CSV or vCard file (.csv, .vcf, or .vcard).";
+
+test.beforeAll(async () => {
+  const result = await build({
+    stdin: {
+      contents: `import React from "react";
+import { createRoot } from "react-dom/client";
+import { ContactImportWizardV2 } from "./src/components/ContactImportWizardV2";
+import "./src/styles/index.css";
+window.fileReads = 0;
+const read = File.prototype.text;
+File.prototype.text = function() { window.fileReads++; return read.call(this); };
+createRoot(document.getElementById("fixture")).render(<ContactImportWizardV2 groups={[]} customFields={[]} dateTypes={[]} initialUsage={{ activeContacts: 0, contactLimit: 5000, remainingContacts: 5000 }} />);`,
+      resolveDir: process.cwd(), loader: "tsx"
+    },
+    outfile: "contact-import-fixture.js", bundle: true, write: false,
+    platform: "browser", format: "iife", jsx: "automatic",
+    define: { "process.env.NODE_ENV": '"production"' },
+    plugins: [{ name: "fixture-navigation", setup(build) {
+      build.onResolve({ filter: /^next\/link$/ }, () => ({ path: "link", namespace: "fixture" }));
+      build.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({ contents: 'import React from "react"; export default function Link(props) { return React.createElement("a", props); }', loader: "js", resolveDir: process.cwd() }));
+    } }]
+  });
+  bundle = result.outputFiles.find(file => file.path.endsWith(".js"))!.text;
+  css = result.outputFiles.find(file => file.path.endsWith(".css"))!.text;
+  for (const [index, weight] of [400, 500, 600, 700].entries()) {
+    const font = await readFile(`src/app/fonts/instrument-sans${index ? `-${index}` : ""}.ttf`);
+    css += `@font-face{font-family:uiFont;src:url(data:font/ttf;base64,${font.toString("base64")});font-weight:${weight};}`;
+  }
+  css += ":root{--font-instrument:uiFont;--font-instrument-emphasis:uiFont;}";
+});
+
+async function openWizard(page: Page) {
+  const requests: Array<{ mode: string; records?: Array<{ displayName: string }> }> = [];
+  await page.route(`${origin}/api/contacts/import`, async route => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { batches: [] } });
+    const payload = route.request().postDataJSON();
+    requests.push(payload);
+    await route.fulfill({ json: { matches: payload.records.map((record: { rowId: string }) => ({ rowId: record.rowId, kind: "NONE", candidates: [] })), usage: { activeContacts: 0, contactLimit: 5000, remainingContacts: 5000 } } });
+  });
+  await page.route(`${origin}/fixture`, route => route.fulfill({ contentType: "text/html", body: `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Import Contacts</title><style>${css}</style></head><body><main style="max-width:1040px;margin:auto;padding:16px"><h1>Import Contacts</h1><div id="fixture"></div></main><script>${bundle}</script></body></html>` }));
+  await page.goto(`${origin}/fixture`);
+  await expect(page.getByRole("heading", { name: "Choose a Contact file" })).toBeVisible();
+  return requests;
+}
+
+async function expectRejected(page: Page) {
+  await expect(page.getByRole("alert")).toHaveText(message);
+  await expect(page.getByRole("heading", { name: "Choose a Contact file" })).toBeVisible();
+  await expect(page.getByText("Review or adjust field mapping")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Review issues" })).toHaveCount(0);
+  await expect(page.locator('input[type="file"]')).toBeEnabled();
+}
+
+test("picker rejects PNG and binary files before reading or mapping, then recovers", async ({ page }) => {
+  const requests = await openWizard(page);
+  const input = page.locator('input[type="file"]');
+  for (const file of [
+    { name: "synthetic.png", mimeType: "image/png", buffer: png },
+    { name: "synthetic.bin", mimeType: "application/octet-stream", buffer: Buffer.from([0, 1, 2, 10, 65, 10, 66]) },
+    { name: "synthetic.png", mimeType: "text/csv", buffer: Buffer.from(csv) }
+  ]) {
+    await input.setInputFiles(file);
+    await expectRejected(page);
+    await expect(input).toHaveValue("");
+  }
+  expect(await page.evaluate(() => (window as Window & { fileReads?: number }).fileReads)).toBe(0);
+  expect(requests).toEqual([]);
+  await input.setInputFiles({ name: "contacts.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await expect(page.getByRole("heading", { name: "Review issues" })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(requests).toHaveLength(1);
+  expect(requests[0].records?.[0].displayName).toBe("Synthetic Example");
+});
+
+test("binary contents with a CSV extension never reach mapping or matching", async ({ page }) => {
+  const requests = await openWizard(page);
+  await page.locator('input[type="file"]').setInputFiles({ name: "disguised.csv", mimeType: "text/csv", buffer: png });
+  await expectRejected(page);
+  expect(requests).toEqual([]);
+  // The corrected export can keep the same filename after a rejection.
+  await page.locator('input[type="file"]').setInputFiles({ name: "disguised.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await expect(page.getByRole("heading", { name: "Review issues" })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(requests).toHaveLength(1);
+});
+
+test("dropping an unsupported file rejects it before reading and allows retry", async ({ page }) => {
+  const requests = await openWizard(page);
+  await page.locator(".import-drop-zone").evaluate((element, bytes) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([new Uint8Array(bytes)], "synthetic.png", { type: "image/png" }));
+    element.dispatchEvent(new DragEvent("drop", { dataTransfer: transfer, bubbles: true }));
+  }, [...png]);
+  await expectRejected(page);
+  expect(await page.evaluate(() => (window as Window & { fileReads?: number }).fileReads)).toBe(0);
+  expect(requests).toEqual([]);
+  await page.locator(".import-drop-zone").evaluate((element, contents) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([contents], "synthetic.vcf", { type: "text/vcard" }));
+    element.dispatchEvent(new DragEvent("drop", { dataTransfer: transfer, bubbles: true }));
+  }, vcard);
+  await expect(page.getByRole("heading", { name: "Review issues" })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+for (const [name, mimeType, contents] of [
+  ["contacts.CSV", "", csv],
+  ["contacts.csv", "application/vnd.ms-excel", csv],
+  ["contacts.csv", "application/octet-stream", csv],
+  ["contacts.VCF", "text/vcard", vcard],
+  ["contacts.vcard", "", vcard]
+]) {
+  test(`${name} with MIME ${mimeType || "missing"} reaches preview`, async ({ page }) => {
+    const requests = await openWizard(page);
+    await page.locator('input[type="file"]').setInputFiles({ name, mimeType, buffer: Buffer.from(contents) });
+    await expect(page.getByRole("heading", { name: "Review issues" })).toBeVisible();
+    await page.getByText("Review or adjust field mapping").click();
+    await expect(page.locator(".import-mapping-list")).toContainText("Synthetic Example");
+    expect(requests).toHaveLength(1);
+    expect(requests[0].mode).toBe("match");
+  });
+}
+
+for (const theme of ["light", "dark"]) {
+  test(`${theme} error stays readable on narrow screens at 200% text`, async ({ page }, testInfo) => {
+    await openWizard(page);
+    await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.locator('input[type="file"]').setInputFiles({ name: "synthetic.png", mimeType: "image/png", buffer: png });
+    await expectRejected(page);
+    await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    const notice = page.getByRole("alert");
+    const bounds = await notice.boundingBox();
+    expect(bounds!.x).toBeGreaterThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(320);
+    expect(await notice.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await page.locator('input[type="file"]').focus();
+    await expect(page.locator('input[type="file"]')).toBeFocused();
+    await page.screenshot({ path: testInfo.outputPath(`unsupported-${theme}-320-200.png`), fullPage: true });
+  });
+}

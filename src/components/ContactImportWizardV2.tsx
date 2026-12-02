@@ -16,6 +16,7 @@ import {
   encodeMappingTarget,
   guessImportMappings,
   parseContactFile,
+  validateContactFileName,
   type ImportColumnMapping,
   type ImportCommitResult,
   type ImportCustomFieldOption,
@@ -297,9 +298,12 @@ export function ContactImportWizardV2({
 
   const selectFile = async (file: File | null) => {
     if (!file) return;
+    // Allow choosing the same file again after correcting a rejected export.
+    if (fileInputRef.current) fileInputRef.current.value = "";
     setBusy(true);
     setError(null);
     try {
+      validateContactFileName(file.name);
       const parsed = parseContactFile(await file.text(), file.name);
       const guessed = guessImportMappings(parsed.headers, dateTypes, customFields);
       setTable(parsed);
