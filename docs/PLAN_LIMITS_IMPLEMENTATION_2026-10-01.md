@@ -10,7 +10,9 @@ Asked on 2026-09-30, while the limits work was paused, because automatic additio
 
 Earlier rules from the pricing decision, lines 18–21: a person counts once; a Mega-Mix counts as one Mix; stored contacts don't count until follow-up is on for them; reaching a limit stops new additions, never access to what the account already has.
 
-**Status:** pull request open; not released. The release (WF-06) needs the additive migration `20261001120000_plan_people`.
+> Historical implementation record. The October 1 deployment, verification and rollback context is superseded by [the November 5 release](PHONE_NAVIGATION_DAILY_REVIEW_RELEASE_2026-11-05.md), tag `prod-2026-11-05-dcdd969`. Kept as history; use current standards for operations.
+
+**Status:** released October 1, 2026. PR #109 merged as `6cf9ad6`, with the wording below approved as written ("merge 109", [O15](standards-audit-2026-09-28/OWNER_DECISIONS.md)). Deployed at 2026-10-01 17:28:53 UTC (annotated tag `prod-2026-10-01-6cf9ad6`, [release record](PLAN_LIMITS_BILLING_DELETION_RELEASE_2026-10-01.md)), including the additive migration `20261001120000_plan_people`. Billing was off at rollout, so limits were inactive.
 
 | Item | Value |
 | --- | --- |
@@ -54,7 +56,7 @@ A Mega-Mix counts as one. `ONE_TIME` and `STARTER` Mixes don't count. A Mix whos
 
 **Today.** A warning notice says how many people were skipped in the last week, the plan's people limit, and how to resume them, with a link to Plan and billing.
 
-## Wording for Kevin's approval (WF-03)
+## Wording approved October 1, 2026 (WF-03, O15)
 
 | Where | Text | Claim and proof |
 | --- | --- | --- |
@@ -65,17 +67,19 @@ A Mega-Mix counts as one. `ONE_TIME` and `STARTER` Mixes don't count. A Mix whos
 
 None of this is visible while billing is off.
 
-## Release notes
+## Historical release notes — October 1, 2026
 
 - The migration is additive: one table, two foreign keys that cascade, and one index. The previous release never reads the table. The worker fills it on its first pass.
 - **When billing is turned on**, `BILLING_ENABLED` and both Stripe secrets go on the worker as well as the web service (JITM-14 §2.31, `docs/BILLING.md`). Without them, the worker never limits automatic additions.
 
-## Known limits
+## Known limits recorded October 1, 2026
 
 - Changing a Mega-Mix's membership (`updateMegaMixPipeline`) can split it into separately counted Mixes without a check.
 - A ready-made Mix set up as active checks the count without the workspace lock, so two simultaneous setups could pass the limit by one.
 
-## Verification
+## Historical verification — October 1, 2026
+
+VERIFIED-DOC: the results below are retained from the implementation record; they were not rerun for the documentation restoration on December 2, 2026.
 
 - `tests/plan-limits.integration.test.ts`, 5 tests:
   - billing off counts everyone;
@@ -88,7 +92,7 @@ None of this is visible while billing is off.
   - the engine generates nothing for a skipped person, even on a filtered pass.
 - The full Vitest run found one real bug: a workflow start for another account's contact hit a foreign-key error in the reservation. Fixed by limiting reservations to the workspace's own contacts. `tests/contractor-journey.integration.test.ts` covers it.
 
-## NOT RUN
+## NOT RUN at implementation time
 
 - Browser tests and screenshots of the Today notice and the contact label. They only appear while billing is on.
 - A run with billing on in a deployed environment.
