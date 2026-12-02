@@ -122,8 +122,16 @@ test("polling pauses when hidden, stops after a minute and can resume manually",
   let checks = 0;
   const clockStart = new Date("2026-10-01T12:00:00Z");
   await page.clock.install({ time: clockStart });
-  await page.route(endpoint, route => { checks++; return route.fulfill({ json: { state: "preparing", observedAt: clockStart.toISOString() } }); });
   const notice = page.getByRole("complementary", { name: "Follow-up preparation" });
+  let verifyChecking = false;
+  await page.route(endpoint, async route => {
+    checks++;
+    if (verifyChecking) {
+      verifyChecking = false;
+      await expect(notice).toHaveAttribute("aria-busy", "true");
+    }
+    await route.fulfill({ json: { state: "preparing", observedAt: clockStart.toISOString() } });
+  });
   const failedChecks: string[] = [];
   page.on("requestfailed", request => {
     if (new URL(request.url()).pathname === "/api/follow-ups/preparation") failedChecks.push(request.failure()?.errorText ?? "Request failed");
@@ -133,18 +141,20 @@ test("polling pauses when hidden, stops after a minute and can resume manually",
     expect(response.status()).toBe(200);
     const body: unknown = await response.json();
     expect(await response.finished()).toBeNull();
-    // A routed request being counted does not mean fetch/json has settled.
-    // Let its continuation clear the 10-second abort timer before jumping time.
-    await page.clock.runFor(1);
     return body;
   };
   const checked = async (trigger: () => Promise<unknown>) => {
+    verifyChecking = true;
     expect(await responded(endpoint, trigger)).toMatchObject({ state: "preparing" });
+    // The response event and unchanged preparing text can precede the browser's
+    // body read. Wait until the component clears its request timeout as well.
+    await expect(notice).toHaveAttribute("aria-busy", "false");
     await expect(notice).toContainText("Preparing your follow-ups");
     expect(failedChecks).toEqual([]);
   };
   const accountChecked = async (trigger: () => Promise<unknown>) => {
     expect(await responded("**/api/auth/browser-context", trigger)).toMatchObject({ scope: expect.any(String) });
+    await page.clock.runFor(1);
     await expect(page.locator("html")).not.toHaveAttribute("data-browser-locked", "true");
   };
   await checked(() => page.goto(`/contacts/${contactId}`));
