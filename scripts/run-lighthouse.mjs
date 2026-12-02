@@ -153,9 +153,7 @@ async function digest(file) {
   return createHash("sha256").update(await readFile(file)).digest("hex");
 }
 
-async function main() {
-  const { values } = parseArgs({ options: { config: { type: "string", default: ".lighthouserc.cjs" } } });
-  const configPath = path.resolve(values.config);
+async function measure(configPath) {
   const config = require(configPath);
   const startedAt = new Date().toISOString();
   const outputDir = path.resolve(config.ci.upload.outputDir, startedAt.replace(/[:.]/g, "-") + `-${process.pid}`);
@@ -239,7 +237,80 @@ async function main() {
     for (const sample of route.samples) for (const warning of sample.warnings) console.warn(`${route.url}: ${warning}`);
   }
   for (const error of summary.errors) console.error(error);
-  process.exitCode = summary.exitCode;
+  return { outputDir, summary };
+}
+
+async function qualificationIdentity(configPath) {
+  const git = args => {
+    const result = spawnSync("git", args, { encoding: "utf8" });
+    if (result.status !== 0) throw new Error(`Cannot verify Lighthouse source: git ${args.join(" ")}`);
+    return result.stdout.trim();
+  };
+  if (git(["status", "--porcelain"])) throw new Error("Consecutive Lighthouse checks require a clean worktree");
+  return {
+    commit: git(["rev-parse", "HEAD"]),
+    configSha256: await digest(configPath),
+    runnerSha256: await digest(new URL(import.meta.url)),
+    lockSha256: await digest("package-lock.json"),
+    buildId: (await readFile(".next/BUILD_ID", "utf8")).trim()
+  };
+}
+
+// A qualification is a fixed sequence, never a retry-until-green loop. Keep
+// every attempted check and stop at the first failure, interruption or drift.
+export async function consecutiveChecks(count, { identity, check, record }) {
+  if (!Number.isSafeInteger(count) || count < 1) throw new Error("checks must be a positive integer");
+  const receipt = { requestedChecks: count, identity: await identity(), checks: [], complete: false, exitCode: 1 };
+  await record(receipt);
+  try {
+    for (let index = 0; index < count; index++) {
+      if (!isDeepStrictEqual(await identity(), receipt.identity)) throw new Error("Lighthouse source or build changed during consecutive checks");
+      const result = await check(index + 1);
+      receipt.checks.push({ check: index + 1, outputDir: result.outputDir,
+        exitCode: measurementExitCode(result.summary.exitCode, result.summary) });
+      await record(receipt);
+      if (!isDeepStrictEqual(await identity(), receipt.identity)) throw new Error("Lighthouse source or build changed during consecutive checks");
+      if (receipt.checks.at(-1).exitCode !== 0) return receipt;
+    }
+    receipt.complete = true;
+    receipt.exitCode = 0;
+  } catch (error) {
+    receipt.error = error.message;
+  } finally {
+    await record(receipt);
+  }
+  return receipt;
+}
+
+async function main() {
+  const { values } = parseArgs({ options: {
+    config: { type: "string", default: ".lighthouserc.cjs" },
+    checks: { type: "string", default: "1" }
+  } });
+  const checks = Number(values.checks);
+  if (!/^\d+$/.test(values.checks) || !Number.isSafeInteger(checks) || checks < 1) {
+    throw new Error("--checks must be a positive integer");
+  }
+  const configPath = path.resolve(values.config);
+  if (checks === 1) {
+    process.exitCode = (await measure(configPath)).summary.exitCode;
+    return;
+  }
+  const config = require(configPath);
+  const seriesDir = path.resolve(config.ci.upload.outputDir, `series-${new Date().toISOString().replace(/[:.]/g, "-")}-${process.pid}`);
+  await mkdir(seriesDir, { recursive: true });
+  console.log(`Consecutive Lighthouse evidence: ${seriesDir}`);
+  const receipt = await consecutiveChecks(checks, {
+    identity: () => qualificationIdentity(configPath),
+    check: async index => {
+      console.log(`Lighthouse check ${index}/${checks}`);
+      return measure(configPath);
+    },
+    record: receipt => writeFile(path.join(seriesDir, "series.json"), JSON.stringify(receipt, null, 2) + "\n")
+  });
+  if (receipt.error) console.error(receipt.error);
+  console.log(`${receipt.checks.filter(check => check.exitCode === 0).length}/${checks} consecutive checks passed; complete: ${receipt.complete}`);
+  process.exitCode = receipt.exitCode;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
