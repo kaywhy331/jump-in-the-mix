@@ -218,7 +218,20 @@ export function parseVcardDeviceContacts(text: string): DeviceContactInput[] {
   })).filter((contact) => [...contact.names, contact.company ?? "", ...contact.emails, ...contact.phones].some((value) => value.trim()));
 }
 
+const UNSUPPORTED_CONTACT_FILE = "This file is not supported. Choose a CSV or vCard file (.csv, .vcf, or .vcard).";
+
+export function validateContactFileName(fileName: string): void {
+  if (!/\.(csv|vcf|vcard)$/i.test(fileName)) throw new Error(UNSUPPORTED_CONTACT_FILE);
+}
+
 export function parseContactFile(text: string, fileName: string): ParsedImportTable {
+  validateContactFileName(fileName);
+  // A supported extension can still hide binary data. Keep CSV tabs/newlines and
+  // Unicode text, but reject binary controls, decoding failures and PDF headers
+  // before either parser can turn them into columns or contact cards.
+  if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\uFFFD]/.test(text) || /^\s*%PDF-/.test(text)) {
+    throw new Error(UNSUPPORTED_CONTACT_FILE);
+  }
   const lowerName = fileName.toLowerCase();
   if (lowerName.endsWith(".vcf") || lowerName.endsWith(".vcard") || /BEGIN:VCARD/i.test(text)) return parseVcfText(text, fileName);
   return parseCsvText(text, fileName);
