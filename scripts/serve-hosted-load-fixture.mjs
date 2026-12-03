@@ -30,6 +30,7 @@ async function main() {
   const cleanupProgress = phase => emit({ event: 'cleanup-progress', id: plan.id, phase });
   const owner = new Client({ connectionString: plan.sourceUrl, connectionTimeoutMillis: 5000, query_timeout: 30000 });
   const abort = new AbortController(), log = await open(join(output, 'process.log'), 'wx', 0o600);
+  const canceled = new Promise(resolveCanceled => abort.signal.addEventListener('abort', () => resolveCanceled(null), { once: true }));
   let db, web, webExit, createdDatabase = false, createdRole = false, closing = false, input, timer, phase = 'source-preflight';
   const checkCanceled = () => { if (closing) throw new Error('Qualification canceled.'); };
   const stopWeb = async (signal = 'SIGTERM') => {
@@ -65,6 +66,14 @@ async function main() {
       jobs: (await db.query('SELECT count(*)::int AS total, count(*) FILTER (WHERE "completedAt" IS NOT NULL)::int AS completed, count(*) FILTER (WHERE "failedAt" IS NOT NULL)::int AS failed, count(*) FILTER (WHERE "lockedAt" IS NOT NULL AND "completedAt" IS NULL AND "failedAt" IS NULL)::int AS running FROM "Job"')).rows[0],
       imports: (await db.query('SELECT status,count(*)::int AS batches FROM "ContactImportBatch" GROUP BY status')).rows,
       contacts: (await db.query('SELECT count(*)::int AS total FROM "Contact"')).rows[0].total };
+  }
+  async function observeSnapshot() {
+    if (closing) return;
+    // Observations must not hold cancellation behind a slow or locked query.
+    // Cleanup closes db and interrupts any pending query; Promise.race also
+    // handles that query's eventual rejection after cancellation wins.
+    const observation = await Promise.race([snapshot(), canceled]);
+    if (observation && !closing) emit(observation);
   }
   try {
     await owner.connect();
@@ -105,14 +114,14 @@ async function main() {
     const readyMs = await startWeb();
     emit({ event: 'ready', id: plan.id, buildId: (await readFile('.next/BUILD_ID', 'utf8')).trim(), commit: process.env.RENDER_GIT_COMMIT ?? null, readyMs, profile: plan.profile, fixtureRoleRestricted: scope.ready, sourceCustomerReadDenied: true });
     phase = 'observations';
-    emit(await snapshot());
+    await observeSnapshot();
     // SIGTERM can arrive after readiness while snapshot() is awaiting I/O.
     // No readline interface exists yet for cancel() to close in that window.
     if (closing) return;
     input = createInterface({ input: process.stdin, crlfDelay: Infinity });
     for await (const line of input) {
       if (closing || line === 'stop') break;
-      if (line === 'snapshot') emit(await snapshot());
+      if (line === 'snapshot') await observeSnapshot();
       else if (line === 'restart' || line === 'crash-restart') {
         await stopWeb(line === 'crash-restart' ? 'SIGKILL' : 'SIGTERM');
         emit({ event: 'restarted', id: plan.id, kind: line, readyMs: await startWeb() });

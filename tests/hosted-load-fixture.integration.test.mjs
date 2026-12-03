@@ -156,31 +156,54 @@ describe.skipIf(!local || process.env.RUN_HOSTED_LOAD_WEB_TESTS !== 'true').sequ
     expect(run.events.find(event => event.event === 'cleanup')).toMatchObject({ databaseRemoved: true, roleRemoved: true, credentialsRemoved: true });
     await removed(fixture.plan);
   }, 120000);
-  it('cleans up after controller cancellation', async () => {
+  it.each([
+    { when: 'at readiness', blockSnapshot: false },
+    { when: 'during a blocked snapshot', blockSnapshot: true }
+  ])('cleans up after controller cancellation ($when)', async ({ blockSnapshot }) => {
     // Cancellation needs real resources, not the larger import/load profile.
     // Use the minimum valid profile and retain the 90-second total budget.
     const fixture = await setup({ accounts: 2, contactsPerAccount: 100, historyPerContact: 1, mixesPerAccount: 2, beatsPerMix: 6 });
     const run = fixture.start();
-    // Cancel on the readiness event, while the initial snapshot may still be in
+    // The readiness case cancels while the initial snapshot may still be in
     // flight; polling first usually waits until the command loop is listening.
-    run.cancelOnReady = true;
+    run.cancelOnReady = !blockSnapshot;
     expect(await run.event('ready', 0, 60000)).toMatchObject({ id: fixture.plan.id, fixtureRoleRestricted: true, sourceCustomerReadDenied: true });
-    expect(await run.event('cleanup', 0, 20000)).toMatchObject({ id: fixture.plan.id, databaseRemoved: true, roleRemoved: true, credentialsRemoved: true });
-    expect(await run.exit(5000)).toEqual({ code: 0, signal: null });
-    expect(run.events.filter(event => event.event === 'cleanup-progress').map(event => event.phase)).toEqual([
-      'stop-web', 'close-database-connection', 'remove-database', 'remove-role', 'close-owner-and-log', 'remove-credentials'
-    ]);
-    expect(run.events.filter(event => event.event === 'cleanup')).toHaveLength(1);
-    expect(run.events.filter(event => event.event === 'failed')).toEqual([]);
-    for (const name of ['accounts.json', 'worker.json']) await expect(stat(join(fixture.output, name))).rejects.toMatchObject({ code: 'ENOENT' });
-    // Independently prove the child released its listening socket, too.
-    const releasedPort = createServer();
+    let blocker, snapshotCount;
     try {
-      await new Promise((resolve, reject) => { releasedPort.once('error', reject); releasedPort.listen(fixture.plan.port, '127.0.0.1', resolve); });
-    } finally {
-      if (releasedPort.listening) await new Promise(resolve => releasedPort.close(resolve));
-    }
-    await removed(fixture.plan);
+      if (blockSnapshot) {
+        await run.event('snapshot');
+        snapshotCount = run.events.filter(event => event.event === 'snapshot').length;
+        const target = new URL(fixture.plan.sourceUrl); target.pathname = `/${loadDatabaseName(fixture.plan.id)}`;
+        blocker = new Client({ connectionString: target.href });
+        // DROP DATABASE WITH (FORCE) deliberately disconnects this owned blocker.
+        blocker.on('error', () => {});
+        await blocker.connect();
+        await blocker.query('BEGIN');
+        await blocker.query('LOCK TABLE "Job" IN ACCESS EXCLUSIVE MODE');
+        run.child.stdin.write('snapshot\n');
+        // Prove cancellation interrupts an in-flight query, without timing sleeps.
+        await until(async () => (await owner.query(`SELECT 1 FROM pg_stat_activity
+          WHERE datname=$1 AND wait_event_type='Lock' AND query LIKE '%FROM "Job"%'`, [loadDatabaseName(fixture.plan.id)])).rowCount > 0, 5000);
+        expect(run.child.kill('SIGTERM')).toBe(true);
+      }
+      expect(await run.event('cleanup', 0, 20000)).toMatchObject({ id: fixture.plan.id, databaseRemoved: true, roleRemoved: true, credentialsRemoved: true });
+      expect(await run.exit(5000)).toEqual({ code: 0, signal: null });
+      expect(run.events.filter(event => event.event === 'cleanup-progress').map(event => event.phase)).toEqual([
+        'stop-web', 'close-database-connection', 'remove-database', 'remove-role', 'close-owner-and-log', 'remove-credentials'
+      ]);
+      expect(run.events.filter(event => event.event === 'cleanup')).toHaveLength(1);
+      expect(run.events.filter(event => event.event === 'failed')).toEqual([]);
+      if (blockSnapshot) expect(run.events.filter(event => event.event === 'snapshot')).toHaveLength(snapshotCount);
+      for (const name of ['accounts.json', 'worker.json']) await expect(stat(join(fixture.output, name))).rejects.toMatchObject({ code: 'ENOENT' });
+      // Independently prove the child released its listening socket, too.
+      const releasedPort = createServer();
+      try {
+        await new Promise((resolve, reject) => { releasedPort.once('error', reject); releasedPort.listen(fixture.plan.port, '127.0.0.1', resolve); });
+      } finally {
+        if (releasedPort.listening) await new Promise(resolve => releasedPort.close(resolve));
+      }
+      await removed(fixture.plan);
+    } finally { await blocker?.end(); }
   }, 90000);
   it('rejects a recovery-held source before creating fixtures', async () => {
     const fixture = await setup();
