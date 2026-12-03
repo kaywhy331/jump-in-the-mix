@@ -151,7 +151,7 @@ jobs:
           npm run validate:imports 2>&1 | tee import-validation.log
       - name: Upload import-boundary diagnostics
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: import-validation-diagnostics
           path: import-validation.log
@@ -163,7 +163,7 @@ jobs:
           npm run db:rehearse-migration 2>&1 | tee migration-rehearsal.log
       - name: Upload migration rehearsal diagnostics
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: migration-rehearsal-diagnostics
           path: migration-rehearsal.log
@@ -181,7 +181,7 @@ jobs:
         run: npm run scheduler:check
       - name: Upload TypeScript diagnostics
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: typecheck-diagnostics
           path: typecheck.log
@@ -199,7 +199,7 @@ jobs:
           npm test 2>&1 | tee test.log
       - name: Upload test diagnostics
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-diagnostics
           path: test.log
@@ -220,7 +220,7 @@ jobs:
           npm run build 2>&1 | tee build.log
       - name: Upload build diagnostics
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: build-diagnostics
           path: build.log
@@ -237,7 +237,7 @@ jobs:
           npm run db:rehearse-restore 2>&1 | tee backup-restore-rehearsal.log
       - name: Upload backup and restore diagnostics
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: backup-restore-diagnostics
           path: |
@@ -299,7 +299,7 @@ jobs:
           # retains owner access only until it exits; no role memberships carry it.
       - name: Upload authenticated load report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: authenticated-load-report
           path: customer-load-report.json
@@ -337,7 +337,7 @@ jobs:
           npm run test:e2e -- --config playwright.ci.config.ts 2>&1 | tee e2e.log
       - name: Upload browser diagnostics
         if: failure() || cancelled()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: browser-e2e-diagnostics
           path: |
@@ -393,7 +393,7 @@ jobs:
           npx playwright test e2e/staff-permissions.spec.ts e2e/waitlist-admin.spec.ts e2e/email-operations.spec.ts e2e/user-administration.spec.ts --project desktop-chromium 2>&1 | tee staff-waitlist-e2e.log
       - name: Upload staff and waitlist diagnostics
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: staff-waitlist-diagnostics
           path: |
@@ -413,7 +413,7 @@ jobs:
         # include-hidden-files, only lighthouse.log reached the artifact and a failed budget
         # could not be diagnosed from CI.
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lighthouse-diagnostics
           path: |
