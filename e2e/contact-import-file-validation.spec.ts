@@ -256,15 +256,15 @@ test("focus is not taken on first render", async ({ page }) => {
   expect(await focusedText(page)).toBe("");
 });
 
-/** The distinct positions the details panel's top passes through, frame by frame, while `act` runs and for 1 s after. */
+/** Observe real viewport movement, not scroll options or layout changes from opening the disclosure. */
 async function positionsDuring(page: Page, act: () => Promise<void>) {
-  await page.locator("details").first().evaluate(element => {
+  await page.evaluate(() => {
     (window as Window & { motion?: Promise<number[]> }).motion = new Promise(done => {
-      const tops: number[] = [], start = performance.now();
+      const positions: number[] = [window.scrollY], start = performance.now();
       const sample = () => {
-        const top = Math.round(element.getBoundingClientRect().top);
-        if (tops.at(-1) !== top) tops.push(top);
-        if (performance.now() - start < 1_000) requestAnimationFrame(sample); else done(tops);
+        const position = window.scrollY;
+        if (positions.at(-1) !== position) positions.push(position);
+        if (performance.now() - start < 1_000) requestAnimationFrame(sample); else done(positions);
       };
       requestAnimationFrame(sample);
     });
@@ -274,20 +274,45 @@ async function positionsDuring(page: Page, act: () => Promise<void>) {
 }
 const wide = { name: "contacts.csv", mimeType: "text/csv", buffer: Buffer.from(`Name,${"Notes,".repeat(14)}Extra\nSynthetic Example`) };
 
-for (const [motion, label] of [["reduce", "instantly"], ["no-preference", "smoothly"]] as const) {
-  test(`with ${motion === "reduce" ? "reduced motion" : "no motion preference"}, Check field mapping scrolls ${label} and focuses the first mapping`, async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: motion });
-    await page.setViewportSize({ width: 1000, height: 420 });
-    await openWizard(page);
-    await page.locator('input[type="file"]').setInputFiles(wide);
-    await expect(page.getByRole("heading", { name: "Review issues" })).toBeFocused();
-    const button = page.getByRole("button", { name: "Check field mapping" });
-    await button.evaluate(element => { element.scrollIntoView({ block: "start", behavior: "instant" }); scrollBy({ top: -10, behavior: "instant" }); });
-    expect(await page.locator("details").first().evaluate(element => element.getBoundingClientRect().top), "The panel starts below the top edge").toBeGreaterThan(40);
-    const tops = await positionsDuring(page, () => button.press("Enter"));
-    if (motion === "reduce") expect(tops, "The panel must arrive without intermediate frames").toHaveLength(2);
-    else expect(tops.length, "Without the preference the scroll stays smooth").toBeGreaterThan(2);
-    await expect(page.locator(".import-mapping-row select").first()).toBeFocused();
-    expect(await page.locator("details").first().evaluate(element => Math.abs(element.getBoundingClientRect().top))).toBeLessThan(2);
-  });
+for (const theme of ["light", "dark"] as const) {
+  for (const [motion, label] of [["reduce", "instantly"], ["no-preference", "smoothly"]] as const) {
+    test(`${theme}: with ${motion === "reduce" ? "reduced motion" : "no motion preference"}, Check field mapping scrolls ${label} and focuses the first mapping`, async ({ page }, testInfo) => {
+      // Change the preference after mounting too: the handler must use the current setting.
+      await page.emulateMedia({ reducedMotion: motion === "reduce" ? "no-preference" : "reduce", colorScheme: theme });
+      const width = testInfo.project.name === "mobile-chromium" ? 412 : 1000;
+      await page.setViewportSize({ width, height: 420 });
+      await openWizard(page);
+      await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+      await page.locator('input[type="file"]').setInputFiles(wide);
+      await expect(page.getByRole("heading", { name: "Review issues" })).toBeFocused();
+      await page.emulateMedia({ reducedMotion: motion });
+      const button = page.getByRole("button", { name: "Check field mapping" });
+      const details = page.locator("details").first();
+      const firstMapping = page.locator(".import-mapping-row select").first();
+      await expect(details).toHaveJSProperty("open", false);
+      for (const state of ["closed", "already-open", "reopened"]) {
+        if (state === "reopened") {
+          await details.locator("summary").press("Enter");
+          await expect(details).toHaveJSProperty("open", false);
+        }
+        // Focus first so Playwright's keyboard activation cannot add its own scroll during sampling.
+        await button.focus();
+        await button.evaluate(element => { element.scrollIntoView({ block: "start", behavior: "instant" }); scrollBy({ top: -10, behavior: "instant" }); });
+        expect(await details.evaluate(element => element.getBoundingClientRect().top), "The panel starts below the top edge").toBeGreaterThan(40);
+        const positions = await positionsDuring(page, () => page.keyboard.press("Enter"));
+        await testInfo.attach(`mapping-${theme}-${motion}-${state}-movement.json`, { body: JSON.stringify({ width, height: 420, positions }), contentType: "application/json" });
+        if (motion === "reduce") expect(positions, "The viewport must arrive without intermediate frames").toHaveLength(2);
+        else expect(positions.length, "Without the preference the scroll stays smooth").toBeGreaterThan(2);
+        expect(Math.abs(positions.at(-1)! - positions[0]), "The viewport actually moved").toBeGreaterThan(40);
+        await expect(details).toHaveJSProperty("open", true);
+        await expect(firstMapping).toBeFocused();
+        expect(await details.evaluate(element => Math.abs(element.getBoundingClientRect().top))).toBeLessThan(2);
+        if (motion === "reduce" && state === "closed") {
+          const path = testInfo.outputPath(`mapping-${theme}-${width}-reduced-motion.png`);
+          await page.screenshot({ path });
+          await testInfo.attach(`mapping-${theme}-reduced-motion`, { path, contentType: "image/png" });
+        }
+      }
+    });
+  }
 }
