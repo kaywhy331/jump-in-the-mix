@@ -38,31 +38,48 @@ jobs:
     timeout-minutes: 5
     outputs:
       docs_only: ${{ steps.classify.outputs.docs_only }}
+      lighthouse: ${{ steps.classify.outputs.lighthouse }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       # A pull request that changes only documentation (docs/** and *.md, except
       # .agents/** and docs/standards/**) skips the browser shards. Pushes run everything.
+      #
+      # Lighthouse (JITM-12 §2.10, public pages / and /for/*) runs on a pull request
+      # unless every changed file is one the build, the seeded server and the Lighthouse
+      # run never read: documentation, standards, agent skills, or the browser and unit
+      # test suites (e2e/**, tests/**). Anything else could reach those pages through a
+      # shared layout, component, style, asset, dependency or config, so it counts, and
+      # so does every file under src/ or public/, whatever its extension.
       - run: |
           set -euo pipefail
           docs_only=false
+          lighthouse=true
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
             changed="$(git diff --name-only --no-renames "$BASE_SHA...$HEAD_SHA")"
             printf 'Changed files:\n%s\n' "$changed"
             if [[ -n "$changed" ]]; then
               docs_only=true
+              lighthouse=false
               while IFS= read -r file; do
                 case "$file" in
                   .agents/*|docs/standards/*) docs_only=false ;;
                   docs/*|*.md) ;;
                   *) docs_only=false ;;
                 esac
+                case "$file" in
+                  src/*|public/*) lighthouse=true ;;
+                  .agents/*|docs/*|e2e/*|tests/*|*.md) ;;
+                  *) lighthouse=true ;;
+                esac
               done <<< "$changed"
             fi
           fi
           echo "docs_only=$docs_only"
+          echo "lighthouse=$lighthouse"
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+          echo "lighthouse=$lighthouse" >> "$GITHUB_OUTPUT"
         id: classify
         name: Classify the pull request's changed files
         env:
@@ -601,9 +618,9 @@ jobs:
 
   lighthouse:
     name: Mobile Lighthouse quality budgets
-    # Pushes to main and candidate/** only. JITM-12 §2.10 keeps it a tier-2 check for
-    # pull requests that change public pages.
-    if: github.event_name == 'push'
+    # Every push to main and candidate/**, and the pull requests the changes job selects.
+    needs: changes
+    if: needs.changes.outputs.lighthouse == 'true'
     # Lift this pin after upgrading to Playwright >=1.61, which supports Ubuntu 26.04.
     runs-on: ubuntu-24.04
     timeout-minutes: *job-timeout
@@ -738,8 +755,9 @@ jobs:
           }
           browser=success
           [[ "$EVENT_NAME" == "pull_request" && "$DOCS_ONLY" == "true" ]] && browser=skipped
-          lighthouse=skipped
-          [[ "$EVENT_NAME" == "push" ]] && lighthouse=success
+          # Only a pull request the changes job cleared of public-page files may skip it.
+          lighthouse=success
+          [[ "$EVENT_NAME" == "pull_request" && "$LIGHTHOUSE_SELECTED" == "false" ]] && lighthouse=skipped
           expect changes "$CHANGES" success
           expect checks "$CHECKS" success
           expect packaged "$PACKAGED" success
@@ -751,6 +769,7 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          LIGHTHOUSE_SELECTED: ${{ needs.changes.outputs.lighthouse }}
           CHANGES: ${{ needs.changes.result }}
           CHECKS: ${{ needs.checks.result }}
           PACKAGED: ${{ needs.packaged.result }}
