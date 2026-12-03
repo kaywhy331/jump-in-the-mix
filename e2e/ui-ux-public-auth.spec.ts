@@ -13,6 +13,21 @@ test("profession access links carry the demonstrated short example", async ({ pa
   await expect(page.locator('input[name="scenario"]')).toHaveValue(scenario);
 });
 
+// The page part of the tab title is the H1 in each state the page shows (JITM-10 §2.22, audit E-20).
+const TITLE_SUFFIX = " | Jump in the Mix";
+for (const [state, path, heading] of [
+  ["a reset link with a token", `/reset-password?token=${"a".repeat(43)}`, "Choose a new password"],
+  ["a reset link without a token", "/reset-password", "This reset link is incomplete"],
+  ["email verification", "/verify-email/pending", "Verify your email"]
+] as const) {
+  test(`the tab title reads the H1 for ${state}`, async ({ page }) => {
+    await page.goto(path);
+    const h1 = page.getByRole("heading", { level: 1 });
+    await expect(h1).toHaveText(heading);
+    await expect(page, `${path}: the page part of the title is the H1`).toHaveTitle(`${(await h1.textContent())!.trim()}${TITLE_SUFFIX}`);
+  });
+}
+
 test("sign-in preserves the requested page and retains email after validation", async ({ page }) => {
   test.skip(!(process.env.PLAYWRIGHT_BASE_URL ?? "").includes("127.0.0.1"), "Local synthetic member only");
   await page.goto("/contacts/demo_contact_sarah/edit");
