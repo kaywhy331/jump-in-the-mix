@@ -37,6 +37,7 @@ const sizes = [
   { width: 844, height: 390 }, { width: 844, height: 400 },
   { width: 844, height: 479 }, { width: 844, height: 480 }, { width: 844, height: 481 },
   { width: 667, height: 375 },
+  { width: 932, height: 430 },
   { width: 844, height: 900 }, { width: 320, height: 390 },
   { width: 390, height: 844 }, { width: 1440, height: 390 },
   { width: 767, height: 480 }, { width: 768, height: 480 },
@@ -104,6 +105,33 @@ async function enlargedText(page: Page, field: Locator, surface: string, project
     await capture(page, `${surface}-200percent`, theme, project);
     await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
     await expect(field).toHaveCSS("font-size", `${normalTextSize}px`);
+  }
+}
+
+for (const size of [{ width: 932, height: 430 }, { width: 1440, height: 390 }]) {
+  for (const theme of ["light", "dark"] as const) {
+    test(`Today review targets stay at least 44px at ${size.width}x${size.height} in ${theme}`, async ({ page }, info) => {
+      await page.setViewportSize(size);
+      await page.goto("/jumps");
+      await expect(page.getByRole("heading", { level: 1, name: "Today", exact: true })).toBeVisible();
+      await applyRenderedTheme(page, theme, size);
+      expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(info.project.name === "mobile-chromium");
+      await page.getByRole("button", { name: "Review message for Short screen person 2", exact: true }).click();
+      const review = page.locator(".follow-up-review-sheet[open]");
+      await expect.poll(() => review.evaluate(el => el.matches(":modal"))).toBe(true);
+      const measurements = [];
+      for (const name of ["Copy", "Mark sent for Short screen person 2", "Snooze", "Skip Beat"]) {
+        const button = review.getByRole("button", { name, exact: true });
+        await reachable(button);
+        const bounds = await button.boundingBox();
+        measurements.push({ name, width: bounds!.width, height: bounds!.height });
+        expect.soft(bounds!.width, `${name} width`).toBeGreaterThanOrEqual(44);
+        expect.soft(bounds!.height, `${name} height`).toBeGreaterThanOrEqual(44);
+      }
+      await noOverflow(page);
+      await capture(page, "today-review-targets", theme, info.project.name);
+      await info.attach("review-target-sizes", { body: JSON.stringify(measurements, null, 2), contentType: "application/json" });
+    });
   }
 }
 

@@ -190,6 +190,7 @@
   .today-page .follow-up-review-sheet:modal > .sheet-panel > .sheet-header > .icon-button { position: static; }
   .today-page .follow-up-review-sheet:modal .review-workspace { display: block; }
   .today-page .follow-up-review-sheet:modal .review-person-context { border-left: 0; padding-left: 0; }
+  .today-page .follow-up-review-sheet:modal .button { min-height: 44px; }
   .today-page .follow-up-review-sheet:modal .review-outcome-actions > .sheet-trigger,
   .today-page .follow-up-review-sheet:modal .review-outcome-actions > span:last-child { position: static; }
   .today-page .jump-primary-action > .sheet-trigger > .jump-channel-action { width: 44px; min-width: 44px; min-height: 44px; }
