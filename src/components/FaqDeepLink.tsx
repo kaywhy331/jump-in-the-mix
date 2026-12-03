@@ -25,13 +25,14 @@ export function FaqDeepLink() {
       const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
       if (!(link instanceof HTMLAnchorElement) || link.download || (link.target && link.target !== "_self")) return;
       if (link.origin !== location.origin || link.pathname !== location.pathname || link.search !== location.search) return;
-      if (!linkedAnswer(link.hash)) return;
-      const href = link.href;
-      // Next Link uses history without hashchange; an unchanged fragment also
-      // needs handling. Let navigation finish before placing scroll and focus.
+      const target = linkedAnswer(link.hash);
+      if (!target) return;
+      // Next Link can update history after this frame without hashchange.
+      // Open the clicked answer now, then place scroll and focus on that target.
+      target.open = true;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        if (location.href === href) revealCurrent();
+        if (target.isConnected) reveal(target);
       });
     };
     revealCurrent();

@@ -55,6 +55,16 @@ for (const theme of ["light", "dark"] as const) {
       await expectAnswer(page, "replies");
     });
 
+    test("the first FAQ answer link works from a fragment-free URL", async ({ page }) => {
+      await page.goto("/");
+      await page.getByRole("link", { name: "Questions", exact: true }).first().click();
+      await expect(page).toHaveURL(/\/faq$/);
+      await expect(page.locator(".public-faq details[open]")).toHaveCount(0);
+      await page.locator(".public-footer").getByRole("link", { name: "Your data", exact: true }).click();
+      await expect(page).toHaveURL(/\/faq#your-data$/);
+      await expectAnswer(page, "your-data");
+    });
+
     test("Next links work on the same page and when arriving from another route", async ({ page }) => {
       await page.goto("/faq#your-data");
       await expectAnswer(page, "your-data");
