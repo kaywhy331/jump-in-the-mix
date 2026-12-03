@@ -10,22 +10,27 @@ import { resetPasswordFormAction } from "@/lib/auth-actions";
 import type { FieldMessages } from "@/lib/field-validation";
 import { verifiedErrorMessage } from "@/lib/form-errors";
 
-export const metadata: Metadata = { title: "Choose a new password" };
+type SearchParams = { token?: string; error?: string; sig?: string };
+
+const resetToken = (params: SearchParams) => params.token?.trim() ?? "";
+/** Without a token the heading names that state (JITM-08 §2.39). It is also the document title (JITM-10 §2.22). */
+const pageName = (token: string) => token ? "Choose a new password" : "This reset link is incomplete";
+export async function generateMetadata({ searchParams }: { searchParams: Promise<SearchParams> }): Promise<Metadata> {
+  return { title: pageName(resetToken(await searchParams)) };
+}
 
 // The server's rule (password-policy.ts), said beside each field before sending.
 const NEW_PASSWORD: FieldMessages = { valueMissing: "Enter a new password.", tooShort: "Use a password with at least 12 characters." };
 const CONFIRM_PASSWORD: FieldMessages = { valueMissing: "Enter the new password again.", tooShort: "Use a password with at least 12 characters." };
 
-type SearchParams = { token?: string; error?: string; sig?: string };
-
 export default async function ResetPasswordPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
-  const token = params.token?.trim() ?? "";
+  const token = resetToken(params);
   const error = verifiedErrorMessage(params);
   return (
     <AuthCard>
         {/* Without a token the heading names that state and the one action is a new link (JITM-08 §2.39). */}
-        <h1>{token ? "Choose a new password" : "This reset link is incomplete"}</h1>
+        <h1>{pageName(token)}</h1>
         <p>{token ? "The reset link can be used once. Completing it signs out every existing session for the account." : "Open the full link from your reset email, or request a new one."}</p>
         {error && <Notice type="error">{error}</Notice>}
         {!token ? (

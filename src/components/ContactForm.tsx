@@ -6,7 +6,7 @@ import { VoiceNoteButton } from "@/components/VoiceNoteButton";
 import { saveContactFormAction, type ContactFormState } from "@/lib/contact-actions";
 import { UNCONFIRMED_SAVE, isNavigationSignal } from "@/lib/unconfirmed-save";
 import { customFieldPlaceholder } from "@/lib/contact-custom-fields";
-import { CONTACT_IDENTITY_MESSAGE, EMAIL_TYPE_MESSAGE, hasContactIdentity } from "@/lib/field-validation";
+import { CONTACT_IDENTITY_MESSAGE, EMAIL_TYPE_MESSAGE, contactNameTooLongMessage, contactNamesOf, contactNamesOverLimit, hasContactIdentity } from "@/lib/field-validation";
 import { FieldError, FieldErrorScope, useFieldValidation } from "@/components/FieldError";
 import { FormGuard } from "@/components/FormGuard";
 import { FormSubmitButton } from "@/components/FormSubmitButton";
@@ -106,8 +106,14 @@ export function ContactForm({
   }, {});
   const formRef = useRef<HTMLFormElement>(null);
   const errorRef = useRef<HTMLParagraphElement>(null);
-  // The server's rule, checked before sending: at least a name, company, email or phone (the server still checks).
-  const { validate, scope } = useFieldValidation(formRef, { check: (form): Record<string, string> => hasContactIdentity(new FormData(form)) ? {} : { firstName: CONTACT_IDENTITY_MESSAGE } });
+  // The server's rules, checked before sending (the server still checks): at least a name, company, email or phone, and
+  // names of 120 characters or fewer. On an edit, a longer name saved before the cap passes while unchanged (JITM-08 §2.50).
+  const { validate, scope } = useFieldValidation(formRef, { check: (form): Record<string, string> => {
+    const data = new FormData(form);
+    const found: Record<string, string> = hasContactIdentity(data) ? {} : { firstName: CONTACT_IDENTITY_MESSAGE };
+    for (const field of contactNamesOverLimit(contactNamesOf(data), mode === "edit" ? contact : undefined)) found[field] ??= contactNameTooLongMessage(field);
+    return found;
+  } });
   useEffect(() => {
     if (!result.error) return;
     // Focus the control the error belongs to (opening its disclosure), otherwise the message.
@@ -205,8 +211,8 @@ export function ContactForm({
             <legend className="form-required-note">Add at least one: name, company, phone or email.</legend>
             <div className="form-grid">
               <div className="field"><label htmlFor="firstName">First name</label><input id="firstName" name="firstName" autoComplete="given-name" defaultValue={contact?.firstName ?? ""} autoFocus {...invalid("firstName")} /><FieldError name="firstName" /></div>
-              <div className="field"><label htmlFor="lastName">Last name</label><input id="lastName" name="lastName" autoComplete="family-name" defaultValue={contact?.lastName ?? ""} /></div>
-              <div className="field full"><label htmlFor="company">Company</label><input id="company" name="company" autoComplete="organization" defaultValue={contact?.company ?? ""} /></div>
+              <div className="field"><label htmlFor="lastName">Last name</label><input id="lastName" name="lastName" autoComplete="family-name" defaultValue={contact?.lastName ?? ""} {...invalid("lastName")} /><FieldError name="lastName" /></div>
+              <div className="field full"><label htmlFor="company">Company</label><input id="company" name="company" autoComplete="organization" defaultValue={contact?.company ?? ""} {...invalid("company")} /><FieldError name="company" /></div>
               {/* Each add-another control sits under the fields it extends (JITM-08 §2.27). */}
               <div className="field-collection">
                 <input type="hidden" name="phonePrimaryIndex" value="0" />
@@ -227,8 +233,8 @@ export function ContactForm({
           </div>
         </> : <div className="form-grid">
           <div className="field"><label htmlFor="firstName">First name</label><input id="firstName" name="firstName" autoComplete="given-name" defaultValue={contact?.firstName ?? ""} autoFocus {...invalid("firstName")} /><FieldError name="firstName" /></div>
-          <div className="field"><label htmlFor="lastName">Last name <small>optional</small></label><input id="lastName" name="lastName" autoComplete="family-name" defaultValue={contact?.lastName ?? ""} /></div>
-          <div className="field full"><label htmlFor="company">Company <small>optional</small></label><input id="company" name="company" defaultValue={contact?.company ?? ""} /></div>
+          <div className="field"><label htmlFor="lastName">Last name <small>optional</small></label><input id="lastName" name="lastName" autoComplete="family-name" defaultValue={contact?.lastName ?? ""} {...invalid("lastName")} /><FieldError name="lastName" /></div>
+          <div className="field full"><label htmlFor="company">Company <small>optional</small></label><input id="company" name="company" defaultValue={contact?.company ?? ""} {...invalid("company")} /><FieldError name="company" /></div>
         </div>}
       </section>
 

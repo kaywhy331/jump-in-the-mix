@@ -163,7 +163,6 @@ test("changed screens retain themes, keyboard access and narrow-screen reflow", 
     await page.evaluate(() => document.fonts.ready);
   }
   for (const [name, url] of [["onboarding", "/onboarding"], ["today", "/jumps"], ["journey", `/journey?contactId=${person.id}&work=${id}`], ["help", "/help"]]) {
-    await page.goto(url); await page.locator("h1").first().waitFor();
     for (const width of [390, 834, 1440]) for (const theme of ["light", "dark"] as const) {
       await page.goto(url); await waitForScreen(name); await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" }); await page.setViewportSize({ width, height: 1000 }); await page.evaluate(theme => { localStorage.setItem("jitm-appearance", theme); document.documentElement.dataset.theme = theme; }, theme); await page.evaluate(() => document.fonts.ready);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1); expect(overflow, `${name}/${width}/${theme} overflow`).toBe(false);

@@ -1,8 +1,12 @@
 name: production-smoke
 
-# Hourly read-only check of https://jumpinthemix.com (GET requests only, no sign-in). A failed run
-# is the outage alert: GitHub emails the account that owns this schedule. A first failure is retried
-# after a minute, because the hosting plan can take that long to wake an idle instance.
+# Read-only check of https://jumpinthemix.com (GET requests only, no sign-in).
+# Configured for minute 17 of each UTC hour; GitHub may delay or drop scheduled runs.
+# This is a best-effort outage signal, not guaranteed hourly coverage or alert delivery.
+# Failure notifications depend on GitHub Actions notification settings and the schedule's
+# notification recipient; a missing run cannot report a failed check.
+# See docs/standards/14-release-and-environments.md for observed cadence and GitHub's rules.
+# A first failure is retried after a minute to allow an idle instance time to wake.
 on:
   schedule:
     - cron: "17 * * * *"
@@ -20,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: scripts/production-smoke.mjs
           sparse-checkout-cone-mode: false
