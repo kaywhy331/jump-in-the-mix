@@ -282,3 +282,10 @@
  .staff-shell .admin-audit-list, .staff-shell .admin-export-list { max-height: clamp(240px,calc(100svh - 380px),620px); overflow-y: auto; scrollbar-width: thin; }
  .staff-shell .admin-operation-list { max-height: clamp(200px,calc(100svh - 460px),620px); overflow-y: auto; scrollbar-width: thin; }
 }
+
+/* Short editors keep their fields, readiness and save controls in one scroll. */
+@media (max-height: 480px) {
+ .staff-shell .admin-save-bar, .staff-shell .admin-sidebar { position: static; }
+ .staff-shell .admin-sidebar { max-height: none; overflow-y: visible; }
+ html:has(.staff-shell .admin-save-bar) { scroll-padding-block: 16px; }
+}
