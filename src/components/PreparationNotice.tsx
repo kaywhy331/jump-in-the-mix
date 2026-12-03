@@ -17,6 +17,7 @@ export function PreparationNotice({ initial, contactId, canRetry = true, deferWh
   const [error, setError] = useState("");
   const [signedOut, setSignedOut] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [finished, setFinished] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [refreshing, startTransition] = useTransition();
@@ -37,13 +38,14 @@ export function PreparationNotice({ initial, contactId, canRetry = true, deferWh
     setReady(true); setDeferred(null);
     setStatus(initial); setError(""); setSignedOut(false); setBusy(false);
     if (initial.state !== "ready") { hadWork.current = true; setFinished(false); setDismissed(false); }
-    const stopTimer = () => { clearTimeout(timer); const active = controller; controller = undefined; active?.abort(); };
+    const stopTimer = () => { clearTimeout(timer); const active = controller; controller = undefined; active?.abort(); setChecking(false); };
     async function check() {
       if (stopped || document.hidden) return;
       if (Date.now() >= deadline) { setStatus({ ...current, state: "delayed" }); setBusy(false); return; }
       controller = new AbortController();
       const active = controller;
       const timeout = setTimeout(() => active.abort(), 10_000);
+      setChecking(true);
       if (interactive) setBusy(true);
       try {
         const response = await fetch(endpoint, { method: retry ? "POST" : "GET", credentials: "same-origin", cache: "no-store", redirect: "error", signal: active.signal });
@@ -71,7 +73,7 @@ export function PreparationNotice({ initial, contactId, canRetry = true, deferWh
       } finally {
         clearTimeout(timeout);
         interactive = false;
-        if (!stopped && controller === active) setBusy(false);
+        if (!stopped && controller === active) { setBusy(false); setChecking(false); }
       }
     }
     const visibility = () => {
@@ -118,7 +120,7 @@ export function PreparationNotice({ initial, contactId, canRetry = true, deferWh
     : status.state === "failed" ? "Your changes are saved. Try preparing follow-ups again for your business."
     : status.state === "delayed" ? "Your changes are saved. You can keep working and check again shortly."
     : "Your changes are saved. This list will update when they’re ready; you can keep working.");
-  return <aside className={`notice ${complete ? "success" : "info"} ${styles.notice}`} aria-label="Follow-up preparation">
+  return <aside className={`notice ${complete ? "success" : "info"} ${styles.notice}`} aria-label="Follow-up preparation" aria-busy={checking}>
     <div role="status" aria-live="polite" aria-atomic="true"><strong>{title}</strong><p>{description}</p></div>
     <div className={styles.actions}>
       {deferred === "draft" ? <button type="button" className="button small" onClick={returnToDraft}>Return to draft</button>
