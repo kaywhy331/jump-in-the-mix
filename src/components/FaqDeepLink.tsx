@@ -21,8 +21,11 @@ export function FaqDeepLink() {
       // before placing scroll and focus, without waiting for URL completion.
       frame = requestAnimationFrame(() => {
         if (!target.isConnected) return;
-        target.scrollIntoView({ block: "nearest", behavior: "instant" });
-        target.querySelector("summary")?.focus({ preventScroll: true });
+        const summary = target.querySelector("summary");
+        // Keep the focus target clear of viewport edges, including fractional
+        // mobile scroll positions and answers taller than the viewport.
+        (summary ?? target).scrollIntoView({ block: "center", behavior: "instant" });
+        summary?.focus({ preventScroll: true });
       });
     };
     const revealCurrent = () => reveal(linkedAnswer(window.location.hash));
