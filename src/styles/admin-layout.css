@@ -14,7 +14,7 @@
 .admin-sidebar .admin-menu-toggle, .admin-mobile-location { display: none; }
 .admin-navigation-groups { display: grid; gap: 15px; }
 .admin-navigation-group { display: grid; gap: 2px; }
-.admin-navigation-group > p { margin: 0; padding: 0 10px 4px; font-size: .75rem; font-weight: 760; color: var(--muted); }
+.admin-navigation-group > p { margin: 0; padding: 0 10px 4px; font-size: .8125rem; font-weight: 760; color: var(--muted); }
 .admin-navigation-group > a { display: flex; align-items: center; overflow-wrap: anywhere; min-height: 44px; padding: 8px 10px; border-radius: 9px; font-size: .875rem; line-height: 1.35; color: var(--ink); }
 @media (hover: hover) and (pointer: fine) { .admin-navigation-group > a:hover { background: var(--surface-soft); } }
 .admin-navigation-group > a[aria-current="page"] { color: var(--brand-dark); background: var(--brand-soft); font-weight: 800; }
@@ -105,8 +105,8 @@
   .admin-layout-shell { display: block; padding: 0 14px 32px; }
   .admin-sidebar { position: static; max-height: none; padding: 8px 12px; margin-bottom: 20px; }
   .admin-sidebar-heading { padding: 0; }
-  .admin-sidebar .admin-menu-toggle { display: inline-flex; padding-inline: 10px; font-size: .8rem; }
-  .admin-mobile-location { display: block; color: var(--muted); padding-bottom: 6px; font-size: .78rem; }
+  .admin-sidebar .admin-menu-toggle { display: inline-flex; padding-inline: 10px; font-size: .8125rem; }
+  .admin-mobile-location { display: block; color: var(--muted); padding-bottom: 6px; font-size: .8125rem; }
   .admin-navigation-groups { padding: 16px 0 8px; border-top: 1px solid var(--line); grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 10px; }
   .admin-sidebar[data-open="false"] .admin-navigation-groups { display: none; }
   .admin-workspace-main > .page { padding: 0 0 24px; overflow-x: visible; }
@@ -139,9 +139,11 @@
 
 /* Shared workspace patterns. */
 .admin-area-tabs { margin-bottom: 22px; }
-.admin-operator { display: grid; gap: 2px; min-width: 0; font-size: .78rem; }
+.admin-tabs-hint { font-size: .8125rem; }
+.admin-operator { display: grid; gap: 2px; min-width: 0; font-size: .8125rem; }
 .admin-operator strong { overflow-wrap: anywhere; }
-.admin-operator small { color: var(--muted); }
+/* The environment line is a <small>; keep it at the operator's size, not the browser's smaller one (JITM-10 §2.2). */
+.admin-operator small { color: var(--muted); font-size: inherit; }
 .admin-queue { display: grid; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--raised); }
 .admin-queue-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 18px; padding: 14px 18px; }
 .admin-queue-row + .admin-queue-row { border-top: 1px solid var(--line); }

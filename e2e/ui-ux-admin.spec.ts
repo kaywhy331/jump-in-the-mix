@@ -172,3 +172,82 @@ test("renamed staff pages and tabs fit every staff width, both themes, a short s
     await prisma.user.delete({ where: { id: owner.id } });
   }
 });
+
+/** The staff shell's own words: the header's operator and account links, the sidebar and the area tabs' hint. */
+const SHELL_TEXT = ".staff-shell > .public-header, .staff-shell .admin-sidebar, .staff-shell .admin-tabs-hint";
+/** Both sides of the shell's 430 and 760 px rules (JITM-07 §5), the phone floor, a common phone and desktop widths. */
+const SHELL_WIDTHS = [320, 390, 430, 431, 760, 761, 1100, 1101, 1440] as const;
+
+/** Visible shell text under the 13px floor (JITM-10 §2.2), as "text (element): size". */
+async function undersizedShellText(page: Page) {
+  return page.evaluate(selector => {
+    const found: string[] = [];
+    for (const root of document.querySelectorAll<HTMLElement>(selector)) {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = node.textContent?.trim(), element = node.parentElement;
+        if (!text || !element || element.closest("[aria-hidden='true']")) continue;
+        const box = element.getBoundingClientRect(), style = getComputedStyle(element);
+        if (box.width <= 1 || box.height <= 1 || style.visibility === "hidden") continue;
+        const size = parseFloat(style.fontSize);
+        if (size < 13) found.push(`${text} (${element.tagName.toLowerCase()}${element.className ? `.${element.className}` : ""}): ${size}px`);
+      }
+    }
+    return found;
+  }, SHELL_TEXT);
+}
+
+/** The header and sidebar stay on screen, side by side without overlap, with no sideways page scroll. */
+async function expectShellReflows(page: Page, label: string, width: number) {
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${label}: no sideways page scroll`).toBeLessThanOrEqual(1);
+  const boxes = await page.evaluate(() => [".staff-shell > .public-header > .logo", ".staff-shell .admin-operator", ".staff-shell > .public-header > .page-actions", ".staff-shell .admin-sidebar"].map(selector => {
+    const box = document.querySelector(selector)?.getBoundingClientRect();
+    return box ? { selector, left: box.left, right: box.right, top: box.top, bottom: box.bottom } : { selector, left: NaN, right: NaN, top: NaN, bottom: NaN };
+  }));
+  for (const box of boxes) expect(box.left >= -1 && box.right <= width + 1, `${label}: ${box.selector} stays on screen`).toBe(true);
+  const [logo, operator, actions] = boxes;
+  const overlaps = (a: typeof logo, b: typeof logo) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+  expect(overlaps(logo, operator) || overlaps(operator, actions) || overlaps(logo, actions), `${label}: the logo, the operator and the account links do not overlap`).toBe(false);
+}
+
+test("staff navigation and operator text meets the 13px floor and the shell reflows at phone and desktop widths (S-14)", async ({ page }) => {
+  test.setTimeout(300_000);
+  const prefix = `ux-shell-${randomUUID()}`;
+  const owner = await staffMember(page, prefix);
+  // A workspace membership adds "Your account", so the header carries all three account actions.
+  const workspace = await prisma.workspace.create({ data: { name: "Shell workspace", slug: prefix, ownerId: owner.id, members: { create: { userId: owner.id } } } });
+  try {
+    for (const path of ["/admin", "/admin/operations"]) {
+      await openHeading(page, path);
+      await expect(page.locator(".staff-shell > .public-header").getByRole("link", { name: "Your account", exact: true })).toBeVisible();
+      for (const colorScheme of ["light", "dark"] as const) for (const width of SHELL_WIDTHS) {
+        const label = `${path} ${colorScheme} ${width}px`;
+        await applyRenderedTheme(page, colorScheme, { width, height: 900 });
+        const toggle = page.locator(".admin-menu-toggle");
+        if (await toggle.isVisible()) {
+          // On phones the groups sit behind Menu; measure them open, then close it again.
+          await toggle.click();
+          await expect(toggle).toHaveAttribute("aria-expanded", "true");
+        }
+        await expect(page.locator(".admin-navigation-group > a").first()).toBeVisible();
+        expect(await undersizedShellText(page), `${label}: staff navigation and operator text at 13px or more`).toEqual([]);
+        await expectShellReflows(page, label, width);
+        if (await toggle.isVisible()) {
+          await toggle.click();
+          await expect(toggle).toHaveAttribute("aria-expanded", "false");
+        }
+      }
+      await applyRenderedTheme(page, "light", { width: 844, height: 390 });
+      await expectShellReflows(page, `${path} 844x390`, 844);
+      await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+      for (const width of [320, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expectShellReflows(page, `${path} ${width}px at 200% text`, width);
+      }
+    }
+  } finally {
+    await prisma.workspace.deleteMany({ where: { id: workspace.id } });
+    await prisma.platformAuditEvent.deleteMany({ where: { actorUserId: owner.id } });
+    await prisma.user.delete({ where: { id: owner.id } });
+  }
+});
