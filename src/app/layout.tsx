@@ -13,8 +13,7 @@ import { PublicConversionEvents } from "@/components/PublicConversionEvents";
 import { env } from "@/lib/env";
 import "@/styles/index.css";
 
-// Preload the UI weights that stabilize the first heading and controls.
-// All weights share one family; regular and medium load when used.
+// All UI weights share one family and load only when used.
 const uiFont = localFont({ src: [
   { path: "./fonts/instrument-sans.ttf", weight: "400" },
   { path: "./fonts/instrument-sans-1.ttf", weight: "500" }
@@ -23,7 +22,7 @@ declarations: [{ prop: "font-family", value: "uiFont" }] });
 const uiEmphasisFont = localFont({ src: [
   { path: "./fonts/instrument-sans-2.ttf", weight: "600" },
   { path: "./fonts/instrument-sans-3.ttf", weight: "700" }
-], variable: "--font-instrument-emphasis", display: "swap", adjustFontFallback: false,
+], variable: "--font-instrument-emphasis", display: "swap", preload: false, adjustFontFallback: false,
 declarations: [{ prop: "font-family", value: "uiFont" }] });
 const voiceFont = localFont({ src: "./fonts/newsreader.ttf", weight: "400", variable: "--font-newsreader", display: "swap", preload: false });
 
