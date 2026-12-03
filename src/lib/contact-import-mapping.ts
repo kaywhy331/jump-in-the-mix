@@ -1,9 +1,10 @@
 import { isValidEmail, normalizeEmail, normalizePhone } from "@/lib/contact-input";
-import { contactNamesOverLimit, importNameTooLongMessage } from "@/lib/field-validation";
+import { CONTACT_NAME_MAX_LENGTH, contactNamesOverLimit, importNameTooLongMessage } from "@/lib/field-validation";
 import { cleanImportValue, normalizedImportText, stableImportHash, stableKey } from "@/lib/contact-import-shared";
 import type {
   ImportAddress,
   ImportColumnMapping,
+  ImportContactRecord,
   ImportCustomFieldOption,
   ImportDateTypeOption,
   ImportField,
@@ -13,6 +14,17 @@ import type {
   ParsedImportTable,
   PreparedImportRow
 } from "@/lib/contact-import-types";
+
+/** Two full name parts and the separating space must survive preview, HTTP and saving. */
+export const IMPORT_DISPLAY_NAME_MAX_LENGTH = 2 * CONTACT_NAME_MAX_LENGTH + 1;
+
+export function importContactNameErrors(record: Pick<ImportContactRecord, "firstName" | "lastName" | "company" | "displayName">): string[] {
+  const errors = contactNamesOverLimit(record).map(importNameTooLongMessage);
+  if ((record.displayName ?? "").trim().length > IMPORT_DISPLAY_NAME_MAX_LENGTH) {
+    errors.push(`The full name is longer than ${IMPORT_DISPLAY_NAME_MAX_LENGTH} characters. Shorten it in the file, then import this row again.`);
+  }
+  return errors;
+}
 
 export function encodeMappingTarget(target: ImportMappingTarget): string {
   if (target.kind === "IGNORE") return "ignore";
@@ -306,8 +318,8 @@ export function buildImportRows(table: ParsedImportTable, mapping: ImportColumnM
     const importedDisplayName = firstNonempty(displayNames);
     const company = firstNonempty(companies);
     // The contact form's 120-character name cap (JITM-08 §2.50): a longer name is reported, never cut short.
-    for (const field of contactNamesOverLimit({ firstName, lastName, company })) errors.push(importNameTooLongMessage(field));
     const displayName = importedDisplayName || [firstName, lastName].filter(Boolean).join(" ") || company || emails[0]?.value || phones[0]?.value || null;
+    errors.push(...importContactNameErrors({ firstName, lastName, company, displayName }));
     if (!displayName) errors.push("Add a name, company, email, or phone number.");
     if (!emails.length && !phones.length) warnings.push(NO_CONTACT_METHOD_WARNING);
 

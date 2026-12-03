@@ -215,4 +215,13 @@ describe("buildImportRows caps names at the contact form's 120 characters (JITM-
     const parsed = parseCsvText(["First Name,Email", `"  ${fits}  ",spaces@example.test`].join("\n"), "spaces.csv");
     expect(buildImportRows(parsed, mapped(parsed.headers))[0].errors).toEqual([]);
   });
+
+  it("keeps a 241-character full name and flags 242 without cutting the row short", () => {
+    const parsed = parseCsvText(`Full Name\n${"A".repeat(241)}\n${"B".repeat(242)}`, "full-names.csv");
+    const rows = buildImportRows(parsed, mapped(parsed.headers));
+    expect(rows[0].errors).toEqual([]);
+    expect(rows[0].record.displayName).toHaveLength(241);
+    expect(rows[1].errors).toEqual(["The full name is longer than 241 characters. Shorten it in the file, then import this row again."]);
+    expect(rows[1].record.displayName).toHaveLength(242);
+  });
 });

@@ -11,6 +11,8 @@ import {
   queueContactImportBatch
 } from "@/lib/contact-import-jobs";
 import { stableKey } from "@/lib/contact-import-shared";
+import { IMPORT_DISPLAY_NAME_MAX_LENGTH } from "@/lib/contact-import-mapping";
+import { CONTACT_NAME_MAX_LENGTH } from "@/lib/field-validation";
 import { commitContactImportBatch, findImportMatches } from "@/lib/contact-import-service";
 import { activeGroupIdsForWorkspace } from "@/lib/group-activity";
 import { prisma } from "@/lib/prisma";
@@ -24,10 +26,10 @@ const importRecordSchema = z.object({
   rowId: z.string().min(1).max(160),
   sourceRow: z.number().int().positive(),
   source: z.enum(["CSV", "VCF"]),
-  firstName: nullableText(120),
-  lastName: nullableText(120),
-  displayName: nullableText(240),
-  company: nullableText(240),
+  firstName: nullableText(CONTACT_NAME_MAX_LENGTH),
+  lastName: nullableText(CONTACT_NAME_MAX_LENGTH),
+  displayName: nullableText(IMPORT_DISPLAY_NAME_MAX_LENGTH),
+  company: nullableText(CONTACT_NAME_MAX_LENGTH),
   publicNotes: nullableText(20_000),
   emails: z.array(z.object({ value: z.string().min(1).max(320), label: nullableText(80), isPrimary: z.boolean() })).max(20),
   phones: z.array(z.object({ value: z.string().min(1).max(80), label: nullableText(80), isPrimary: z.boolean() })).max(20),

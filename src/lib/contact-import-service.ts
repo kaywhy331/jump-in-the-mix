@@ -2,7 +2,8 @@ import { ContactImportInputError } from "@/lib/contact-import-errors";
 import type { Prisma } from "@/generated/prisma/client";
 import { isValidEmail, normalizeEmail, normalizePhone } from "@/lib/contact-input";
 import { contactNameForImport, textSimilarity } from "@/lib/contact-import-report";
-import { CONTACT_NAME_MAX_LENGTH, contactNamesOverLimit, importNameTooLongMessage } from "@/lib/field-validation";
+import { CONTACT_NAME_MAX_LENGTH } from "@/lib/field-validation";
+import { IMPORT_DISPLAY_NAME_MAX_LENGTH, importContactNameErrors } from "@/lib/contact-import-mapping";
 import { stableKey } from "@/lib/contact-import-shared";
 import type {
   ImportCommitResult,
@@ -51,8 +52,15 @@ type ResolvedJumpDate = ImportJumpDate & {
   createdInactiveType: string | null;
 };
 
-/** A display name made of a first and last name, each at the 120-character cap, and the space between them. */
-const DISPLAY_NAME_MAX_LENGTH = 2 * CONTACT_NAME_MAX_LENGTH + 1;
+// Only Quick Add opts into the pre-existing device normalization. File imports
+// reject long names; device contacts retain their previous storage limits.
+type NamePolicy = "file" | "device";
+
+function nameLimits(policy: NamePolicy = "file") {
+  return policy === "device"
+    ? { displayName: 240, company: 240 }
+    : { displayName: IMPORT_DISPLAY_NAME_MAX_LENGTH, company: CONTACT_NAME_MAX_LENGTH };
+}
 
 function clean(value: string | null | undefined, maxLength = 2000): string | null {
   const normalized = (value ?? "").trim();
@@ -199,15 +207,17 @@ function validateCalendarDate(value: string): void {
   }
 }
 
-function validateImportRecord(record: ImportContactRecord): void {
+function validateImportRecord(record: ImportContactRecord, namePolicy: NamePolicy = "file"): void {
   if (!record.rowId || record.rowId.length > 160) throw new ImportRowError("The import row identifier is invalid.");
   if (!Number.isInteger(record.sourceRow) || record.sourceRow < 1) throw new ImportRowError("The source row number is invalid.");
   if (!record.displayName && !record.firstName && !record.lastName && !record.company && !record.emails.length && !record.phones.length) {
     throw new ImportRowError("Add a name, company, email, or phone number.");
   }
   // The contact form's 120-character name cap (JITM-08 §2.50), so a longer name fails its row instead of being cut short.
-  const [longName] = contactNamesOverLimit(record);
-  if (longName) throw new ImportRowError(importNameTooLongMessage(longName));
+  if (namePolicy === "file") {
+    const [nameError] = importContactNameErrors(record);
+    if (nameError) throw new ImportRowError(nameError);
+  }
   if (record.emails.length > 20 || record.phones.length > 20 || record.addresses.length > 20 || record.jumpDates.length > 30) {
     throw new ImportRowError("One import row contains too many repeated values.");
   }
@@ -413,8 +423,10 @@ async function createImportedContact(tx: Prisma.TransactionClient, input: {
   region: string;
   record: ImportContactRecord;
   mixId?: string | null;
+  namePolicy?: NamePolicy;
 }): Promise<{ contactId: string; message: string }> {
   const { workspaceId, actorUserId, timezone, region, record } = input;
+  const limits = nameLimits(input.namePolicy);
   await assertNoMethodConflict(tx, workspaceId, region, record);
   const resolvedDates = await resolveJumpDates(tx, workspaceId, record.jumpDates);
   const inactiveTypes = [...new Set(
@@ -426,8 +438,8 @@ async function createImportedContact(tx: Prisma.TransactionClient, input: {
       workspaceId,
       firstName: clean(record.firstName, CONTACT_NAME_MAX_LENGTH),
       lastName: clean(record.lastName, CONTACT_NAME_MAX_LENGTH),
-      displayName: clean(record.displayName, DISPLAY_NAME_MAX_LENGTH) ?? contactNameForImport(record),
-      company: clean(record.company, CONTACT_NAME_MAX_LENGTH),
+      displayName: clean(record.displayName, limits.displayName) ?? contactNameForImport(record),
+      company: clean(record.company, limits.company),
       publicNotes: clean(record.publicNotes, 20_000),
       source: "CSV",
       emails: record.emails.length ? {
@@ -496,8 +508,10 @@ async function mergeImportedContact(tx: Prisma.TransactionClient, input: {
   record: ImportContactRecord;
   contactId: string;
   preferImported: boolean;
+  namePolicy?: NamePolicy;
 }): Promise<{ contactId: string; message: string }> {
   const { workspaceId, actorUserId, timezone, region, record, contactId, preferImported } = input;
+  const limits = nameLimits(input.namePolicy);
   await assertNoMethodConflict(tx, workspaceId, region, record, contactId);
   const existing = await tx.contact.findFirst({
     where: { id: contactId, workspaceId, archivedAt: null },
@@ -519,8 +533,8 @@ async function mergeImportedContact(tx: Prisma.TransactionClient, input: {
 
   const firstName = preferImported ? clean(record.firstName, CONTACT_NAME_MAX_LENGTH) ?? existing.firstName : existing.firstName ?? clean(record.firstName, CONTACT_NAME_MAX_LENGTH);
   const lastName = preferImported ? clean(record.lastName, CONTACT_NAME_MAX_LENGTH) ?? existing.lastName : existing.lastName ?? clean(record.lastName, CONTACT_NAME_MAX_LENGTH);
-  const company = preferImported ? clean(record.company, CONTACT_NAME_MAX_LENGTH) ?? existing.company : existing.company ?? clean(record.company, CONTACT_NAME_MAX_LENGTH);
-  const proposedName = clean(record.displayName, DISPLAY_NAME_MAX_LENGTH) ?? ([firstName, lastName].filter(Boolean).join(" ") || company);
+  const company = preferImported ? clean(record.company, limits.company) ?? existing.company : existing.company ?? clean(record.company, limits.company);
+  const proposedName = clean(record.displayName, limits.displayName) ?? ([firstName, lastName].filter(Boolean).join(" ") || company);
   const displayName = preferImported
     ? proposedName || existing.displayName
     : existing.displayName || proposedName || contactNameForImport(record);
@@ -695,6 +709,8 @@ export async function commitContactImportBatch(input: {
   /** The Mix new people start: confirmed in a file import's review, or left out to follow the New contacts setting. */
   mixId?: string | null;
   background?: ImportRowLease;
+  /** Server-only: Quick Add preserves device normalization; file requests cannot set this. */
+  namePolicy?: NamePolicy;
 }): Promise<ImportCommitResult[]> {
   if (!/^[a-zA-Z0-9_-]{8,120}$/.test(input.importId)) throw new ImportRowError("The import identifier is invalid.");
   if (input.items.length > 50) throw new ImportRowError("Import no more than 50 rows per request.");
@@ -720,7 +736,7 @@ export async function commitContactImportBatch(input: {
         if (previous) return previous;
         const region = await workspacePhoneRegion(tx, input.workspaceId);
         const row = collapseImportPhones(record, region);
-        validateImportRecord(row);
+        validateImportRecord(row, input.namePolicy);
         await validateWorkspaceReferences(tx, input.workspaceId, row);
         if (resolution.rowId !== row.rowId) throw new ImportRowError("The duplicate resolution does not match this import row.");
         let status: ImportCommitResult["status"] = "SKIPPED";

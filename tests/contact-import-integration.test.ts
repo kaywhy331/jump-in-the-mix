@@ -214,6 +214,18 @@ describe.sequential("Contact import service", () => {
     expect(await prisma.contact.findUnique({ where: { id: results[1].contactId! }, select: { firstName: true, lastName: true, company: true, displayName: true } })).toEqual({ firstName: fits, lastName: fits, company: fits, displayName: `${fits} ${fits}` });
   });
 
+  it.each(["CSV", "VCF"] as const)("rejects a %s full name over 241 characters without truncating or losing the next row", async source => {
+    const long = record({ source, rowId: "full-name-over", displayName: "D".repeat(242), emails: [] });
+    const fitting = record({ source, rowId: "full-name-fits", displayName: "E".repeat(241), emails: [] });
+    const results = await commitContactImportBatch({
+      workspaceId: ids.workspaceA, actorUserId: ids.userA, timezone: "UTC", importId: `full-name-${source}-${suffix}`,
+      items: [long, fitting].map(row => ({ record: row, resolution: resolution(row.rowId, "CREATE") }))
+    });
+    expect(results[0]).toMatchObject({ status: "FAILED", contactId: null, message: "The full name is longer than 241 characters. Shorten it in the file, then import this row again." });
+    expect(results[1].status).toBe("CREATED");
+    expect(await prisma.contact.findUniqueOrThrow({ where: { id: results[1].contactId! } })).toMatchObject({ displayName: fitting.displayName });
+  });
+
   it("keeps the longer names of a person saved before the cap when a row merges into them", async () => {
     const over = "C".repeat(200);
     const legacy = await prisma.contact.create({ data: { workspaceId: ids.workspaceA, displayName: over, firstName: over, company: `${over} Holdings`, emails: { create: { email: `legacy-${suffix}@example.com`, normalized: `legacy-${suffix}@example.com`, isPrimary: true } } } });
