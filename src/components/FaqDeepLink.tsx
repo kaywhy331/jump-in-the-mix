@@ -14,10 +14,16 @@ export function FaqDeepLink() {
   useEffect(() => {
     let frame = 0;
     const reveal = (target: HTMLDetailsElement | null) => {
+      cancelAnimationFrame(frame);
       if (!target) return;
       target.open = true;
-      target.scrollIntoView({ block: "nearest", behavior: "instant" });
-      target.querySelector("summary")?.focus({ preventScroll: true });
+      // Let native hash/history navigation and the opened disclosure settle
+      // before placing scroll and focus, without waiting for URL completion.
+      frame = requestAnimationFrame(() => {
+        if (!target.isConnected) return;
+        target.scrollIntoView({ block: "nearest", behavior: "instant" });
+        target.querySelector("summary")?.focus({ preventScroll: true });
+      });
     };
     const revealCurrent = () => reveal(linkedAnswer(window.location.hash));
     const follow = (event: MouseEvent) => {
@@ -28,12 +34,7 @@ export function FaqDeepLink() {
       const target = linkedAnswer(link.hash);
       if (!target) return;
       // Next Link can update history after this frame without hashchange.
-      // Open the clicked answer now, then place scroll and focus on that target.
-      target.open = true;
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        if (target.isConnected) reveal(target);
-      });
+      reveal(target);
     };
     revealCurrent();
     window.addEventListener("hashchange", revealCurrent);
