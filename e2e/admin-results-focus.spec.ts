@@ -3,6 +3,8 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { prisma } from "../src/lib/prisma";
 import { ADMIN_LOADING_TITLE } from "../src/app/(staff)/admin/loading-content";
 import { applyRenderedTheme } from "./theme-fixture";
+import { adminNavigation } from "../src/lib/admin-navigation";
+import { ROLE_PERMISSIONS } from "../src/lib/admin-permissions";
 
 const enabled = process.env.ADMIN_UX_E2E === "1"
   && process.env.AUTH_REQUIRE_ADMIN_MFA === "true"
@@ -46,6 +48,61 @@ async function tabTo(page: Page, target: Locator) {
     if (await target.evaluate(element => element === document.activeElement)) return;
   }
   await expect(target, "reachable with Tab").toBeFocused();
+}
+
+// Visit every active tab as well as every focused tab: route centering changes
+// the starting scroll position. Both directions must reveal the entire link.
+const TAB_GROUPS = adminNavigation(ROLE_PERMISSIONS.OWNER).filter(group => group.items.length > 1);
+for (const theme of ["light", "dark"] as const) {
+  for (const width of [320, 390]) {
+    test(`staff area tabs stay fully visible with Tab and Shift+Tab at ${width}px in ${theme}`, async ({ page }) => {
+      test.setTimeout(180_000);
+      const fixture = await signIn(page);
+      const positions: { path: string; direction: string; href: string | null; visibleFraction: number; scrollLeft: number }[] = [];
+      try {
+        await page.setViewportSize({ width, height: 900 });
+        for (const group of TAB_GROUPS) {
+          for (const active of group.items) {
+            await open(page, active.href);
+            await applyRenderedTheme(page, theme);
+            const nav = page.getByRole("navigation", { name: `${group.label} pages`, exact: true });
+            const links = nav.getByRole("link");
+            await expect(links).toHaveCount(group.items.length);
+            await tabTo(page, links.first());
+            for (const direction of ["Tab", "Shift+Tab"]) {
+              const indices = Array.from({ length: group.items.length }, (_, index) => index);
+              if (direction === "Shift+Tab") {
+                // Leave the strip, then re-enter its last link using the keyboard.
+                await page.keyboard.press("Tab");
+                indices.reverse();
+              }
+              for (const index of indices) {
+                if (direction === "Shift+Tab" || index > 0) await page.keyboard.press(direction);
+                const link = links.nth(index);
+                await expect(link).toBeFocused();
+                const bounds = await link.evaluate(element => {
+                  const item = element.getBoundingClientRect();
+                  const strip = element.closest("nav")!;
+                  const viewport = strip.getBoundingClientRect();
+                  const visible = Math.max(0, Math.min(item.right, viewport.right, innerWidth) - Math.max(item.left, viewport.left, 0));
+                  return { href: element.getAttribute("href"), visibleFraction: visible / item.width, scrollLeft: strip.scrollLeft };
+                });
+                positions.push({ path: active.href, direction, ...bounds });
+                expect.soft(bounds.visibleFraction, `${active.href}: ${direction} ${bounds.href} fully visible`).toBeGreaterThanOrEqual(0.995);
+                if (active.href === "/admin/reports" && index === 2 && direction === "Tab") {
+                  await page.screenshot({ path: test.info().outputPath(`report-exports-focus-${theme}-${width}.png`) });
+                }
+              }
+            }
+          }
+        }
+        expect(positions).toHaveLength(140);
+      } finally {
+        await test.info().attach("keyboard-positions", { body: JSON.stringify({ theme, width, positions }), contentType: "application/json" });
+        await fixture.cleanup();
+      }
+    });
+  }
 }
 
 test("zero-row staff lists omit Results and preserve empty text; populated lists retain keyboard access (S-05)", async ({ page }) => {
