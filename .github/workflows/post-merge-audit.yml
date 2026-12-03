@@ -22,7 +22,7 @@ jobs:
       - name: Check out the pushed commit and history
         id: checkout
         continue-on-error: true
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.after }}
           fetch-depth: 0

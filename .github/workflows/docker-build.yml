@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build production image
         shell: bash
         run: |
@@ -51,7 +51,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build scheduled backup image
         run: docker build --file infra/operations/backup.Dockerfile --tag jump-in-the-mix-backup:ci .
       - name: Verify backup runtime tools and imports
@@ -65,7 +65,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Qualify external checker behavior
         run: python3 -m unittest discover -s tests -p uptime_test.py
       - name: Build independent monitor image
