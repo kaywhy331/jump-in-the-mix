@@ -143,6 +143,44 @@ describe("contact form field errors", () => {
   });
 });
 
+describe("contact name length (JITM-08 §2.50)", () => {
+  // Synthetic names: 120 characters fit, 121 do not.
+  const fits = "A".repeat(120), over = "B".repeat(121);
+  // A person saved before the cap, with names longer than it.
+  const LONG = { ...SHOWN, firstName: over, displayName: over, company: `${over} Holdings` };
+
+  it("refuses a first name, last name or company over 120 characters beside its field, before checking or saving anything", async () => {
+    expect(await saveContactFormAction({}, form({ firstName: over }))).toEqual({ error: "Shorten the first name to 120 characters or fewer.", field: "firstName" });
+    expect(await saveContactFormAction({}, form({ firstName: "Dana", lastName: over, emailValue: "dana@example.test" }))).toEqual({ error: "Shorten the last name to 120 characters or fewer.", field: "lastName" });
+    expect(await saveContactFormAction({}, form({ contactId: "contact_1", revision: REVISION, firstName: "Bob", company: over }))).toEqual({ error: "Shorten the company name to 120 characters or fewer.", field: "company" });
+    expect(mocks.emailConflict).not.toHaveBeenCalled();
+    expect(mocks.tx.contact.update).not.toHaveBeenCalled();
+  });
+
+  it("saves names of exactly 120 characters", async () => {
+    await expect(saveContactFormAction({}, form({ contactId: "contact_1", revision: REVISION, firstName: fits, lastName: fits, company: fits, phoneValue: "(555) 234-5678" }))).rejects.toThrow("REDIRECT /contacts/contact_1?updated=1");
+    expect(mocks.tx.contact.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ firstName: fits, lastName: fits, company: fits }) }));
+  });
+
+  it("keeps a longer name saved before the cap whole, so the person's other details still save", async () => {
+    mocks.contactFindFirst.mockResolvedValue({ id: "contact_1", firstName: over, lastName: null, company: `${over} Holdings` });
+    mocks.tx.contact.findFirst.mockResolvedValue(LONG);
+    await expect(saveContactFormAction({}, form({ contactId: "contact_1", revision: contactRevision(LONG), firstName: over, company: `${over} Holdings`, phoneValue: "(555) 234-5679" }))).rejects.toThrow("REDIRECT /contacts/contact_1?updated=1");
+    expect(mocks.tx.contact.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ firstName: over, company: `${over} Holdings`, displayName: over }) }));
+    expect(mocks.contactFindFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "contact_1", workspaceId: "workspace", archivedAt: null } }));
+  });
+
+  it("caps a change to a longer saved name, and saves it once it fits", async () => {
+    mocks.contactFindFirst.mockResolvedValue({ id: "contact_1", firstName: over, lastName: null, company: `${over} Holdings` });
+    mocks.tx.contact.findFirst.mockResolvedValue(LONG);
+    expect(await saveContactFormAction({}, form({ contactId: "contact_1", revision: contactRevision(LONG), firstName: `${over}C`, company: `${over} Holdings` })))
+      .toEqual({ error: "Shorten the first name to 120 characters or fewer.", field: "firstName" });
+    expect(mocks.tx.contact.update).not.toHaveBeenCalled();
+    await expect(saveContactFormAction({}, form({ contactId: "contact_1", revision: contactRevision(LONG), firstName: fits, company: `${over} Holdings` }))).rejects.toThrow("REDIRECT /contacts/contact_1?updated=1");
+    expect(mocks.tx.contact.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ firstName: fits, company: `${over} Holdings` }) }));
+  });
+});
+
 describe("saving an edit form that is out of date", () => {
   it("locks the person and refuses when what the form overwrites changed since it opened", async () => {
     mocks.tx.contact.findFirst.mockResolvedValue({ ...SHOWN, phones: [...SHOWN.phones, { phone: "555-0199", normalized: "5550199", label: "Work", isPrimary: false }] });
