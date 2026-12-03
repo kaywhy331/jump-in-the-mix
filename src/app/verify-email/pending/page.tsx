@@ -13,7 +13,9 @@ import { EMAIL_FIELD_MESSAGES, EMAIL_TYPE_MESSAGE } from "@/lib/field-validation
 import { verifiedErrorMessage } from "@/lib/form-errors";
 import { signedInHome } from "@/lib/signed-in-home";
 
-export const metadata: Metadata = { title: "Verify email" };
+/** The heading is also the document title (JITM-10 §2.22). */
+const PAGE_NAME = "Verify your email";
+export const metadata: Metadata = { title: PAGE_NAME };
 
 type SearchParams = {
   email?: string;
@@ -37,7 +39,7 @@ export default async function VerifyEmailPendingPage({ searchParams }: { searchP
 
   return (
     <AuthCard>
-        <h1>Verify your email</h1>
+        <h1>{PAGE_NAME}</h1>
         <p>Open the one-time verification link sent to {email || "your email address"}. Verification protects account recovery and personal data controls.</p>
         {params.registered && params.delivery !== "failed" && <Notice type="success">We sent a verification link to {email || "your email address"}. Check your inbox and spam folder.</Notice>}
         {params.sent && params.delivery !== "failed" && <Notice type="success">A new verification link was prepared. Check your inbox and spam folder. A new link replaces older ones. An address gets up to {AUTH_EMAILS_PER_RECIPIENT_PER_DAY.verifyEmail} verification links a day.</Notice>}
