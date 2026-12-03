@@ -350,7 +350,7 @@ export function WorkflowJourney({ initial, displayPreferences, initialMixId = ""
 
         </>}
 
-        {!chosen && !contactId && mode === "Progress" && <section className={styles.contextEmpty}><AppIcon name="journey" /><h3>Your journey</h3><dl className={styles.overviewFacts}><div><dt>Mixes</dt><dd>{mixes.length}</dd></div><div><dt>Beats</dt><dd>{mixes.reduce((sum, mix) => sum + mix.steps.length, 0)}</dd></div><div><dt>Enabled connections</dt><dd>{data.configuration.rules.filter(rule => rule.enabled).length}</dd></div></dl><p>Select a person to see their progress, or a Mix on the map to explore its Beats and connections.</p><button type="button" className="text-button" onClick={() => selectPeople(peopleFilter.node)}>Choose a person</button></section>}
+        {!chosen && !contactId && mode === "Progress" && <section className={styles.contextEmpty}><AppIcon name="journey" /><h3>Your journey</h3><dl className={styles.overviewFacts}><div><dt>Mixes</dt><dd>{mixes.length}</dd></div><div><dt>Beats</dt><dd>{mixes.reduce((sum, mix) => sum + mix.steps.length, 0)}</dd></div><div><dt>Enabled connections</dt><dd>{data.configuration.rules.filter(rule => rule.enabled).length}</dd></div></dl><p>Select a person to see their progress, or a Mix on the map to explore its Beats and connections.</p><button type="button" className={`text-button ${styles.personChooser}`} onClick={() => selectPeople(peopleFilter.node)}>Choose a person</button></section>}
       </>}
       {children}
     </aside>

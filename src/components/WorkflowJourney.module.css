@@ -140,6 +140,8 @@
 .contextEmpty{font-size:13px;color:var(--text-3)}
 .contextEmpty>svg{width:28px;height:28px;color:var(--violet-mark);margin-bottom:8px}
 .contextEmpty h3{margin:0;font-size:18px;color:var(--text);font-weight:600}
+/* "Choose a person" is a 44px target under a coarse pointer at every width, and on any pointer at 900px and below; a fine pointer above 900px keeps the compact link (JITM-10 §2.1, D-06). */
+@media (pointer:coarse),(max-width:900px){.personChooser{display:inline-flex;align-items:center;min-width:44px;min-height:44px}}
 .sidebar .pathActions{padding:0 0 20px;margin-bottom:20px;background:none;display:block}
 .sidebar .pathButtons{margin-top:12px}
 .sidebar .selection{margin-bottom:28px}
