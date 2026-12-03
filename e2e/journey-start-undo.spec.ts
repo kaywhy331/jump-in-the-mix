@@ -2,7 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { test, expect, type Page } from "@playwright/test";
 import { prisma } from "../src/lib/prisma";
-import { processWorkflowInstance, startWorkflowInstance } from "../src/lib/mix-workflow";
+import { processWorkflowInstance, saveWorkflowConfiguration, startWorkflowInstance } from "../src/lib/mix-workflow";
+import { emptyWorkflow } from "../src/lib/mix-workflow-types";
 import { axeInPage } from "./axe-in-page";
 
 // A Journey Start's success notice offers Undo for 10 seconds, and the Undo runs Stop this work for exactly the work
@@ -34,6 +35,8 @@ test.beforeEach(async ({ context, page }) => {
     mixIds.push(mix.id);
   }
   mixId = mixIds[0];
+  // One saved connection, so choosing it on the same page can be tried while the Undo is up.
+  await prisma.$transaction(tx => saveWorkflowConfiguration(tx, workspaceId, { ...emptyWorkflow(), intentionalEnds: [`mix:${mixIds[1]}`], rules: [{ id: randomUUID(), name: "Keep the relationship going", source: { mixId, stepId: null }, mode: "PARALLEL", enabled: true, join: null, routes: [{ id: randomUUID(), label: "After completion", when: "FINISHED", outcome: "", delayMinutes: 0, target: { mixId: mixIds[1], stepId: null }, maxVisits: null, replace: false }] }] }, 0, userId));
   personId = (await prisma.contact.create({ data: { workspaceId, displayName: "Sample Undo", firstName: "Sample" } })).id;
   const other = await prisma.contact.create({ data: { workspaceId, displayName: "Sample Other", firstName: "Other" } });
   // Unrelated work the Undo must leave alone: the same person in another Mix, and another person in this Mix.
@@ -122,6 +125,26 @@ test("Undo stops exactly the started work, by keyboard, after a failed try", asy
   await unrelatedUntouched();
   await expect(page.locator(`[data-workflow-instance="${workId}"] .status-pill`)).toHaveText("Stopped");
   await capture(page, "start-undone");
+});
+
+test("choosing a connection during the window keeps the Undo, which stops only the work just started", async ({ page }, testInfo) => {
+  const { notice, workId } = await startWithPausedClock(page);
+  const undo = notice.getByRole("button", { name: "Undo", exact: true });
+  await expect(undo).toBeVisible();
+  // Phones open on Details and the list; connections are chosen from the map's Mixes pane.
+  if (testInfo.project.name === "mobile-chromium") {
+    await page.getByRole("navigation", { name: "Journey workspace panels" }).getByRole("button", { name: "Mixes", exact: true }).click();
+    await page.getByRole("group", { name: "Show the journey as" }).getByRole("button", { name: "Map", exact: true }).click();
+  }
+  await page.getByRole("region", { name: "Connections for Estimate follow-up" }).getByRole("button", { name: /^After completion/ }).click();
+  await page.clock.runFor(5_000);
+  const kept = page.getByRole("status").filter({ hasText: SAVED });
+  await expect(kept.getByRole("button", { name: "Undo", exact: true })).toBeVisible();
+  await capture(page, "start-undo-after-connection");
+  await kept.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: UNDONE })).toBeVisible();
+  expect((await prisma.mixWorkflowInstance.findUniqueOrThrow({ where: { id: workId } })).status).toBe("STOPPED");
+  await unrelatedUntouched();
 });
 
 test("the Undo leaves after 10 seconds and the Start stands", async ({ page }) => {
