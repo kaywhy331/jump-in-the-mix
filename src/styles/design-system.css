@@ -108,6 +108,12 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--violet); }
 @media (hover: hover) and (pointer: fine) { .theme-switch:hover .theme-switch-track { border-color: color-mix(in srgb, var(--brand) 40%, var(--line)); } }
 .theme-switch:focus-visible { outline: none; }
 .theme-switch:focus-visible .theme-switch-track { outline: 2px solid var(--brand); outline-offset: 2px; }
+/* Shadows and theme fills disappear in forced colours; keep the sliding knob's
+   shape and a separate keyboard ring using the user's system palette. */
+@media (forced-colors: active) {
+  .theme-switch-thumb { border: 2px solid ButtonText; }
+  .theme-switch:focus-visible .theme-switch-track { outline: 3px solid Highlight; outline-offset: 3px; }
+}
 @media (prefers-reduced-motion: reduce) { .theme-switch[data-ready] .theme-switch-thumb, .theme-switch[data-ready] .theme-switch-icon { transition: none; } }
 .appearance-compact { gap: 8px; margin-block: 8px; }
 .appearance-compact .appearance-label { font-size: .8125rem; font-weight: 500; }

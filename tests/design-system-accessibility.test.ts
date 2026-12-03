@@ -1,11 +1,35 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { parse } from "postcss";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const sourceFiles = (directory: string): string[] => readdirSync(directory, { withFileTypes: true }).flatMap((entry) => entry.isDirectory() ? sourceFiles(join(directory, entry.name)) : [join(directory, entry.name)]);
 
 describe("design-system accessibility preferences", () => {
+  it("scopes system-colour selection boundaries to forced colours without overriding the user's palette", () => {
+    const controls: Record<string, string[]> = {
+      "src/styles/design-system.css": [".theme-switch-thumb", ".theme-switch:focus-visible .theme-switch-track"],
+      "src/styles/mix-library.css": [".mix-library-item[aria-current=page]", ".mix-library-tabs a[aria-current=page]", ".mix-phone-panes [aria-pressed=true]"],
+      "src/components/WorkflowJourney.module.css": [".tabs button[aria-pressed=true]", ".paneNav button[aria-pressed=true]", ".countStrip button[aria-pressed=true]", ".listHeading[aria-pressed=true]", ".mixNode[data-selected=true]"]
+    };
+    for (const [file, selectors] of Object.entries(controls)) {
+      const found = new Set<string>();
+      parse(read(file)).walkAtRules("media", media => {
+        if (media.params !== "(forced-colors: active)") return;
+        media.walkRules(rule => {
+          rule.walkDecls(declaration => {
+            expect(declaration.prop === "forced-color-adjust" && declaration.value === "none").toBe(false);
+            if (/^(border|outline)$/.test(declaration.prop) && /\b(ButtonText|Highlight)\b/.test(declaration.value)) {
+              rule.selectors.forEach(selector => found.add(selector));
+            }
+          });
+        });
+      });
+      for (const selector of selectors) expect(found, `${file}: ${selector}`).toContain(selector);
+    }
+  });
+
   it("defines canonical tokens and operating-system accessibility modes", () => {
     const css = read("src/styles/base.css");
     for (const token of ["--font-size-sm", "--line-height-body", "--z-modal", "--motion-fast", "--status-danger-bg"]) expect(css).toContain(token);
