@@ -152,3 +152,14 @@
 .ready-made-context .plan-approach-guide dt { margin-top: 12px; }
 .ready-made-context .plan-approach-guide dd { margin: 4px 0 0; overflow-wrap: anywhere; }
 @media (min-width: 1700px) { .ready-made-preview-use { display: none; } }
+
+/* Selection must survive the loss of tinted fills and shadows. Inset outlines
+   keep the pane geometry unchanged; keyboard focus sits outside the control. */
+@media (forced-colors: active) {
+  .mix-library-item[aria-current=page],
+  .mix-library-tabs a[aria-current=page],
+  .mix-phone-panes [aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .mix-library-item:focus-visible,
+  .mix-library-tabs a:focus-visible,
+  .mix-phone-panes button:focus-visible { outline: 3px dashed Highlight; outline-offset: 3px; }
+}

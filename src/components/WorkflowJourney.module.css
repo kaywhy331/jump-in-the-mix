@@ -300,3 +300,18 @@
 .nodePopulation .archivedPeople:focus-visible,.listPeople .archivedPeople:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
 .graph[data-overview=true] .nodePopulation:has(.archivedPeople){position:static}
 .graph[data-overview=true] .nodePopulation .archivedPeople>span{display:inline}
+
+/* Mode, pane and Mix selection retain a boundary when fills and shadows are
+   replaced. Person chooser styles are maintained separately. */
+@media (forced-colors: active) {
+  .tabs button[aria-pressed=true],
+  .paneNav button[aria-pressed=true],
+  .countStrip button[aria-pressed=true],
+  .listHeading[aria-pressed=true],
+  .mixNode[data-selected=true] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .listHeading[aria-pressed=true] { outline-offset: 2px; }
+  .tabs button:focus-visible,
+  .paneNav button:focus-visible,
+  .countStrip button:focus-visible,
+  .listHeading:focus-visible { outline: 3px dashed Highlight; outline-offset: 3px; }
+}
