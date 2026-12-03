@@ -97,7 +97,7 @@
 .review-person-context h3 { font-size: .8125rem; color: var(--text-2); margin-block: 16px 8px; }
 .review-mix-name { font-weight: 600; margin: 0 0 6px; }
 .today-review-placeholder { display: none; }
-@media (min-width: 768px) {
+@media (min-width: 768px) and (min-height: 481px) {
   .today-page:not(:has(.follow-up-review-sheet[open])) .today-review-placeholder { display: block; position: absolute; top: 0; left: calc(var(--today-queue-width) + 24px); right: 0; padding: 64px 32px; text-align: center; color: var(--text-2); }
   .today-review-placeholder h2 { font-family: var(--font-voice); font-weight: 400; font-size: 1.75rem; }
   .app-main:has(.today-page) { padding: 28px 24px; }
@@ -169,6 +169,31 @@
   .app-main .page-header, .app-main .contacts-page-header { margin: 0 0 20px; padding: 0; border: 0; background: var(--page); }
   .jump-list .jump-task-card { margin: 0; padding: 16px 4px; }
   .jump-list .jump-card.next-follow-up { padding: 16px 12px; }
+}
+
+/* Sideways phones use the phone task surface. Chrome and editor actions stay
+   reachable in the document flow instead of taking the working height. */
+@media (max-height: 480px) {
+  .app-shell { padding-bottom: 0; }
+  .app-shell > .mobile-app-header { display: none; }
+  .app-shell > .mobile-nav { position: static; box-shadow: none; }
+  html:has(.app-shell > .mobile-nav) { scroll-padding-block: 16px; }
+  .app-shell .app-main { padding-block: 16px; }
+  .app-shell .page--form:has(.contact-editor) > .page-header { min-height: 0; margin-bottom: 12px; }
+  .app-shell .page--form:has(.contact-editor) > .page-header p { display: none; }
+  .app-shell .contact-editor-section { padding-block: 12px; }
+  .app-shell .today-page { display: block; min-height: 0; }
+  .today-page .today-review-placeholder { display: none; }
+  .app-shell .sidebar { position: static; height: auto; max-height: none; }
+  .today-page .follow-up-review-sheet:modal > .sheet-panel { max-height: calc(100dvh - 8px); padding: 16px; scroll-padding-block: 16px; }
+  .today-page .follow-up-review-sheet:modal > .sheet-panel > .sheet-header { position: static; margin: 0 0 12px; padding: 0; gap: 12px; }
+  .today-page .follow-up-review-sheet:modal > .sheet-panel > .sheet-header > .icon-button { position: static; }
+  .today-page .follow-up-review-sheet:modal .review-workspace { display: block; }
+  .today-page .follow-up-review-sheet:modal .review-person-context { border-left: 0; padding-left: 0; }
+  .today-page .follow-up-review-sheet:modal .review-outcome-actions > .sheet-trigger,
+  .today-page .follow-up-review-sheet:modal .review-outcome-actions > span:last-child { position: static; }
+  .today-page .jump-primary-action > .sheet-trigger > .jump-channel-action { width: 44px; min-width: 44px; min-height: 44px; }
+  .app-shell .today-page .jump-list .jump-task-card { grid-template-columns: minmax(0, 1fr) 44px; }
 }
 
 /* The map is deliberately scrollable; its accessible stage links remain ordinary links. */
