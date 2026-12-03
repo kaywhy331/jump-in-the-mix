@@ -186,3 +186,42 @@ describe("buildImportRows with export files", () => {
     expect(rows[2].warnings).toEqual(["Column “Anniversary” has an unreadable date, so it was left out: TBD"]);
   });
 });
+
+describe("buildImportRows caps names at the contact form's 120 characters (JITM-08 §2.50)", () => {
+  // Synthetic rows: 120 characters fit; 121 fail the row with the field named, and nothing is cut short.
+  const fits = "A".repeat(120), over = "B".repeat(121);
+
+  it("reports a first name, last name or company over 120 characters as a row error", () => {
+    const parsed = parseCsvText([
+      "First Name,Last Name,Company,Email",
+      `${fits},${fits},${fits},fits@example.test`,
+      `${over},Lee,Fictional Plumbing,first@example.test`,
+      `Dana,${over},Fictional Plumbing,last@example.test`,
+      `Dana,Lee,${over},company@example.test`
+    ].join("\n"), "long-names.csv");
+    const rows = buildImportRows(parsed, mapped(parsed.headers));
+    expect(rows.map((row) => row.errors)).toEqual([
+      [],
+      ["The first name is longer than 120 characters. Shorten it in the file, then import this row again."],
+      ["The last name is longer than 120 characters. Shorten it in the file, then import this row again."],
+      ["The company name is longer than 120 characters. Shorten it in the file, then import this row again."]
+    ]);
+    expect(rows[0].record).toMatchObject({ firstName: fits, lastName: fits, company: fits });
+    // The long value is kept as read, so the report shows the row as it is in the file.
+    expect(rows[1].record.firstName).toBe(over);
+  });
+
+  it("counts a name without the spaces around it", () => {
+    const parsed = parseCsvText(["First Name,Email", `"  ${fits}  ",spaces@example.test`].join("\n"), "spaces.csv");
+    expect(buildImportRows(parsed, mapped(parsed.headers))[0].errors).toEqual([]);
+  });
+
+  it("keeps a 241-character full name and flags 242 without cutting the row short", () => {
+    const parsed = parseCsvText(`Full Name\n${"A".repeat(241)}\n${"B".repeat(242)}`, "full-names.csv");
+    const rows = buildImportRows(parsed, mapped(parsed.headers));
+    expect(rows[0].errors).toEqual([]);
+    expect(rows[0].record.displayName).toHaveLength(241);
+    expect(rows[1].errors).toEqual(["The full name is longer than 241 characters. Shorten it in the file, then import this row again."]);
+    expect(rows[1].record.displayName).toHaveLength(242);
+  });
+});

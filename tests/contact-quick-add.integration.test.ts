@@ -147,4 +147,33 @@ describe.sequential("Device Contact Quick Add", () => {
     expect(result.summary.created).toBe(2);
     expect(await prisma.contact.count({ where: { workspaceId: workspace.id } })).toBe(2);
   });
+
+  it("keeps prior device name handling for picker creates and shared-card merges", async () => {
+    const pickerName = "P".repeat(240);
+    const longFirst = "F".repeat(240), longLast = "L".repeat(240), company = "C".repeat(200);
+    const existing = await prisma.contact.create({ data: {
+      workspaceId: workspaceA, displayName: "Existing shared card",
+      emails: { create: { email: `long-card-${suffix}@example.com`, normalized: `long-card-${suffix}@example.com`, isPrimary: true } }
+    } });
+    const input = {
+      workspaceId: workspaceA, actorUserId, timezone: "UTC", requestId: `long-device-${suffix}`,
+      contacts: [
+        { names: [pickerName], emails: [`long-picker-${suffix}@example.com`], phones: [], addresses: [] },
+        { names: ["Shared card"], structuredName: { firstName: longFirst, lastName: longLast }, company, emails: [`long-card-${suffix}@example.com`], phones: [], addresses: [] },
+        { names: [], company: "D".repeat(200), emails: [`long-company-${suffix}@example.com`], phones: [], addresses: [] }
+      ]
+    };
+    const result = await quickAddDeviceContacts(input);
+    expect(result.summary).toEqual({ selected: 3, created: 2, merged: 1, reviewNeeded: 0, skipped: 0, failed: 0 });
+    expect(await prisma.contact.findFirstOrThrow({ where: { workspaceId: workspaceA, emails: { some: { normalized: `long-picker-${suffix}@example.com` } } } })).toMatchObject({
+      firstName: pickerName.slice(0, 120), displayName: pickerName, source: "API"
+    });
+    expect(await prisma.contact.findUniqueOrThrow({ where: { id: existing.id } })).toMatchObject({
+      firstName: longFirst.slice(0, 120), lastName: longLast.slice(0, 120), company, displayName: "Existing shared card"
+    });
+    expect(await prisma.contact.findFirstOrThrow({ where: { workspaceId: workspaceA, emails: { some: { normalized: `long-company-${suffix}@example.com` } } } })).toMatchObject({
+      company: "D".repeat(200), displayName: "D".repeat(200), source: "API"
+    });
+    expect(await quickAddDeviceContacts(input)).toMatchObject({ summary: result.summary });
+  });
 });
