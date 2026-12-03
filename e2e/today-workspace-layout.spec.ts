@@ -48,7 +48,7 @@ const viewports = [
   [1194, 834], [1199, 900], [1200, 900], [1279, 900], [1280, 600], [1440, 900],
   [1599, 1080], [1600, 1080], [1699, 1080], [1700, 1080], [1920, 1080],
   [2199, 1080], [2200, 1080], [2201, 1080], [2560, 1080], [3110, 1147], [3440, 1440], [3840, 2160],
-  [667, 375], [844, 390], [1280, 480], [1280, 479]
+  [667, 375], [844, 390], [1280, 480], [1280, 479], [1280, 481]
 ] as const;
 
 for (const theme of ["light", "dark"] as const) {
@@ -98,6 +98,7 @@ for (const theme of ["light", "dark"] as const) {
 
   for (const [width, height] of viewports) {
     test(`Today ${theme} ${width}x${height} centers its bounded queue and review`, async ({ page }, testInfo) => {
+      const docked = width >= 768 && height >= 481;
       await page.setViewportSize({ width, height });
       await page.emulateMedia({ colorScheme: theme });
       await page.goto("/jumps");
@@ -108,18 +109,23 @@ for (const theme of ["light", "dark"] as const) {
       if (width === 3110) await page.screenshot({ path: testInfo.outputPath(`today-${theme}-closed.png`), scale: "css" });
       expect(Math.abs(closed.leftSpace - closed.rightSpace)).toBeLessThanOrEqual(1);
       expect(closed.overflow).toBeLessThanOrEqual(1);
-      if (width >= 768) {
+      const placeholder = page.locator(".today-review-placeholder");
+      if (docked) {
         expect(closed.width).toBeCloseTo(Math.min(1672, closed.available), 0);
-        const prompt = await page.locator(".today-review-placeholder").boundingBox();
+        await expect(placeholder).toBeVisible();
+        const prompt = await placeholder.boundingBox();
         expect(prompt!.x).toBeCloseTo(closed.left + closed.queue + 24, 0);
         expect(prompt!.x + prompt!.width).toBeCloseTo(closed.right, 0);
+      } else {
+        await expect(placeholder).toBeHidden();
       }
       await page.getByRole("button", { name: "Review", exact: true }).click();
       await expect(page.getByRole("dialog", { name: "Alex Example" })).toBeVisible();
       const opened = await geometry(page);
       expect(opened.left).toBeCloseTo(closed.left, 0);
       expect(opened.width).toBeCloseTo(closed.width, 0);
-      if (width >= 768) {
+      if (docked) {
+        expect(await page.locator("dialog").evaluate(node => node.matches(":modal"))).toBe(false);
         expect(opened.review!.left).toBeCloseTo(opened.left + opened.queue + 24, 0);
         expect(opened.review!.right).toBeCloseTo(opened.right, 0);
         expect(opened.review!.width).toBeGreaterThan(0);
