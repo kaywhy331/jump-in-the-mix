@@ -12,19 +12,70 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
+# The jobs below run side by side. The last job, validate, keeps the required check's
+# name: it needs every other job and fails when one of them failed, was cancelled or
+# was skipped when it should have run.
+#
+# Every verification command keeps its exact text, because the release workflow's
+# verify job must hold each one (scripts/release/__tests__/workflow.node.mjs). The
+# three orchestration steps that only split and gather this workflow (classify the
+# changed files, merge the browser reports, the final result) have no counterpart in
+# that single release job and are written as `- run:` steps.
 env:
-  # The full browser suite takes about 60 minutes; keep at least 25% of its cap free.
-  BROWSER_E2E_TIMEOUT_MINUTES: &browser-e2e-timeout 150
-  # Allow the browser cap plus setup, later gates and failure artifacts.
-  # YAML aliases also work at job level, where the env expression context is unavailable.
-  VALIDATE_TIMEOUT_MINUTES: &validate-timeout 240
+  # One browser shard runs about a sixth of the suite: 10 to 17 minutes in the
+  # 2026-12-03 timing (the whole suite took 80). Keep at least 25% of its cap free.
+  BROWSER_E2E_TIMEOUT_MINUTES: &browser-e2e-timeout 40
+  # Allow a shard's browser cap plus setup, the build and failure artifacts.
+  BROWSER_SHARD_TIMEOUT_MINUTES: &browser-shard-timeout 60
+  # The static checks with the unit and integration tests take about 16 minutes, and
+  # the packaged-server suites, gated browser suites and images about 11.
+  JOB_TIMEOUT_MINUTES: &job-timeout 45
 
 jobs:
-  validate:
+  changes:
+    name: Classify changed files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.classify.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # A pull request that changes only documentation (docs/** and *.md, except
+      # .agents/** and docs/standards/**) skips the browser shards. Pushes run everything.
+      - run: |
+          set -euo pipefail
+          docs_only=false
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            changed="$(git diff --name-only --no-renames "$BASE_SHA...$HEAD_SHA")"
+            printf 'Changed files:\n%s\n' "$changed"
+            if [[ -n "$changed" ]]; then
+              docs_only=true
+              while IFS= read -r file; do
+                case "$file" in
+                  .agents/*|docs/standards/*) docs_only=false ;;
+                  docs/*|*.md) ;;
+                  *) docs_only=false ;;
+                esac
+              done <<< "$changed"
+            fi
+          fi
+          echo "docs_only=$docs_only"
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+        id: classify
+        name: Classify the pull request's changed files
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+  checks:
+    name: Static checks, migration rehearsal, unit and integration tests
     # Lift this pin after upgrading to Playwright >=1.61, which supports Ubuntu 26.04.
     runs-on: ubuntu-24.04
-    timeout-minutes: *validate-timeout
-    env:
+    timeout-minutes: *job-timeout
+    env: &ci-env
       APP_URL: http://127.0.0.1:3000
       PLAYWRIGHT_BASE_URL: http://127.0.0.1:3000
       # Fixture suites require an explicitly named, loopback-only test database.
@@ -46,7 +97,8 @@ jobs:
       E2E_USER_PASSWORD: JumpInTheMix123!
       E2E_ADMIN_EMAIL: admin-e2e@jumpinthemix.local
       E2E_ADMIN_PASSWORD: AdminJumpInTheMix123!
-    services:
+    # Each job that needs a database gets its own disposable PostgreSQL service.
+    services: &ci-services
       postgres:
         image: postgres:16-alpine
         env:
@@ -161,6 +213,42 @@ jobs:
           name: test-diagnostics
           path: test.log
           retention-days: 7
+
+  packaged:
+    name: Packaged server, gated browser suites and images
+    # Lift this pin after upgrading to Playwright >=1.61, which supports Ubuntu 26.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: *job-timeout
+    env: *ci-env
+    services: *ci-services
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Install PostgreSQL client tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Browser checks use Playwright's pinned Chromium. The runner's unused
+          # Chrome repository has returned inconsistent signed index/package
+          # hashes and must not block Ubuntu dependencies or Playwright's apt step.
+          for apt_source in /etc/apt/sources.list.d/google-chrome.list /etc/apt/sources.list.d/google-chrome.sources; do
+            if [[ -f "$apt_source" ]]; then
+              sudo mv -- "$apt_source" "$apt_source.disabled"
+            fi
+          done
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - run: npm run db:generate
+      - name: Deploy committed migrations to the test database
+        run: npm run db:deploy
       - name: Generate isolated browser-test push keys
         shell: bash
         run: |
@@ -283,28 +371,6 @@ jobs:
         run: |
           set -o pipefail
           npx playwright test e2e/registration.spec.ts 2>&1 | tee registration-e2e.log
-      - name: Browser-driven end-to-end tests
-        timeout-minutes: *browser-e2e-timeout
-        env:
-          PLAYWRIGHT_WEB_SERVER_COMMAND: node .next/standalone/server.js
-          PUBLIC_TRUST_E2E: "1"
-        shell: bash
-        run: |
-          set -o pipefail
-          npm run test:e2e -- --config playwright.ci.config.ts 2>&1 | tee e2e.log
-      - name: Upload browser diagnostics
-        if: failure() || cancelled()
-        uses: actions/upload-artifact@v4
-        with:
-          name: browser-e2e-diagnostics
-          path: |
-            browser-fixture-e2e.log
-            registration-e2e.log
-            e2e.log
-            playwright-report
-            test-results
-          if-no-files-found: ignore
-          retention-days: 7
       - name: Staff onboarding, library, admission and voice capture with required MFA
         env:
           PLAYWRIGHT_WEB_SERVER_COMMAND: node .next/standalone/server.js
@@ -348,18 +414,287 @@ jobs:
         run: |
           set -o pipefail
           npx playwright test e2e/staff-permissions.spec.ts e2e/waitlist-admin.spec.ts e2e/email-operations.spec.ts e2e/user-administration.spec.ts --project desktop-chromium 2>&1 | tee staff-waitlist-e2e.log
-      - name: Upload staff and waitlist diagnostics
-        if: failure()
+      - name: Upload gated browser diagnostics
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: staff-waitlist-diagnostics
+          name: gated-browser-diagnostics
           path: |
-            staff-waitlist-e2e.log
+            browser-fixture-e2e.log
+            registration-e2e.log
             staff-onboarding-e2e.log
+            staff-waitlist-e2e.log
             playwright-report
             test-results
           if-no-files-found: ignore
           retention-days: 7
+      - name: Build production web and worker images
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build --target production --tag jump-in-the-mix-web:${{ github.sha }} .
+          docker build --target worker --tag jump-in-the-mix-worker:${{ github.sha }} .
+
+  e2e:
+    name: Browser e2e (${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
+    # Lift this pin after upgrading to Playwright >=1.61, which supports Ubuntu 26.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: *browser-shard-timeout
+    strategy:
+      # Every shard finishes, so one run lists every failing test.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    env: *ci-env
+    services: *ci-services
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Install PostgreSQL client tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Browser checks use Playwright's pinned Chromium. The runner's unused
+          # Chrome repository has returned inconsistent signed index/package
+          # hashes and must not block Ubuntu dependencies or Playwright's apt step.
+          for apt_source in /etc/apt/sources.list.d/google-chrome.list /etc/apt/sources.list.d/google-chrome.sources; do
+            if [[ -f "$apt_source" ]]; then
+              sudo mv -- "$apt_source" "$apt_source.disabled"
+            fi
+          done
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - run: npm run db:generate
+      - name: Deploy committed migrations to the test database
+        run: npm run db:deploy
+      - name: Generate isolated browser-test push keys
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          import webPush from "web-push";
+          const keys = webPush.generateVAPIDKeys();
+          fs.appendFileSync(process.env.GITHUB_ENV, `WEB_PUSH_VAPID_PUBLIC_KEY=${keys.publicKey}\nWEB_PUSH_VAPID_PRIVATE_KEY=${keys.privateKey}\n`);
+          NODE
+      - name: Production build
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee build.log
+      - name: Upload build diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-diagnostics-e2e-${{ matrix.shard }}
+          path: build.log
+          retention-days: 7
+      - name: Seed browser-test workspaces
+        env:
+          DEMO_MODE: "true"
+          RESET_DEMO_DATA: "true"
+        run: npm run db:seed && npm run db:seed:e2e-admin
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Prepare standalone browser server
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .next/standalone/.next
+          cp -R public .next/standalone/public
+          cp -R .next/static .next/standalone/.next/static
+      - name: Use restricted runtime credentials for customer and staff browser flows
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import { randomBytes } from 'node:crypto';
+          import { Client } from 'pg';
+          import { grantRuntimeRole } from './scripts/lib/runtime-database-role.mjs';
+          const url = new URL(process.env.DATABASE_URL);
+          if (!['localhost', '127.0.0.1'].includes(url.hostname) || !url.pathname.startsWith('/jitm_design_')) throw Error('Isolated CI database required');
+          const password = randomBytes(24).toString('hex');
+          const owner = new Client({ connectionString: url.href }); await owner.connect();
+          try {
+            await owner.query(`CREATE ROLE jitm_browser_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS PASSWORD '${password}'`);
+            const proof = await grantRuntimeRole(owner, { role: 'jitm_browser_runtime' });
+            console.log(JSON.stringify(proof));
+          } finally { await owner.end(); }
+          url.username = 'jitm_browser_runtime'; url.password = password;
+          console.log(`::add-mask::${password}`);
+          fs.appendFileSync(process.env.GITHUB_ENV, `DATABASE_URL=${url.href}\n`);
+          NODE
+          # The next steps receive the restricted URL from GITHUB_ENV. This step
+          # retains owner access only until it exits; no role memberships carry it.
+      - name: Browser-driven end-to-end tests
+        timeout-minutes: *browser-e2e-timeout
+        env:
+          PLAYWRIGHT_WEB_SERVER_COMMAND: node .next/standalone/server.js
+          PUBLIC_TRUST_E2E: "1"
+          # playwright.config.ts reads this shard and writes a blob report for the merge.
+          PLAYWRIGHT_SHARD_INDEX: ${{ matrix.shard }}
+          PLAYWRIGHT_SHARD_TOTAL: ${{ strategy.job-total }}
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run test:e2e -- --config playwright.ci.config.ts 2>&1 | tee e2e.log
+      - name: Upload browser diagnostics
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-e2e-diagnostics-${{ matrix.shard }}
+          path: |
+            e2e.log
+            playwright-report
+            test-results
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Upload the shard's blob report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-e2e-blob-${{ matrix.shard }}
+          path: blob-report
+          if-no-files-found: ignore
+          retention-days: 7
+
+  e2e-report:
+    name: Merge browser e2e reports
+    needs: e2e
+    if: always() && needs.e2e.result != 'skipped'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Download the shards' blob reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: browser-e2e-blob-*
+          path: all-blob-reports
+          merge-multiple: true
+      # One HTML report for the whole suite; the line output totals every shard.
+      - run: npx playwright merge-reports --reporter line,html all-blob-reports
+        name: Merge the shards into one report
+      - name: Upload the merged browser report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-e2e-report
+          path: playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
+
+  lighthouse:
+    name: Mobile Lighthouse quality budgets
+    # Pushes to main and candidate/** only. JITM-12 §2.10 keeps it a tier-2 check for
+    # pull requests that change public pages.
+    if: github.event_name == 'push'
+    # Lift this pin after upgrading to Playwright >=1.61, which supports Ubuntu 26.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: *job-timeout
+    env: *ci-env
+    services: *ci-services
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Install PostgreSQL client tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Browser checks use Playwright's pinned Chromium. The runner's unused
+          # Chrome repository has returned inconsistent signed index/package
+          # hashes and must not block Ubuntu dependencies or Playwright's apt step.
+          for apt_source in /etc/apt/sources.list.d/google-chrome.list /etc/apt/sources.list.d/google-chrome.sources; do
+            if [[ -f "$apt_source" ]]; then
+              sudo mv -- "$apt_source" "$apt_source.disabled"
+            fi
+          done
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - run: npm run db:generate
+      - name: Deploy committed migrations to the test database
+        run: npm run db:deploy
+      - name: Generate isolated browser-test push keys
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          import webPush from "web-push";
+          const keys = webPush.generateVAPIDKeys();
+          fs.appendFileSync(process.env.GITHUB_ENV, `WEB_PUSH_VAPID_PUBLIC_KEY=${keys.publicKey}\nWEB_PUSH_VAPID_PRIVATE_KEY=${keys.privateKey}\n`);
+          NODE
+      - name: Production build
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee build.log
+      - name: Upload build diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-diagnostics-lighthouse
+          path: build.log
+          retention-days: 7
+      - name: Seed browser-test workspaces
+        env:
+          DEMO_MODE: "true"
+          RESET_DEMO_DATA: "true"
+        run: npm run db:seed && npm run db:seed:e2e-admin
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Prepare standalone browser server
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .next/standalone/.next
+          cp -R public .next/standalone/public
+          cp -R .next/static .next/standalone/.next/static
+      - name: Use restricted runtime credentials for customer and staff browser flows
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import { randomBytes } from 'node:crypto';
+          import { Client } from 'pg';
+          import { grantRuntimeRole } from './scripts/lib/runtime-database-role.mjs';
+          const url = new URL(process.env.DATABASE_URL);
+          if (!['localhost', '127.0.0.1'].includes(url.hostname) || !url.pathname.startsWith('/jitm_design_')) throw Error('Isolated CI database required');
+          const password = randomBytes(24).toString('hex');
+          const owner = new Client({ connectionString: url.href }); await owner.connect();
+          try {
+            await owner.query(`CREATE ROLE jitm_browser_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS PASSWORD '${password}'`);
+            const proof = await grantRuntimeRole(owner, { role: 'jitm_browser_runtime' });
+            console.log(JSON.stringify(proof));
+          } finally { await owner.end(); }
+          url.username = 'jitm_browser_runtime'; url.password = password;
+          console.log(`::add-mask::${password}`);
+          fs.appendFileSync(process.env.GITHUB_ENV, `DATABASE_URL=${url.href}\n`);
+          NODE
+          # The next steps receive the restricted URL from GITHUB_ENV. This step
+          # retains owner access only until it exits; no role memberships carry it.
       - name: Mobile Lighthouse quality budgets
         shell: bash
         run: |
@@ -379,9 +714,46 @@ jobs:
           if-no-files-found: ignore
           include-hidden-files: true
           retention-days: 7
-      - name: Build production web and worker images
-        shell: bash
-        run: |
+
+  validate:
+    # The ruleset "Fleet merge gate - required checks (main) 2026-12-02" requires this name.
+    name: validate
+    needs: [changes, checks, packaged, e2e, e2e-report, lighthouse]
+    # always(), not !cancelled(): a skipped required check would count as passing.
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: |
           set -euo pipefail
-          docker build --target production --tag jump-in-the-mix-web:${{ github.sha }} .
-          docker build --target worker --tag jump-in-the-mix-worker:${{ github.sha }} .
+          status=0
+          expect() {
+            local job="$1" result="$2" allowed="$3"
+            if [[ "$result" == "$allowed" ]]; then
+              echo "$job: $result"
+            else
+              echo "::error::$job finished $result; this run needs $allowed."
+              status=1
+            fi
+          }
+          browser=success
+          [[ "$EVENT_NAME" == "pull_request" && "$DOCS_ONLY" == "true" ]] && browser=skipped
+          lighthouse=skipped
+          [[ "$EVENT_NAME" == "push" ]] && lighthouse=success
+          expect changes "$CHANGES" success
+          expect checks "$CHECKS" success
+          expect packaged "$PACKAGED" success
+          expect e2e "$E2E" "$browser"
+          expect e2e-report "$E2E_REPORT" "$browser"
+          expect lighthouse "$LIGHTHOUSE" "$lighthouse"
+          exit "$status"
+        name: Require every job's result
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          CHANGES: ${{ needs.changes.result }}
+          CHECKS: ${{ needs.checks.result }}
+          PACKAGED: ${{ needs.packaged.result }}
+          E2E: ${{ needs.e2e.result }}
+          E2E_REPORT: ${{ needs['e2e-report'].result }}
+          LIGHTHOUSE: ${{ needs.lighthouse.result }}
