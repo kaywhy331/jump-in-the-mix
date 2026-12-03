@@ -6,12 +6,21 @@ const code = (value) => `<code>${String(value).replace(/[&<>]/g, (char) => ({ "&
 export async function reportSensitivePush({ github, context, report, config = settings }) {
   if (!report.flagged.length) return null;
   const repo = context.repo;
+  // Resolve the configured bot independently of issue content or the push actor.
+  const { data: creator } = await github.rest.users.getByUsername({ username: config.creatorLogin });
+  if (creator?.login !== config.creatorLogin || creator.type !== "Bot" ||
+      !Number.isSafeInteger(creator.id) || creator.id <= 0) {
+    throw new Error("Audit issue creator could not be verified");
+  }
   // runId survives reruns but distinguishes separate pushes to the same commit.
   const marker = `<!-- ${config.markerPrefix}:push-run:${context.runId} -->`;
   for await (const { data } of github.paginate.iterator(github.rest.issues.listForRepo, {
     ...repo, state: "all", per_page: 100,
   })) {
-    const existing = data.find((issue) => !issue.pull_request && issue.body?.includes(marker));
+    const existing = data.find((issue) => !issue.pull_request &&
+      issue.user?.id === creator.id && issue.user.login === creator.login && issue.user.type === "Bot" &&
+      issue.labels?.some((label) => (typeof label === "string" ? label : label?.name) === config.label) &&
+      issue.body?.split(/\r?\n/).includes(marker));
     if (existing) return existing;
   }
   try {

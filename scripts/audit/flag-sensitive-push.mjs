@@ -16,6 +16,8 @@ export const settings = Object.freeze({
   labelDescription: "Sensitive paths changed in a push to the audited branch",
   titlePrefix: "Post-merge audit",
   markerPrefix: "post-merge-audit",
+  // post-merge-audit.yml uses the default GitHub Actions installation token.
+  creatorLogin: "github-actions[bot]",
   gitTimeoutMs: 30_000,
   gitMaxBuffer: 32 * 1024 * 1024,
 });
