@@ -103,7 +103,7 @@
   .app-main:has(.today-page) { padding: 28px 24px; }
   /* Resolve both columns against the bounded page, never its wider parent.
      Percentage padding used the parent width and erased the queue on ultrawide screens. */
-  .today-page { --today-queue-width: clamp(300px, 26vw, 440px); position: relative; display: grid; grid-template-columns: var(--today-queue-width) minmax(0, 1fr); column-gap: 24px; align-content: start; min-height: calc(100dvh - 56px); padding: 0; max-width: 1672px; margin-inline: 0; }
+  .today-page { --today-queue-width: clamp(300px, 26vw, 440px); position: relative; display: grid; grid-template-columns: var(--today-queue-width) minmax(0, 1fr); column-gap: 24px; align-content: start; min-height: calc(100dvh - 56px); padding: 0; max-width: 1672px; margin-inline: auto; }
   .today-page > :not(.confirm-dialog) { grid-column: 1; min-width: 0; }
   .today-page .today-page-header { gap: 12px; }
   .today-page .page-header h1 { font-size: 1.5rem; }
