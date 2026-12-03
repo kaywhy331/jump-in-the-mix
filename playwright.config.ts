@@ -7,6 +7,12 @@ const reporter: ReporterDescription[] = [
   ["html", { outputFolder: "playwright-report", open: "never" }]
 ];
 if (process.env.GITHUB_ACTIONS) reporter.push(["github"]);
+// CI splits the browser suite across parallel jobs. Each job names its part here, so
+// the suite's command stays the same everywhere, and writes a blob report
+// (blob-report/report-<n>.zip) that the workflow's last browser job merges.
+const shardTotal = Number(process.env.PLAYWRIGHT_SHARD_TOTAL ?? 0);
+const shard = shardTotal > 1 ? { total: shardTotal, current: Number(process.env.PLAYWRIGHT_SHARD_INDEX) } : null;
+if (shard) reporter.push(["blob"]);
 
 export default defineConfig({
   testDir: "./e2e",
@@ -20,6 +26,7 @@ export default defineConfig({
   // as well as in CI.
   workers: 1,
   retries: process.env.CI ? 1 : 0,
+  shard,
   reporter,
   use: {
     baseURL,
