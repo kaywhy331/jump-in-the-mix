@@ -2,6 +2,7 @@ import { ContactImportInputError } from "@/lib/contact-import-errors";
 import type { Prisma } from "@/generated/prisma/client";
 import { isValidEmail, normalizeEmail, normalizePhone } from "@/lib/contact-input";
 import { contactNameForImport, textSimilarity } from "@/lib/contact-import-report";
+import { CONTACT_NAME_MAX_LENGTH, contactNamesOverLimit, importNameTooLongMessage } from "@/lib/field-validation";
 import { stableKey } from "@/lib/contact-import-shared";
 import type {
   ImportCommitResult,
@@ -49,6 +50,9 @@ type ResolvedJumpDate = ImportJumpDate & {
   resolvedDateTypeId: string;
   createdInactiveType: string | null;
 };
+
+/** A display name made of a first and last name, each at the 120-character cap, and the space between them. */
+const DISPLAY_NAME_MAX_LENGTH = 2 * CONTACT_NAME_MAX_LENGTH + 1;
 
 function clean(value: string | null | undefined, maxLength = 2000): string | null {
   const normalized = (value ?? "").trim();
@@ -201,6 +205,9 @@ function validateImportRecord(record: ImportContactRecord): void {
   if (!record.displayName && !record.firstName && !record.lastName && !record.company && !record.emails.length && !record.phones.length) {
     throw new ImportRowError("Add a name, company, email, or phone number.");
   }
+  // The contact form's 120-character name cap (JITM-08 §2.50), so a longer name fails its row instead of being cut short.
+  const [longName] = contactNamesOverLimit(record);
+  if (longName) throw new ImportRowError(importNameTooLongMessage(longName));
   if (record.emails.length > 20 || record.phones.length > 20 || record.addresses.length > 20 || record.jumpDates.length > 30) {
     throw new ImportRowError("One import row contains too many repeated values.");
   }
@@ -417,10 +424,10 @@ async function createImportedContact(tx: Prisma.TransactionClient, input: {
   const contact = await tx.contact.create({
     data: {
       workspaceId,
-      firstName: clean(record.firstName, 120),
-      lastName: clean(record.lastName, 120),
-      displayName: clean(record.displayName, 240) ?? contactNameForImport(record),
-      company: clean(record.company, 240),
+      firstName: clean(record.firstName, CONTACT_NAME_MAX_LENGTH),
+      lastName: clean(record.lastName, CONTACT_NAME_MAX_LENGTH),
+      displayName: clean(record.displayName, DISPLAY_NAME_MAX_LENGTH) ?? contactNameForImport(record),
+      company: clean(record.company, CONTACT_NAME_MAX_LENGTH),
       publicNotes: clean(record.publicNotes, 20_000),
       source: "CSV",
       emails: record.emails.length ? {
@@ -510,10 +517,10 @@ async function mergeImportedContact(tx: Prisma.TransactionClient, input: {
     resolvedDates.map((item) => item.createdInactiveType).filter((value): value is string => Boolean(value))
   )];
 
-  const firstName = preferImported ? clean(record.firstName, 120) ?? existing.firstName : existing.firstName ?? clean(record.firstName, 120);
-  const lastName = preferImported ? clean(record.lastName, 120) ?? existing.lastName : existing.lastName ?? clean(record.lastName, 120);
-  const company = preferImported ? clean(record.company, 240) ?? existing.company : existing.company ?? clean(record.company, 240);
-  const proposedName = clean(record.displayName, 240) ?? ([firstName, lastName].filter(Boolean).join(" ") || company);
+  const firstName = preferImported ? clean(record.firstName, CONTACT_NAME_MAX_LENGTH) ?? existing.firstName : existing.firstName ?? clean(record.firstName, CONTACT_NAME_MAX_LENGTH);
+  const lastName = preferImported ? clean(record.lastName, CONTACT_NAME_MAX_LENGTH) ?? existing.lastName : existing.lastName ?? clean(record.lastName, CONTACT_NAME_MAX_LENGTH);
+  const company = preferImported ? clean(record.company, CONTACT_NAME_MAX_LENGTH) ?? existing.company : existing.company ?? clean(record.company, CONTACT_NAME_MAX_LENGTH);
+  const proposedName = clean(record.displayName, DISPLAY_NAME_MAX_LENGTH) ?? ([firstName, lastName].filter(Boolean).join(" ") || company);
   const displayName = preferImported
     ? proposedName || existing.displayName
     : existing.displayName || proposedName || contactNameForImport(record);

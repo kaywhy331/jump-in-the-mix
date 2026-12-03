@@ -1,4 +1,5 @@
 import { isValidEmail, normalizeEmail, normalizePhone } from "@/lib/contact-input";
+import { contactNamesOverLimit, importNameTooLongMessage } from "@/lib/field-validation";
 import { cleanImportValue, normalizedImportText, stableImportHash, stableKey } from "@/lib/contact-import-shared";
 import type {
   ImportAddress,
@@ -304,6 +305,8 @@ export function buildImportRows(table: ParsedImportTable, mapping: ImportColumnM
     const lastName = firstNonempty(lastNames);
     const importedDisplayName = firstNonempty(displayNames);
     const company = firstNonempty(companies);
+    // The contact form's 120-character name cap (JITM-08 §2.50): a longer name is reported, never cut short.
+    for (const field of contactNamesOverLimit({ firstName, lastName, company })) errors.push(importNameTooLongMessage(field));
     const displayName = importedDisplayName || [firstName, lastName].filter(Boolean).join(" ") || company || emails[0]?.value || phones[0]?.value || null;
     if (!displayName) errors.push("Add a name, company, email, or phone number.");
     if (!emails.length && !phones.length) warnings.push(NO_CONTACT_METHOD_WARNING);

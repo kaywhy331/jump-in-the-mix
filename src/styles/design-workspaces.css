@@ -204,6 +204,10 @@
 .calendar-event.calendar-follow-up { display: flex; gap: 16px; flex-wrap: wrap; padding: 16px; }
 .calendar-follow-up time { font-size: .8125rem; color: var(--text-2); }
 .calendar-follow-up > span:nth-child(2) { flex: 1; display: grid; gap: 4px; }
+/* The person's name wraps however long it is, rather than run off the screen: in a follow-up row with its reason, and in
+   "Make time for …" above the event form (JITM-08 §2.50). */
+.calendar-follow-up > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
+.calendar-editor-panel > h2 { overflow-wrap: anywhere; }
 .calendar-follow-up small { color: var(--text-2); font-size: .8125rem; }
 .calendar-follow-up > .inline-action { font-size: .8125rem; }
 

@@ -26,7 +26,7 @@ import { prisma } from "@/lib/prisma";
 import { timezoneForUser } from "@/lib/display-preferences";
 import { ViewOnlySupportSessionError, requireWritableWorkspace } from "@/lib/writable-workspace";
 import { WorkspaceScopeError } from "@/lib/workspace-repository";
-import { CONTACT_IDENTITY_MESSAGE } from "@/lib/field-validation";
+import { CONTACT_IDENTITY_MESSAGE, contactNameTooLongMessage, contactNamesOverLimit, type ContactNames } from "@/lib/field-validation";
 
 function value(formData: FormData, key: string): string {
   return String(formData.get(key) ?? "").trim();
@@ -119,11 +119,16 @@ function buildForField<T>(build: () => T, field: () => string | undefined): T {
   }
 }
 
-/** `region` is the workspace's phone region: phones are stored under their canonical key for it. */
-function contactPayload(formData: FormData, region: string) {
+/**
+ * `region` is the workspace's phone region: phones are stored under their canonical key for it. `saved` is the
+ * person's stored names on an edit, so a name saved before the 120-character cap stays as it is (JITM-08 §2.50).
+ */
+function contactPayload(formData: FormData, region: string, saved?: ContactNames) {
   const firstName = value(formData, "firstName");
   const lastName = value(formData, "lastName");
   const company = value(formData, "company");
+  const [longName] = contactNamesOverLimit({ firstName, lastName, company }, saved);
+  if (longName) throw new ContactFieldError(contactNameTooLongMessage(longName), longName);
   const publicNotes = value(formData, "publicNotes");
   const privateNotes = value(formData, "privateNotes");
   const submittedEmails = values(formData, "emailValue");
@@ -451,13 +456,13 @@ async function updateContact(formData: FormData): Promise<ContactFormState> {
   const { workspace, user, session } = await requireWritableWorkspace();
   const contactId = value(formData, "contactId");
   const path = `/contacts/${contactId}/edit`;
-  const existing = await prisma.contact.findFirst({ where: { id: contactId, workspaceId: workspace.id, archivedAt: null }, select: { id: true } });
+  const existing = await prisma.contact.findFirst({ where: { id: contactId, workspaceId: workspace.id, archivedAt: null }, select: { id: true, firstName: true, lastName: true, company: true } });
   if (!existing) fail("/contacts", "Contact not found.", session);
 
   const region = await workspacePhoneRegion(prisma, workspace.id);
   let payload: ReturnType<typeof contactPayload>;
   try {
-    payload = contactPayload(formData, region);
+    payload = contactPayload(formData, region, existing);
     await validateContactPayload(workspace.id, region, payload, contactId);
   } catch (error) {
     return formFailure(error, "The contact could not be updated.");

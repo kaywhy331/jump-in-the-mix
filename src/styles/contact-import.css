@@ -30,6 +30,8 @@
 .import-mapping-row { display: grid; grid-template-columns: minmax(180px, .8fr) minmax(260px, 1.2fr); gap: 14px; align-items: center; padding: 13px; border: 1px solid var(--line); border-radius: 13px; }
 .import-mapping-row strong, .import-mapping-row small { display: block; }
 .import-mapping-row small { margin-top: 3px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A long sample, such as a long name, ends in an ellipsis instead of widening the row and its field choice past the screen. */
+.import-mapping-row > * { min-width: 0; }
 .import-mapping-row select { min-height: 48px; }
 .import-groups { padding: 16px; border: 1px solid var(--line); border-radius: 15px; }
 .import-groups legend { padding: 0 7px; font-weight: 800; }
@@ -39,6 +41,8 @@
 .import-dedupe-card.invalid { grid-template-columns: 1fr auto; border-color: var(--danger-border); background: var(--status-danger-bg); }
 .import-dedupe-card h3 { margin: 7px 0 3px; }
 .import-dedupe-card p { margin: 0; color: var(--muted); }
+/* Names and companies wrap inside the card however long they are, so the review never scrolls sideways (JITM-08 §2.50). */
+.import-dedupe-card :is(h3, p), .import-stage details > .card :is(strong, p) { overflow-wrap: anywhere; }
 .import-match-detail { display: grid; gap: 5px; }
 .import-match-detail small { color: var(--muted); }
 
