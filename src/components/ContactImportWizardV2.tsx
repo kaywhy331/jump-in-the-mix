@@ -63,6 +63,9 @@ type ImportBatch = {
 
 type Stage = "CHOOSE" | "REVIEW" | "RESULTS";
 
+/** Where keyboard focus goes after a step the person asked for; `count` makes a repeated request run again. */
+type FocusRequest = { target: "heading" | "error"; count: number };
+
 const FIELD_OPTIONS: { value: string; label: string }[] = [
   { value: "ignore", label: "Do not import" },
   { value: "field:firstName", label: "Contact · First name" },
@@ -203,6 +206,10 @@ export function ContactImportWizardV2({
   const [error, setError] = useState<string | null>(null);
   const [mappingOpen, setMappingOpen] = useState(false);
   const mappingRef = useRef<HTMLDetailsElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+  const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
+  const requestFocus = (target: FocusRequest["target"]) => setFocusRequest((current) => ({ target, count: (current?.count ?? 0) + 1 }));
   const [confirm, confirmDialog] = useConfirmDialog();
 
   const validRows = useMemo(() => preparedRows.filter((row) => row.errors.length === 0), [preparedRows]);
@@ -227,7 +234,7 @@ export function ContactImportWizardV2({
   const openMappingEditor = () => {
     setMappingOpen(true);
     requestAnimationFrame(() => {
-      mappingRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+      mappingRef.current?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
       mappingRef.current?.querySelector("select")?.focus({ preventScroll: true });
     });
   };
@@ -245,6 +252,16 @@ export function ContactImportWizardV2({
   };
 
   useEffect(() => { void loadRecent(); }, []);
+
+  // A step the person started replaces what they were using, so focus follows it: the new step's heading, or the
+  // error notice when the step failed (JITM-10 §2). Nothing runs on first render, so the page's own focus stays.
+  useEffect(() => {
+    if (!focusRequest) return;
+    const target = focusRequest.target === "error" ? errorRef.current?.querySelector<HTMLElement>('[role="alert"]') : headingRef.current;
+    if (!target) return;
+    target.tabIndex = -1;
+    target.focus();
+  }, [focusRequest]);
 
   useEffect(() => {
     if (!batch || terminal(batch.status)) return;
@@ -289,8 +306,10 @@ export function ContactImportWizardV2({
       setResolutions(Object.fromEntries(collected.map((match) => [match.rowId, defaultResolution(match)])));
       setUsage(currentUsage);
       setStage("REVIEW");
+      requestFocus("heading");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The file could not be analyzed.");
+      requestFocus("error");
     } finally {
       setBusy(false);
     }
@@ -312,6 +331,7 @@ export function ContactImportWizardV2({
       await analyze(parsed, guessed, selectedGroups);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The selected file could not be read.");
+      requestFocus("error");
       setBusy(false);
     }
   };
@@ -364,9 +384,11 @@ export function ContactImportWizardV2({
       setImportId(nextImportId);
       setBatch(response.batch);
       setStage("RESULTS");
+      requestFocus("heading");
       void loadRecent();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The import could not start.");
+      requestFocus("error");
     } finally {
       setBusy(false);
     }
@@ -380,7 +402,7 @@ export function ContactImportWizardV2({
       if (!response.ok) throw new Error("Cancellation could not be confirmed. Retry or check the import status; it may still be running.");
       setBatch({ ...batch, status: "CANCELED", errorSummary: "Canceled by user.", completedAt: new Date().toISOString() });
       setPollError(null); void loadRecent();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Cancellation could not be confirmed. Check your connection and retry."); }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Cancellation could not be confirmed. Check your connection and retry."); requestFocus("error"); }
     finally { setBusy(false); }
   };
 
@@ -398,6 +420,7 @@ export function ContactImportWizardV2({
     setBatch(null);
     setError(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
+    requestFocus("heading");
   };
 
   const downloadErrors = () => {
@@ -414,12 +437,12 @@ export function ContactImportWizardV2({
         })}
       </ol>
 
-      {error && <Notice type="error">{error}</Notice>}
+      {error && <div ref={errorRef}><Notice type="error">{error}</Notice></div>}
 
       {stage === "CHOOSE" && (
         <section className="card import-stage">
           <div className="import-stage-heading">
-            <div><h2>Choose a Contact file</h2><p>Clean files move directly to review. Mapping and duplicate details appear only when a decision is needed.</p></div>
+            <div><h2 ref={headingRef}>Choose a Contact file</h2><p>Clean files move directly to review. Mapping and duplicate details appear only when a decision is needed.</p></div>
             <button className="button" type="button" onClick={() => downloadText("jump-in-the-mix-contact-import-sample.csv", createSampleImportCsv())}>Download sample CSV</button>
           </div>
           <label className="import-drop-zone" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); void selectFile(event.dataTransfer.files?.[0] ?? null); }}>
@@ -436,7 +459,7 @@ export function ContactImportWizardV2({
       {stage === "REVIEW" && table && (
         <section className="card import-stage">
           <div className="import-stage-heading">
-            <div><h2>Review issues</h2><p>{table.fileName} · {table.rows.length.toLocaleString()} rows · {cleanRows.toLocaleString()} clean rows require no additional decision.</p></div>
+            <div><h2 ref={headingRef}>Review issues</h2><p>{table.fileName} · {table.rows.length.toLocaleString()} rows · {cleanRows.toLocaleString()} clean rows require no additional decision.</p></div>
             <button className="button" type="button" onClick={reset}>Choose another file</button>
           </div>
 
@@ -490,7 +513,7 @@ export function ContactImportWizardV2({
 
       {stage === "RESULTS" && batch && (
         <section className="card import-stage" aria-live="polite">
-          <div className="import-stage-heading"><div><h2>{terminal(batch.status) ? "Import results" : pollError ? "Import status unavailable" : batch.status === "QUEUED" ? "Import is waiting to start" : "Import is running"}</h2><p>{batch.sourceFileName || "Contact import"} · created {batchDate(batch.createdAt)}.{!terminal(batch.status) && " You may close this page; the import will continue."}</p></div><span className={`status-pill ${batch.status === "COMPLETED" ? "done" : ""}`}>{importStatusLabel(batch.status, batch.createdCount + batch.mergedCount + batch.replacedCount)}</span></div>
+          <div className="import-stage-heading"><div><h2 ref={headingRef}>{terminal(batch.status) ? "Import results" : pollError ? "Import status unavailable" : batch.status === "QUEUED" ? "Import is waiting to start" : "Import is running"}</h2><p>{batch.sourceFileName || "Contact import"} · created {batchDate(batch.createdAt)}.{!terminal(batch.status) && " You may close this page; the import will continue."}</p></div><span className={`status-pill ${batch.status === "COMPLETED" ? "done" : ""}`}>{importStatusLabel(batch.status, batch.createdCount + batch.mergedCount + batch.replacedCount)}</span></div>
           {pollError && <Notice type="error">{pollError} {lastChecked && <span>Last checked: {batchDate(lastChecked)}.</span>} <button type="button" className="button" onClick={() => setPollVersion(value => value + 1)}>Retry status check</button></Notice>}
           <progress aria-label="Contact import completion" max={100} value={batch.progress} />
           <p><strong>{batch.processedRows.toLocaleString()} of {batch.totalRows.toLocaleString()}</strong> rows processed · {batch.progress}%</p>
@@ -506,7 +529,7 @@ export function ContactImportWizardV2({
       {recentBatches.length > 0 && (
         <section className="card import-stage">
           <div className="import-stage-heading"><div><h2>Recent imports</h2><p>Resume progress, review errors, or confirm completed batches.</p></div></div>
-          <div className="import-result-list">{recentBatches.map((item) => <button type="button" className="contact-method-row" key={item.id} onClick={() => { setBatch(item); setStage("RESULTS"); }}><span><strong>{item.sourceFileName || "Contact import"}</strong><small>{batchDate(item.createdAt)} · {item.processedRows}/{item.totalRows} rows</small></span><span className="status-pill">{importStatusLabel(item.status, item.createdCount + item.mergedCount + item.replacedCount)}</span></button>)}</div>
+          <div className="import-result-list">{recentBatches.map((item) => <button type="button" className="contact-method-row" key={item.id} onClick={() => { setBatch(item); setStage("RESULTS"); requestFocus("heading"); }}><span><strong>{item.sourceFileName || "Contact import"}</strong><small>{batchDate(item.createdAt)} · {item.processedRows}/{item.totalRows} rows</small></span><span className="status-pill">{importStatusLabel(item.status, item.createdCount + item.mergedCount + item.replacedCount)}</span></button>)}</div>
         </section>
       )}
       {confirmDialog}

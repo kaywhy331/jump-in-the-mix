@@ -41,12 +41,16 @@ createRoot(document.getElementById("fixture")).render(<ContactImportWizardV2 gro
   css += ":root{--font-instrument:uiFont;--font-instrument-emphasis:uiFont;}";
 });
 
-async function openWizard(page: Page) {
+const startFailure = "The import could not start. Nothing was imported; try again.";
+const completedBatch = { id: "batch-synthetic", importId: "import-synthetic", sourceFileName: "contacts.csv", status: "COMPLETED", totalRows: 1, processedRows: 1, progress: 100, createdCount: 1, mergedCount: 0, replacedCount: 0, skippedCount: 0, failedCount: 0, results: [], errorSummary: null, createdAt: "2026-12-02T12:00:00.000Z", startedAt: "2026-12-02T12:00:01.000Z", completedAt: "2026-12-02T12:00:02.000Z" };
+
+async function openWizard(page: Page, options: { queueFails?: boolean } = {}) {
   const requests: Array<{ mode: string; records?: Array<{ displayName: string }> }> = [];
   await page.route(`${origin}/api/contacts/import`, async route => {
     if (route.request().method() === "GET") return route.fulfill({ json: { batches: [] } });
     const payload = route.request().postDataJSON();
     requests.push(payload);
+    if (payload.mode === "queue") return route.fulfill(options.queueFails ? { status: 500, json: { error: startFailure } } : { json: { batch: completedBatch } });
     await route.fulfill({ json: { matches: payload.records.map((record: { rowId: string }) => ({ rowId: record.rowId, kind: "NONE", candidates: [] })), usage: { activeContacts: 0, contactLimit: 5000, remainingContacts: 5000 } } });
   });
   await page.route(`${origin}/fixture`, route => route.fulfill({ contentType: "text/html", body: `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Import Contacts</title><style>${css}</style></head><body><main style="max-width:1040px;margin:auto;padding:16px"><h1>Import Contacts</h1><div id="fixture"></div></main><script>${bundle}</script></body></html>` }));
@@ -149,5 +153,141 @@ for (const theme of ["light", "dark"]) {
     await page.locator('input[type="file"]').focus();
     await expect(page.locator('input[type="file"]')).toBeFocused();
     await page.screenshot({ path: testInfo.outputPath(`unsupported-${theme}-320-200.png`), fullPage: true });
+  });
+}
+
+// F-11: each import step moves keyboard focus to its heading, or to the error notice when it fails; the mapping
+// scroll honours reduced motion (JITM-10 §2.13). Synthetic files only; the file chooser opens from the keyboard.
+const focusedText = (page: Page) => page.evaluate(() => document.activeElement === document.body ? "" : (document.activeElement as HTMLElement).innerText.trim().split("\n")[0] ?? "");
+async function tabTo(page: Page, name: RegExp, limit = 40) {
+  for (let step = 0; step < limit; step++) {
+    await page.keyboard.press("Tab");
+    if (name.test(await focusedText(page))) return;
+  }
+  throw new Error(`Tab never reached ${name}`);
+}
+/** Reaches the hidden file input by Tab and opens the chooser with the keyboard, as a keyboard user does. */
+async function chooseByKeyboard(page: Page, file: { name: string; mimeType: string; buffer: Buffer }) {
+  const input = page.locator('input[type="file"]');
+  for (let step = 0; step < 5 && !(await input.evaluate(element => element === document.activeElement)); step++) await page.keyboard.press("Tab");
+  await expect(input).toBeFocused();
+  const chooser = page.waitForEvent("filechooser");
+  await page.keyboard.press("Space");
+  await (await chooser).setFiles(file);
+}
+const nameOnly = { name: "contacts.csv", mimeType: "text/csv", buffer: Buffer.from("Name\nSynthetic Example") };
+
+test("each import step moves focus to its heading and the next Tab continues from it", async ({ page }) => {
+  const requests = await openWizard(page);
+  await chooseByKeyboard(page, nameOnly);
+  await expect(page.getByRole("heading", { name: "Review issues" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Choose another file" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Check field mapping" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".import-mapping-row select").first()).toBeFocused();
+  await expect(page.locator("details").first()).toHaveJSProperty("open", true);
+  await tabTo(page, /^Import 1 person$/);
+  await page.keyboard.press("Enter");
+  // The name-only file asks first (the Cancel button has focus); the keyboard confirms it.
+  await expect(page.getByRole("button", { name: "Go back" })).toBeFocused();
+  await tabTo(page, /^Import anyway$/);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Import results" })).toBeFocused();
+  expect(requests.map(request => request.mode)).toEqual(["match", "queue"]);
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Import another file" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Choose a Contact file" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Download sample CSV" })).not.toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Download sample CSV" })).toBeFocused();
+});
+
+test("Choose another file and Back return focus to the first heading", async ({ page }) => {
+  await openWizard(page);
+  for (const label of ["Choose another file", "Back"]) {
+    await chooseByKeyboard(page, nameOnly);
+    await expect(page.getByRole("heading", { name: "Review issues" })).toBeFocused();
+    await tabTo(page, new RegExp(`^${label}$`));
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { name: "Choose a Contact file" })).toBeFocused();
+  }
+});
+
+test("a rejected file moves focus to the error, and the corrected file moves it to the next heading", async ({ page }) => {
+  await openWizard(page);
+  await chooseByKeyboard(page, { name: "synthetic.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByRole("alert")).toBeFocused();
+  await expect(page.getByRole("alert")).toHaveText(message);
+  await chooseByKeyboard(page, nameOnly);
+  await expect(page.getByRole("heading", { name: "Review issues" })).toBeFocused();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("a repeated rejection moves focus back to the error", async ({ page }) => {
+  await openWizard(page);
+  const bad = { name: "synthetic.png", mimeType: "image/png", buffer: png };
+  await chooseByKeyboard(page, bad);
+  await expect(page.getByRole("alert")).toBeFocused();
+  await page.locator("h2").first().focus();
+  await chooseByKeyboard(page, bad);
+  await expect(page.getByRole("alert")).toBeFocused();
+});
+
+test("an import that cannot start moves focus to its error and keeps the review", async ({ page }) => {
+  await openWizard(page, { queueFails: true });
+  await chooseByKeyboard(page, nameOnly);
+  await tabTo(page, /^Import 1 person$/);
+  await page.keyboard.press("Enter");
+  // The name-only file asks first (the Cancel button has focus); the keyboard confirms it.
+  await expect(page.getByRole("button", { name: "Go back" })).toBeFocused();
+  await tabTo(page, /^Import anyway$/);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("alert")).toBeFocused();
+  await expect(page.getByRole("alert")).toHaveText(startFailure);
+  await expect(page.getByRole("heading", { name: "Review issues" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Import 1 person" })).toBeEnabled();
+});
+
+test("focus is not taken on first render", async ({ page }) => {
+  await openWizard(page);
+  expect(await focusedText(page)).toBe("");
+});
+
+/** The distinct positions the details panel's top passes through, frame by frame, while `act` runs and for 1 s after. */
+async function positionsDuring(page: Page, act: () => Promise<void>) {
+  await page.locator("details").first().evaluate(element => {
+    (window as Window & { motion?: Promise<number[]> }).motion = new Promise(done => {
+      const tops: number[] = [], start = performance.now();
+      const sample = () => {
+        const top = Math.round(element.getBoundingClientRect().top);
+        if (tops.at(-1) !== top) tops.push(top);
+        if (performance.now() - start < 1_000) requestAnimationFrame(sample); else done(tops);
+      };
+      requestAnimationFrame(sample);
+    });
+  });
+  await act();
+  return page.evaluate(() => (window as Window & { motion?: Promise<number[]> }).motion!);
+}
+const wide = { name: "contacts.csv", mimeType: "text/csv", buffer: Buffer.from(`Name,${"Notes,".repeat(14)}Extra\nSynthetic Example`) };
+
+for (const [motion, label] of [["reduce", "instantly"], ["no-preference", "smoothly"]] as const) {
+  test(`with ${motion === "reduce" ? "reduced motion" : "no motion preference"}, Check field mapping scrolls ${label} and focuses the first mapping`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await page.setViewportSize({ width: 1000, height: 420 });
+    await openWizard(page);
+    await page.locator('input[type="file"]').setInputFiles(wide);
+    await expect(page.getByRole("heading", { name: "Review issues" })).toBeFocused();
+    const button = page.getByRole("button", { name: "Check field mapping" });
+    await button.evaluate(element => { element.scrollIntoView({ block: "start", behavior: "instant" }); scrollBy({ top: -10, behavior: "instant" }); });
+    expect(await page.locator("details").first().evaluate(element => element.getBoundingClientRect().top), "The panel starts below the top edge").toBeGreaterThan(40);
+    const tops = await positionsDuring(page, () => button.press("Enter"));
+    if (motion === "reduce") expect(tops, "The panel must arrive without intermediate frames").toHaveLength(2);
+    else expect(tops.length, "Without the preference the scroll stays smooth").toBeGreaterThan(2);
+    await expect(page.locator(".import-mapping-row select").first()).toBeFocused();
+    expect(await page.locator("details").first().evaluate(element => Math.abs(element.getBoundingClientRect().top))).toBeLessThan(2);
   });
 }
