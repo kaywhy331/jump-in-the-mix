@@ -2,9 +2,9 @@
 id: JITM-01
 title: Product concept, goals and non-goals
 status: active
-version: 3.0.7
+version: 3.0.8
 owner: Kevin
-last_reviewed: 2026-12-02
+last_reviewed: 2026-12-03
 applies_to: [product, features, onboarding, access, marketing, agents]
 supersedes: [docs/CANONICAL_PRODUCT_DECISIONS.md]
 sources:
@@ -132,6 +132,7 @@ New work SHOULD name the goal it serves. [SOURCE docs/CANONICAL_PRODUCT_DECISION
 
 | Feature | Status | Basis |
 |---|---|---|
+| Public fictional demo: edited SMS/email draft and call handoff, manual outcomes | Shipped at `edaf12f` (physical handlers NOT RUN) | D31; `docs/DEMO_NATIVE_HANDOFF_RELEASE_2026-10-04.md` |
 | Today: due and overdue follow-ups, outcomes, snooze, skip, undo, Needs your input, quiet-day check-ins | Shipped | `src/app/(app)/jumps/page.tsx:459-464` |
 | Contacts: search, notes, history, tags, saved dates, archive, duplicates, CSV/VCF import, device contact picker | Shipped | `README.md:10,12`; `docs/QUICK_ADD.md:12` |
 | Mixes: editor, start rules, text/email/call versions of every Beat, appointment timing | Shipped | `docs/CHANNEL_VERSIONS_FOR_EVERY_BEAT_2026-09-23.md:7` |
@@ -254,3 +255,5 @@ Known deviations at 9439fd6:
 - 3.0.6 — 2026-10-08 — Base dae3fab. §2.22: stages set by Mixes and added by Mega-Mixes are shipped (`prod-2026-10-08-dae3fab`, docs/MIX_STAGES_RELEASE_2026-10-08.md).
 
 - 3.0.7 — 2026-12-02 — Base bc6c382. §2.22: restore the tester-report preview release evidence from PR #112, citing the reconstructed October 3 record; current feature-map entries and product rules are preserved.
+
+- 3.0.8 — 2026-12-03 — Base 3f80c5d. §2.22: restore the public fictional demo release evidence from draft #115; preserve the tester-feedback entry from #203. Actual handler success and delivery remain NOT RUN.
