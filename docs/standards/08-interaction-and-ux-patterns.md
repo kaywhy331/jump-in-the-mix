@@ -2,9 +2,9 @@
 id: JITM-08
 title: Interaction and UX patterns
 status: active
-version: 3.2.0
+version: 3.2.1
 owner: Kevin
-last_reviewed: 2026-11-20
+last_reviewed: 2026-12-03
 applies_to: [ui, interaction, forms, dialogs, app, public-pages, staff]
 supersedes: [docs/design/DESIGN_GUIDELINES.md]
 sources:
@@ -274,7 +274,7 @@ Open or partially resolved finding IDs and owners (details and landed evidence: 
 - **§2.18** is a proposal. The export's bubble kit says confirmations use the anchored pop-up (`screens/BubbleKit.html:21`), but the product uses modal dialogs for focus and Cancel-first behavior.
 - **Swipe actions (decided, D130):** the export's phone rows that swipe to Snooze and Done (`screens/Main.html:21`) are not built. Kevin chose section swipe, and Today's rows get a long-press menu (§2.46). No slice builds the long-press yet; it belongs with the Today row work (JITM-UXA-02 job_0b1956750ccb) or a new task.
 - **Gestures are decided, not built (D130):** at b9bfd1d6 the product has no gesture code; the sheet handle is drawn by `src/styles/popups.css:25` and does nothing (P-06). JITM-NAV-01 to JITM-NAV-06 build §2.46–§2.49; until each lands, its part of those rules is a known deviation.
-- **Decided by default, not built (UXD-02, 2026-11-20):** the Undo for an import or a Journey Start (§2.5, Q1) is UXS-21 (job_3e760bd7c8be), and the 120-character name cap (§2.50, Q6) is UXS-18 (job_314157a7fa44). Until each lands, its part is a known deviation. Kevin has not confirmed either default; the [decision record](../UXD_FOLLOWUP_STANDARDS_DECISION_2026-11-20.md) lists them, and JITM-10 §6 lists every open UXD finding with its owner.
+- **Decided by default, not built (UXD-02, 2026-11-20):** the Undo for an import (§2.5, Q1) is UXS-21 (job_3e760bd7c8be), and the 120-character name cap (§2.50, Q6) is UXS-18 (job_314157a7fa44). Until each lands, its part is a known deviation. The Journey Start's Undo (§2.5, Q1) is built, as UXS-21's first part: the Start's notice takes focus and offers Undo for 10 seconds, and the Undo reads the work's current revision and runs Stop this work on that work alone. Kevin has not confirmed either default; the [decision record](../UXD_FOLLOWUP_STANDARDS_DECISION_2026-11-20.md) lists them, and JITM-10 §6 lists every open UXD finding with its owner.
 - **Confirmation look:** the completion confirmation does not use the export's dark toast bubble (JITM-06 §6).
 - An older record says filters apply without an Apply button (`docs/UX_WORKFLOW_OPTIMIZATION.md:13`); D9 supersedes it for the Mixes, Ready-made and Marketplace sheets.
 - `FormGuard`'s second native prompt (`src/components/FormGuard.tsx:45`) guards another form's submit, not navigation. It stays native because the decision is synchronous.
@@ -301,3 +301,4 @@ Open or partially resolved finding IDs and owners (details and landed evidence: 
 - 3.0.0 — 2026-11-09 — Base ef7a02c7b86d29d9c3ed5cab4928758166e24740. Add §2.37–§2.45; refine states, disclosures, filters and control intent. Major because §2.23 scopes saves and §2.27 replaces the blanket required-fields convention with the actual form constraint. §2.44 records the offline owner decision without claiming second-opinion concurrence. Preserve Quick Add focus, library Apply and named route/default-view exceptions.
 - 3.1.0 — 2026-11-11 — Base b9bfd1d64674f4a70a017b058fe7ceb1ba42ba39. New §2.46–§2.49: the touch gesture map, exclusions, feel and the section-swipe setting, from Kevin's 2026-11-08 request and approval ("Approve the swipe spec, go with section swipe", D130), with the detail in `docs/design/NATIVE-NAVIGATION.md`. §6: the export's row-swipe question is answered (no row swipes; long-press menu), and the gesture rules are recorded as decided, not built.
 - 3.2.0 — 2026-11-20 — Base a7b8316. §2.5: a contact import and a Journey Start offer Undo for 10 seconds, and what each Undo does (Q1). New §2.50: contact name fields hold at most 120 characters, from one shared constant, and long names wrap (Q6). §6 records both as decided by default and not built. Agent defaults under JITM-15 §2.12, recorded in `docs/UXD_FOLLOWUP_STANDARDS_DECISION_2026-11-20.md`.
+- 3.2.1 — 2026-12-03 — Base ac97eb08. §6: the Journey Start's Undo (§2.5, Q1) is built; the import's Undo stays decided by default and not built (UXS-21).
