@@ -162,4 +162,14 @@
   .mix-library-item:focus-visible,
   .mix-library-tabs a:focus-visible,
   .mix-phone-panes button:focus-visible { outline: 3px dashed Highlight; outline-offset: 3px; }
+  /* Focus uses the outline; retain selection on a separate inset border. */
+  .mix-library-item[aria-current=page]:focus-visible,
+  .mix-library-tabs a[aria-current=page]:focus-visible,
+  .mix-phone-panes [aria-pressed=true]:focus-visible { position: relative; }
+  .mix-library-item[aria-current=page]:focus-visible::after,
+  .mix-library-tabs a[aria-current=page]:focus-visible::after,
+  .mix-phone-panes [aria-pressed=true]:focus-visible::after {
+    content: ""; position: absolute; inset: 0; border: 2px solid Highlight;
+    border-radius: inherit; pointer-events: none;
+  }
 }

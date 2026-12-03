@@ -63,6 +63,38 @@ async function keyboardActivate(control: Locator) {
   await control.press("Enter");
 }
 
+async function focusedSelection(selected: Locator, other: Locator, capture: string) {
+  // Focus both peers in keyboard modality: focus must not erase selection.
+  await selected.page().keyboard.press("Tab");
+  const marker = (control: Locator) => control.evaluate(element => {
+    const style = getComputedStyle(element, "::after");
+    return { content: style.content, border: style.borderTopStyle, width: style.borderTopWidth,
+      color: style.borderTopColor, focusColor: getComputedStyle(element).outlineColor,
+      inset: style.inset, position: style.position, pointerEvents: style.pointerEvents };
+  });
+  for (const [control, state] of [[other, "unselected"], [selected, "selected"]] as const) {
+    await control.focus();
+    await expect(control).toBeFocused();
+    await expect(control).toHaveCSS("outline-style", "dashed");
+    await expect(control).toHaveCSS("outline-width", "3px");
+    await expect(control).toHaveCSS("outline-offset", "3px");
+    await control.page().screenshot({ path: test.info().outputPath(`${capture}-focused-${state}.png`), fullPage: true });
+    const paint = await marker(control);
+    if (state === "selected") {
+      expect(paint.content).toBe('""');
+      expect(paint.border).toBe("solid");
+      expect(paint.width).toBe("2px");
+      expect(paint.color).toBe(paint.focusColor);
+      expect(paint.position).toBe("absolute");
+      expect(Number.parseFloat(paint.inset)).toBeLessThanOrEqual(0);
+      expect(paint.pointerEvents).toBe("none");
+    } else {
+      expect(paint.content).toBe("none");
+    }
+    await control.blur();
+  }
+}
+
 for (const theme of ["light", "dark"] as const) {
   test(`Settings: visible knob and keyboard toggle in ${theme}`, async ({ page }, testInfo) => {
     await open(page, "/settings", theme);
@@ -90,7 +122,9 @@ for (const theme of ["light", "dark"] as const) {
     await open(page, "/mixes", theme);
     const first = page.locator(".mix-library-item").nth(0), second = page.locator(".mix-library-item").nth(1);
     await selectedBoundary(first, second);
+    await focusedSelection(first, second, `mixes-entry-${theme}`);
     await selectedBoundary(page.locator(".mix-library-tabs a").nth(0), page.locator(".mix-library-tabs a").nth(1));
+    await focusedSelection(page.locator(".mix-library-tabs a").nth(0), page.locator(".mix-library-tabs a").nth(1), `mixes-tabs-${theme}`);
     await page.screenshot({ path: testInfo.outputPath(`mixes-${theme}.png`), fullPage: true });
     await keyboardActivate(second);
     await expect(second).toHaveAttribute("aria-current", "page");
@@ -100,6 +134,7 @@ for (const theme of ["light", "dark"] as const) {
       const library = panes.getByRole("button", { name: "Mixes", exact: true });
       const beats = panes.getByRole("button", { name: "Beats", exact: true });
       await selectedBoundary(library, beats);
+      await focusedSelection(library, beats, `mixes-pane-${theme}`);
       await beats.click();
       await beats.blur();
       await selectedBoundary(beats, library);
@@ -113,7 +148,11 @@ for (const theme of ["light", "dark"] as const) {
     const setup = modes.getByRole("button", { name: "Setup", exact: true });
     const progress = modes.getByRole("button", { name: "Progress", exact: true });
     await selectedBoundary(setup, progress);
+    await focusedSelection(setup, progress, `journey-mode-${theme}`);
     await keyboardActivate(progress);
+    await expect(progress).toBeFocused();
+    await expect(progress).toHaveAttribute("aria-pressed", "true");
+    await focusedSelection(progress, setup, `journey-activated-mode-${theme}`);
     await progress.blur();
     await selectedBoundary(progress, setup);
     const views = page.getByRole("group", { name: "Show the journey as" });
@@ -122,9 +161,11 @@ for (const theme of ["light", "dark"] as const) {
     await list.click();
     await list.blur();
     await selectedBoundary(list, map);
+    await focusedSelection(list, map, `journey-view-${theme}`);
     const first = page.locator('[data-list-mix="fixture-mix-0"]');
     const second = page.locator('[data-list-mix="fixture-mix-1"]');
     await selectedBoundary(first, second);
+    await focusedSelection(first, second, `journey-list-${theme}`);
     await page.screenshot({ path: testInfo.outputPath(`journey-list-${theme}.png`), fullPage: true });
     await map.click();
     await map.blur();
@@ -138,6 +179,7 @@ for (const theme of ["light", "dark"] as const) {
     if (isMobile) {
       const panes = page.getByRole("navigation", { name: "Journey workspace panels" });
       await selectedBoundary(panes.getByRole("button", { name: "Mixes", exact: true }), panes.getByRole("button", { name: "People", exact: true }));
+      await focusedSelection(panes.getByRole("button", { name: "Mixes", exact: true }), panes.getByRole("button", { name: "People", exact: true }), `journey-pane-${theme}`);
     }
   });
 
@@ -151,6 +193,7 @@ for (const theme of ["light", "dark"] as const) {
     if (await mapPane.isVisible()) { await mapPane.click(); await mapPane.blur(); }
     await expect(active).toHaveAttribute("aria-pressed", "true");
     await selectedBoundary(active, waiting);
+    await focusedSelection(active, waiting, `journey-status-${theme}`);
     await page.screenshot({ path: testInfo.outputPath(`journey-status-${theme}.png`), fullPage: true });
   });
 }

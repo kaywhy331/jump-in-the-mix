@@ -314,4 +314,17 @@
   .paneNav button:focus-visible,
   .countStrip button:focus-visible,
   .listHeading:focus-visible { outline: 3px dashed Highlight; outline-offset: 3px; }
+  /* Focus uses the outline; retain selection on a separate inset border. */
+  .tabs button[aria-pressed=true]:focus-visible,
+  .paneNav button[aria-pressed=true]:focus-visible,
+  .countStrip button[aria-pressed=true]:focus-visible,
+  .listHeading[aria-pressed=true]:focus-visible { position: relative; }
+  .tabs button[aria-pressed=true]:focus-visible::after,
+  .paneNav button[aria-pressed=true]:focus-visible::after,
+  .countStrip button[aria-pressed=true]:focus-visible::after,
+  .listHeading[aria-pressed=true]:focus-visible::after {
+    content: ""; position: absolute; inset: 0; border: 2px solid Highlight;
+    border-radius: inherit; pointer-events: none;
+  }
+  .listHeading[aria-pressed=true]:focus-visible::after { inset: -2px; }
 }
