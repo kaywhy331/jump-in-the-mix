@@ -101,10 +101,21 @@ test("mobile navigation fills the footer with five evenly spaced controls", asyn
     const footer = page.locator(".mobile-nav");
     const controls = footer.locator("a.nav-link:visible, button.nav-quick-add:visible");
     await expect(controls).toHaveCount(5);
+    if (height <= 480) {
+      // JITM-07 §2.26: short-screen navigation stays reachable in scrolling flow.
+      await expect(footer).toHaveCSS("position", "static");
+      await footer.scrollIntoViewIfNeeded();
+    } else {
+      await expect(footer).toHaveCSS("position", "fixed");
+    }
     const footerBox = (await footer.boundingBox())!;
     expect(Math.abs(footerBox.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(footerBox.width - width)).toBeLessThanOrEqual(1);
-    expect(Math.abs(footerBox.y + footerBox.height - height)).toBeLessThanOrEqual(1);
+    if (height > 480) expect(Math.abs(footerBox.y + footerBox.height - height)).toBeLessThanOrEqual(1);
+    else {
+      expect(footerBox.y).toBeGreaterThanOrEqual(0);
+      expect(footerBox.y + footerBox.height).toBeLessThanOrEqual(height);
+    }
     for (let index = 0; index < 5; index += 1) {
       const box = (await controls.nth(index).boundingBox())!;
       expect(box.width).toBeGreaterThanOrEqual(44);
@@ -123,6 +134,8 @@ test("mobile navigation fills the footer with five evenly spaced controls", asyn
     ]) {
       await page.setViewportSize({ width, height });
       await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { left: side, right: side, bottom } });
+      // JITM-07 §2.26 also applies with sideways-phone safe-area insets.
+      if (height <= 480) await page.locator(".mobile-nav").scrollIntoViewIfNeeded();
       const footer = (await page.locator(".mobile-nav").boundingBox())!;
       expect(footer.height).toBe(67 + bottom);
       const controls = page.locator(".mobile-nav a.nav-link:visible, .mobile-nav button.nav-quick-add:visible");
@@ -130,7 +143,7 @@ test("mobile navigation fills the footer with five evenly spaced controls", asyn
         const box = (await controls.nth(index).boundingBox())!;
         expect(box.x).toBeGreaterThanOrEqual(side);
         expect(box.x + box.width).toBeLessThanOrEqual(width - side);
-        expect(box.y + box.height).toBeLessThanOrEqual(height - bottom);
+        expect(box.y + box.height).toBeLessThanOrEqual((height <= 480 ? footer.y + footer.height : height) - bottom);
         expect(Math.abs(box.x + box.width / 2 - (side + (width - side * 2) * (index + 0.5) / 5))).toBeLessThanOrEqual(1);
       }
     }

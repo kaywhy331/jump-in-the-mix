@@ -92,11 +92,18 @@ async function auditShortScreen(page: Page) {
 async function enlargedText(page: Page, field: Locator, surface: string, project: string) {
   for (const theme of ["light", "dark"] as const) {
     await applyRenderedTheme(page, theme, { width: 844, height: 390 });
+    const normalTextSize = await field.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
     await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    // Chromium can update the root before inherited text and resize observers.
+    // Focus the enlarged layout, not the field's old, pre-reflow position.
+    await expect(page.locator("html")).toHaveCSS("font-size", "32px");
+    await expect(field).toHaveCSS("font-size", `${normalTextSize * 2}px`);
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     await reachable(field);
     await noOverflow(page);
     await capture(page, `${surface}-200percent`, theme, project);
     await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
+    await expect(field).toHaveCSS("font-size", `${normalTextSize}px`);
   }
 }
 
@@ -104,6 +111,8 @@ test("Today uses one modal on short screens and retains drafts and nested focus 
   await page.setViewportSize(sizes[0]);
   await page.goto("/jumps");
   await expect(page.locator("[data-browser-scope]")).not.toHaveAttribute("inert", "");
+  // Account readiness can precede the streamed route's loading fallback.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Today");
   await orientation(page);
   await expect(page.locator(".follow-up-review-sheet[open]")).toHaveCount(0);
   await expect(page.locator(".today-page")).toHaveCSS("grid-template-columns", "none");
