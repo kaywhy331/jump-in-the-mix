@@ -177,7 +177,7 @@ jobs:
           npm run validate:imports 2>&1 | tee import-validation.log
       - name: Upload import-boundary diagnostics
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: import-validation-diagnostics
           path: import-validation.log
@@ -189,7 +189,7 @@ jobs:
           npm run db:rehearse-migration 2>&1 | tee migration-rehearsal.log
       - name: Upload migration rehearsal diagnostics
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: migration-rehearsal-diagnostics
           path: migration-rehearsal.log
@@ -207,7 +207,7 @@ jobs:
         run: npm run scheduler:check
       - name: Upload TypeScript diagnostics
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: typecheck-diagnostics
           path: typecheck.log
@@ -225,7 +225,7 @@ jobs:
           npm test 2>&1 | tee test.log
       - name: Upload test diagnostics
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-diagnostics
           path: test.log
@@ -282,7 +282,7 @@ jobs:
           npm run build 2>&1 | tee build.log
       - name: Upload build diagnostics
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: build-diagnostics
           path: build.log
@@ -299,7 +299,7 @@ jobs:
           npm run db:rehearse-restore 2>&1 | tee backup-restore-rehearsal.log
       - name: Upload backup and restore diagnostics
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: backup-restore-diagnostics
           path: |
@@ -361,7 +361,7 @@ jobs:
           # retains owner access only until it exits; no role memberships carry it.
       - name: Upload authenticated load report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: authenticated-load-report
           path: customer-load-report.json
@@ -433,7 +433,7 @@ jobs:
           npx playwright test e2e/staff-permissions.spec.ts e2e/waitlist-admin.spec.ts e2e/email-operations.spec.ts e2e/user-administration.spec.ts --project desktop-chromium 2>&1 | tee staff-waitlist-e2e.log
       - name: Upload gated browser diagnostics
         if: failure() || cancelled()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: gated-browser-diagnostics
           path: |
@@ -510,7 +510,7 @@ jobs:
           npm run build 2>&1 | tee build.log
       - name: Upload build diagnostics
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: build-diagnostics-e2e-${{ matrix.shard }}
           path: build.log
@@ -566,7 +566,7 @@ jobs:
           npm run test:e2e -- --config playwright.ci.config.ts 2>&1 | tee e2e.log
       - name: Upload browser diagnostics
         if: failure() || cancelled()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: browser-e2e-diagnostics-${{ matrix.shard }}
           path: |
@@ -577,7 +577,7 @@ jobs:
           retention-days: 7
       - name: Upload the shard's blob report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: browser-e2e-blob-${{ matrix.shard }}
           path: blob-report
@@ -609,7 +609,7 @@ jobs:
         name: Merge the shards into one report
       - name: Upload the merged browser report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: browser-e2e-report
           path: playwright-report
@@ -670,7 +670,7 @@ jobs:
           npm run build 2>&1 | tee build.log
       - name: Upload build diagnostics
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: build-diagnostics-lighthouse
           path: build.log
@@ -722,7 +722,7 @@ jobs:
         # include-hidden-files, only lighthouse.log reached the artifact and a failed budget
         # could not be diagnosed from CI.
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lighthouse-diagnostics
           path: |
