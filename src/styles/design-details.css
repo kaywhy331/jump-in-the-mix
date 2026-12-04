@@ -90,7 +90,7 @@
   .today-page .follow-up-review-sheet .speech-bubble--compose { padding: 20px; }
   .follow-up-review-sheet .editable-follow-up textarea { min-height: 112px; }
   .review-action-bar { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
-  .review-action-bar .editable-follow-up-actions > a { flex: 1; min-width: 0; }
+  .review-action-bar .editable-follow-up-actions > a { flex: 1 0 auto; min-width: min-content; }
   .review-action-bar .review-outcome-actions { flex-wrap: wrap; gap: var(--space-2); }
   .review-action-bar .review-outcome-actions .button,
   .review-action-bar .review-outcome-confirm-actions > .button { min-height: 44px; padding-inline: var(--space-1); }

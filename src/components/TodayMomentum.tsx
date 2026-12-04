@@ -213,7 +213,10 @@ export function TodayMomentum() {
       const active = document.activeElement;
       const focused = active instanceof HTMLElement && active !== sheet && sheet.contains(active) && !stuckHeader(sheet)?.contains(active) && active.closest("dialog") === sheet.closest("dialog") ? active : null;
       const ring = focused ? (focused.closest<HTMLElement>(".speech-bubble--compose") ?? focused).getBoundingClientRect() : null;
-      const keep = tapped.getBoundingClientRect().top - 6 - ceiling - 8;
+      // At enlarged text the pair wraps. Protect its first row as well as the
+      // tapped opener, so revealing Skip's choices never hides Snooze.
+      const outcomes = tapped.closest(".review-outcome-actions");
+      const keep = (outcomes ?? tapped).getBoundingClientRect().top - 6 - ceiling - 8;
       const overlap = (choices.lastElementChild ?? choices).getBoundingClientRect().bottom + 24 - bottom;
       let by = keep < 0 ? keep : Math.min(Math.max(overlap, 0), keep);
       if (ring) by = Math.min(Math.max(by, ring.bottom + 6 + 8 - bottom), ring.top - 6 - ceiling - 8);
