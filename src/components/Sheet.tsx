@@ -38,6 +38,7 @@ export function Sheet({
   const requestedOpen = useRef(initiallyOpen);
   const openedOnce = useRef(false);
   const docked = className.includes("follow-up-review-sheet");
+  const hasHeaderActions = Boolean(headerActions);
   const wide = () => docked && window.matchMedia(DOCKED_REVIEW_MEDIA).matches;
   const show = (preserveFocus = false) => {
     const dialog = dialogRef.current;
@@ -91,6 +92,27 @@ export function Sheet({
       show(!requestedOpen.current);
     }
   }, [mounted]);
+
+  useLayoutEffect(() => {
+    if (!mounted || !docked || !hasHeaderActions) return;
+    const dialog = dialogRef.current;
+    const panel = dialog?.querySelector<HTMLElement>(":scope > .sheet-panel");
+    const header = panel?.querySelector<HTMLElement>(":scope > .sheet-header");
+    const body = panel?.querySelector<HTMLElement>(":scope > .sheet-body");
+    if (!dialog || !panel || !header || !body) return;
+    const measure = () => {
+      const field = body.querySelector<HTMLElement>(".speech-bubble--compose");
+      // Keep the actions in view while they fit. Enlarged text can make the
+      // header and message taller than the sheet; then the header must scroll
+      // away too, leaving room for the field's 6px focus ring and 8px clearance.
+      const flows = dialog.open && header.getBoundingClientRect().height + (field?.getBoundingClientRect().height ?? 0) + 28 > panel.clientHeight;
+      panel.toggleAttribute("data-review-header-flows", flows);
+    };
+    const observer = new ResizeObserver(measure);
+    for (const element of [panel, header, body]) observer.observe(element);
+    measure();
+    return () => { observer.disconnect(); panel.removeAttribute("data-review-header-flows"); };
+  }, [mounted, docked, hasHeaderActions]);
 
   const open = () => {
     requestedOpen.current = true;
