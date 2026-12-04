@@ -206,7 +206,9 @@ export function TodayMomentum() {
     // left out only while the header sticks, when it can't move; on a short screen it scrolls like the rest (A11Y-09).
     const revealChoices = (sheet: HTMLElement, choices: HTMLElement) => {
       if (!choices.isConnected) return;
-      const tapped = choices.previousElementSibling ?? choices;
+      // Review choices live below the action rows; their opener is no longer
+      // their previous sibling. Keep the same no-focus touch protection.
+      const tapped = (choices.dataset.outcomeOpener ? document.getElementById(choices.dataset.outcomeOpener) : null) ?? choices.previousElementSibling ?? choices;
       const ceiling = ceilingOf(sheet), bottom = sheet.getBoundingClientRect().bottom;
       const active = document.activeElement;
       const focused = active instanceof HTMLElement && active !== sheet && sheet.contains(active) && !stuckHeader(sheet)?.contains(active) && active.closest("dialog") === sheet.closest("dialog") ? active : null;

@@ -1,0 +1,385 @@
+import { createHash, randomUUID } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { expect, test as base, type Locator, type Page } from "@playwright/test";
+import { prisma } from "../src/lib/prisma";
+
+const test = base.extend({ context: async ({ playwright }, use, info) => {
+  if (info.title.includes("real zoom")) {
+    const extension = info.outputPath("zoom-extension");
+    mkdirSync(extension, { recursive: true });
+    writeFileSync(`${extension}/manifest.json`, JSON.stringify({ manifest_version: 3, name: "Synthetic fractional viewport probe", version: "1.0", permissions: ["tabs"], background: { service_worker: "background.js" } }));
+    writeFileSync(`${extension}/background.js`, "chrome.runtime.onInstalled.addListener(() => {});");
+    const context = await playwright.chromium.launchPersistentContext(info.outputPath("zoom-profile"), {
+      channel: "chromium", viewport: { width: 2399, height: 1800 }, baseURL: process.env.PLAYWRIGHT_BASE_URL,
+      args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`, `--blink-settings=defaultFontSize=${info.title.includes("200%") ? 32 : 16}`],
+    });
+    await use(context);
+    await context.close();
+    return;
+  }
+  const browser = await playwright.chromium.launch({ args: [`--blink-settings=defaultFontSize=${info.title.includes("200%") ? 32 : 16}`] });
+  const width = Number(info.title.match(/ (\d+)x\d+/)?.[1] ?? 390);
+  const context = await browser.newContext({ ...info.project.use, hasTouch: width <= 900 || info.project.name === "mobile-chromium", baseURL: process.env.PLAYWRIGHT_BASE_URL });
+  await use(context);
+  await browser.close();
+} });
+
+test.skip(!/^postgres(?:ql)?:\/\/[^@/?#]+@(?:localhost|127\.0\.0\.1):\d+\/jitm_design_[A-Za-z0-9_]+(?:\?schema=public)?$/.test(process.env.DATABASE_URL ?? ""), "Isolated synthetic database required");
+test.use({ video: "off", trace: "off" });
+let userId: string, workspaceId: string, jumpId: string, contactId: string;
+const token = randomUUID();
+test.beforeAll(async () => {
+  const suffix = randomUUID();
+  userId = (await prisma.user.create({ data: { email: `placement-${suffix}@example.test`, name: "Placement owner", passwordHash: "fixture-only", emailVerifiedAt: new Date() } })).id;
+  workspaceId = (await prisma.workspace.create({ data: { ownerId: userId, slug: `placement-${suffix}`, name: "Placement fixture", members: { create: { userId } }, profile: { create: { onboardingDone: true } } } })).id;
+  await prisma.userPreference.create({ data: { userId, timezone: "UTC" } });
+  await prisma.session.create({ data: { userId, tokenHash: createHash("sha256").update(token).digest("hex"), expiresAt: new Date(Date.now() + 3_600_000) } });
+  const contact = await prisma.contact.create({ data: { workspaceId, displayName: "Alex Morgan", phones: { create: { phone: "+15550100221", normalized: "+15550100221", isPrimary: true } } } });
+  contactId=contact.id;
+  const template = await prisma.stepTemplate.create({ data: { workspaceId, name: "Check in", channel: "SMS" } });
+  const version = await prisma.stepVersion.create({ data: { stepTemplateId: template.id, version: 1, body: "Hi Alex, shall we catch up?" } });
+  const mix = await prisma.mix.create({ data: { workspaceId, name: "Stay in touch", status: "ACTIVE", triggerMode: "MANUAL_START", steps: { create: [{ stepVersionId: version.id, dayOffset: 0, sortOrder: 1 }, { stepVersionId: version.id, dayOffset: 7, sortOrder: 2 }] } }, include: { steps: true } });
+  jumpId = (await prisma.jump.create({ data: { workspaceId, contactId: contact.id, mixId: mix.id, mixStepId: mix.steps[0].id, stepVersionId: version.id, scheduledAt: new Date("2026-01-01T12:00:00Z"), reason: "Check in", uniquenessKey: suffix, templateSnapshot: { channel: "SMS", body: version.body }, renderedSnapshot: { body: version.body } } })).id;
+});
+test.beforeEach(async ({ context }, info) => {
+  await prisma.contact.update({where:{id:contactId},data:{displayName:info.title.includes("long name") ? "Alexanderson Montgomery-Worthington" : "Alex Morgan"}});
+  await context.addCookies([{ name: "jitm_session", value: token, url: process.env.APP_URL!, httpOnly: true, secure: true, sameSite: "Strict" }]);
+});
+test.afterAll(async () => { if (workspaceId) await prisma.workspace.deleteMany({ where: { id: workspaceId } }); if (userId) await prisma.user.deleteMany({ where: { id: userId } }); });
+
+async function boxes(review: Locator) {
+  return review.evaluate(dialog => {
+    const header = dialog.querySelector<HTMLElement>(":scope > .sheet-panel > .sheet-header")!;
+    const bar = dialog.querySelector<HTMLElement>(".review-action-bar")!;
+    const desktop = matchMedia("(min-width: 768px) and (min-height: 481px) and (min-width: 1200px)").matches;
+    const container = (desktop ? header : bar).getBoundingClientRect();
+    const controls = [dialog.querySelector<HTMLButtonElement>('button[aria-label="Snooze"]')!, dialog.querySelector<HTMLButtonElement>('button[aria-label="Skip Beat"]')!, header.querySelector<HTMLButtonElement>("button")!];
+    return { desktop, headerHeight: header.getBoundingClientRect().height, row: (dialog as HTMLElement).dataset.reviewPairRow,
+      controls: controls.map((button, index) => { const r = button.getBoundingClientRect(); const base = index === 2 ? header.getBoundingClientRect() : container; return { x: r.x, y: r.y, width: r.width, height: r.height, relativeX: r.x - base.x, relativeY: r.y - base.y, clipped: button.scrollWidth > button.clientWidth }; }),
+      headingWidth: header.querySelector(".sheet-heading-copy")!.getBoundingClientRect().width,
+      fontSize: parseFloat(getComputedStyle(document.documentElement).fontSize),
+      fieldTop: dialog.querySelector(".speech-bubble--compose")!.getBoundingClientRect().top,
+      fieldBottom: dialog.querySelector(".speech-bubble--compose")!.getBoundingClientRect().bottom,
+      contextLeft: dialog.querySelector(".review-person-context")!.getBoundingClientRect().left,
+      inBar: controls.slice(0, 2).every(button => bar.contains(button)),
+      overflow: Math.max(document.documentElement.scrollWidth - innerWidth, ...Array.from(dialog.querySelectorAll<HTMLElement>(":scope > .sheet-panel")).map(panel => panel.scrollWidth - panel.clientWidth)) };
+  });
+}
+function stable(before: Awaited<ReturnType<typeof boxes>>, after: Awaited<ReturnType<typeof boxes>>) {
+  expect(Math.abs(before.headerHeight - after.headerHeight)).toBeLessThanOrEqual(.5);
+  for (let i = 0; i < 3; i++) for (const key of ["relativeX", "relativeY", "width", "height"] as const) expect(Math.abs(before.controls[i][key] - after.controls[i][key]), `${i} ${key}`).toBeLessThanOrEqual(.5);
+}
+async function confirmationInView(group: Locator) {
+  // The phone's shared bar observer scrolls on its next animation frame.
+  await expect.poll(() => group.evaluate(el => {
+    const header = el.closest(".sheet-panel")!.querySelector(".sheet-header")!;
+    const ceiling = getComputedStyle(header).position === "sticky" ? header.getBoundingClientRect().bottom : 0;
+    const top = el.getBoundingClientRect().top;
+    return top >= ceiling && top < innerHeight;
+  })).toBe(true);
+}
+async function open(page: Page) {
+  await page.goto("/jumps?range=all");
+  await expect(page.locator("[data-browser-scope]")).not.toHaveAttribute("inert", "");
+  const review = page.locator(".follow-up-review-sheet[open]");
+  if (!await review.count()) await page.locator("[data-review-trigger]").first().click();
+  await expect(review).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  if (await review.evaluate(dialog => dialog.matches(":modal"))) await expect.poll(() => review.locator(":scope > .sheet-panel").evaluate(panel => panel.style.getPropertyValue("--review-bar-height"))).not.toBe("");
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  return review;
+}
+
+for (const theme of ["light", "dark"] as const) test(`UXA-01 four phone outcomes ${theme}`, async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: theme });
+  await page.addInitScript(theme => localStorage.setItem("jitm-appearance", theme), theme);
+  const callTemplate = await prisma.stepTemplate.create({data:{workspaceId,name:"Phone check in",channel:"PHONE_CALL"}});
+  const callVersion = await prisma.stepVersion.create({data:{stepTemplateId:callTemplate.id,version:1,script:"Ask how the visit went."}});
+  const callMix = await prisma.mix.create({data:{workspaceId,name:"Phone sequence",status:"ACTIVE",triggerMode:"MANUAL_START",steps:{create:[{stepVersionId:callVersion.id,sortOrder:1,dayOffset:0},{stepVersionId:callVersion.id,sortOrder:2,dayOffset:7}]}},include:{steps:true}});
+  const first={mixId:callMix.id,mixStepId:callMix.steps[0].id,stepVersionId:callVersion.id};
+  const ids: string[] = [];
+  const futureIds: string[] = [];
+  const contacts: string[] = [];
+  const observations: unknown[] = [];
+  try {
+    for (let index=0; index<5; index++) {
+      const contact = await prisma.contact.create({ data: { workspaceId, displayName: `Phone Sequence ${index+1}`, phones: { create: { phone: `+1555010032${index}`, normalized: `+1555010032${index}`, isPrimary: true } } } });
+      contacts.push(contact.id);
+      ids.push((await prisma.jump.create({ data: { workspaceId, contactId: contact.id, mixId: first.mixId, mixStepId: first.mixStepId, stepVersionId: first.stepVersionId, scheduledAt: new Date(`2020-01-0${index+1}T12:00:00Z`), uniquenessKey: randomUUID(), reason: "Phone sequence", templateSnapshot: { channel: "PHONE_CALL", script: "Ask how the visit went." }, renderedSnapshot: { script: "Ask how the visit went." } } })).id);
+      const laterStep=await prisma.mixStep.findFirstOrThrow({where:{mixId:first.mixId,sortOrder:2}});
+      futureIds.push((await prisma.jump.create({data:{workspaceId,contactId:contact.id,mixId:first.mixId,mixStepId:laterStep.id,stepVersionId:first.stepVersionId,scheduledAt:new Date("2030-01-01T12:00:00Z"),uniquenessKey:randomUUID(),reason:"Future check in",templateSnapshot:{channel:"SMS",body:"Check in later."},renderedSnapshot:{body:"Check in later."}}})).id);
+    }
+    await page.goto("/jumps?range=all");
+    await expect(page.locator("[data-browser-scope]")).not.toHaveAttribute("inert", "");
+    await page.locator(`[id="jump-${ids[0]}"] [data-review-trigger]`).tap();
+    for (let index=0; index<5; index++) {
+      const review=page.locator(".follow-up-review-sheet[open]");
+      await expect(review).toHaveCount(1);
+      const mark=review.getByRole("button",{name:`Mark done for Phone Sequence ${index+1}`,exact:true});
+      await expect(mark).toBeVisible();
+      await page.screenshot({path:info.outputPath(`UXA-${index}.png`)});
+      const targets=await review.evaluate(dialog => {
+        const controls=[dialog.querySelector('button[aria-label^="Mark done"]')!,dialog.querySelector('button[aria-label="Snooze"]')!];
+        return { modal:dialog.matches(":modal"), viewport:[innerWidth,innerHeight], targets:controls.map(control=>{const r=control.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {label:control.getAttribute("aria-label"),box:r.toJSON(),hit:hit?.closest("button,a")?.getAttribute("aria-label")??hit?.closest("button,a")?.textContent,correct:control.contains(hit)};})};
+      });
+      observations.push(targets);
+      await info.attach(`UXA-${index}`,{body:JSON.stringify(targets),contentType:"application/json"});
+      // Record the observed pointer target before clicking: an intercepted tap is
+      // an audit result, not permission to force the click through another control.
+      expect.soft(targets.targets.every(target => target.correct), "Review taps must reach their named controls").toBe(true);
+      if (targets.targets.some(target=>!target.correct)) break;
+      await review.getByRole("button",{name:"Snooze",exact:true}).tap();
+      const popup = page.getByRole("dialog",{name:"Snooze follow-up",exact:true});
+      await expect(popup).toBeVisible();
+      if (index === 0) {
+        await page.screenshot({ path: info.outputPath("Snooze-popup.png") });
+        await info.attach("Snooze-popup-style", { body: JSON.stringify(await popup.locator("button.button").evaluateAll(buttons => buttons.map(button => { const style = getComputedStyle(button); const box = button.getBoundingClientRect(); return { text: button.textContent, width: box.width, height: box.height, background: style.backgroundColor, color: style.color, fontSize: style.fontSize, padding: style.padding }; }))), contentType: "application/json" });
+      }
+      await page.keyboard.press("Escape");
+      await expect(review.getByRole("button",{name:"Snooze",exact:true})).toBeFocused();
+      if(index===4) break;
+      await mark.tap();
+      const group=review.getByRole("group",{name:"Record journey outcome"});
+      if(await group.isVisible()) await group.getByRole("button",{name:"Save outcome",exact:true}).click();
+      await expect.poll(async()=>(await prisma.jump.findUniqueOrThrow({where:{id:ids[index]}})).status).toBe("DONE");
+      await expect(page.locator(".follow-up-review-sheet[open]").getByRole("heading",{name:`Phone Sequence ${index+2}`,exact:true})).toBeVisible();
+    }
+    expect.soft(observations).toHaveLength(5);
+    await info.attach("UXA-sequence",{body:JSON.stringify(observations),contentType:"application/json"});
+  } finally {
+    await prisma.jump.deleteMany({where:{id:{in:[...ids,...futureIds]}}});
+    await prisma.contact.deleteMany({where:{id:{in:contacts}}});
+  }
+});
+
+test("resizing keeps the same controls, draft and focus", async ({ page }) => {
+  await page.route("**/api/mix-workflow?*", route => route.fulfill({json:{decisions:[]}}));
+  const review=await open(page);
+  const message=review.getByRole("textbox",{name:"Your message",exact:true});
+  await message.fill("Synthetic retained wording");
+  await review.getByRole("button",{name:"Snooze",exact:true}).focus();
+  await review.evaluate(dialog=>Object.assign(window,{placementControls:[dialog.querySelector('button[aria-label="Snooze"]'),dialog.querySelector('button[aria-label="Skip Beat"]')]}));
+  for (const [width,height] of [[767,1024],[768,1024],[1199,900],[1200,900],[1600,900],[1280,480],[1280,481]]) {
+    await page.setViewportSize({width,height});
+    await expect(message).toHaveValue("Synthetic retained wording");
+    await expect(review.getByRole("button",{name:"Snooze",exact:true})).toBeFocused();
+    expect(await review.evaluate(dialog=>{const saved=(window as unknown as {placementControls:Element[]}).placementControls;return saved[0]===dialog.querySelector('button[aria-label="Snooze"]')&&saved[1]===dialog.querySelector('button[aria-label="Skip Beat"]');})).toBe(true);
+  }
+});
+
+for (const theme of ["light", "dark"] as const) for (const scale of [100, 200]) test(`real zoom 1199.5 boundary ${theme} ${scale}%`, async ({ page, context }, info) => {
+  await page.emulateMedia({ colorScheme: theme });
+  await page.addInitScript(theme => localStorage.setItem("jitm-appearance", theme), theme);
+  await page.route("**/api/mix-workflow?*", route => route.fulfill({ json: { decisions: [] } }));
+  const review = await open(page);
+  const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
+  await worker.evaluate(async () => {
+    const tabs = (globalThis as unknown as { chrome: { tabs: { query: (query: object) => Promise<{ id: number; url: string }[]>; setZoom: (id: number, zoom: number) => Promise<void> } } }).chrome.tabs;
+    const tab = (await tabs.query({})).find(tab => tab.url.startsWith("http://127.0.0.1:"))!;
+    await tabs.setZoom(tab.id, 2);
+  });
+  await expect.poll(() => page.evaluate(() => matchMedia("(width: 1199.5px)").matches)).toBe(true);
+  await expect(review).not.toHaveAttribute("data-review-header-pair", "");
+  expect((await boxes(review)).desktop).toBe(false);
+  await page.screenshot({ path: info.outputPath("1199.5.png") });
+  await info.attach("fractional-viewport", { body: JSON.stringify(await page.evaluate(() => ({ exact1199Point5: matchMedia("(width: 1199.5px)").matches, min1200: matchMedia("(min-width: 1200px)").matches, innerWidth, devicePixelRatio, fontSize: getComputedStyle(document.documentElement).fontSize }))), contentType: "application/json" });
+  await page.setViewportSize({ width: 2400, height: 1800 });
+  await expect(review).toHaveAttribute("data-review-header-pair", "");
+  expect((await boxes(review)).desktop).toBe(true);
+});
+
+for (const theme of ["light", "dark"] as const) test(`content boundaries ${theme} 200% text`, async ({page},info)=>{
+  await page.emulateMedia({colorScheme:theme});
+  await page.addInitScript(theme=>localStorage.setItem("jitm-appearance",theme),theme);
+  await page.setViewportSize({width:1200,height:900});
+  await page.route("**/api/mix-workflow?*",route=>route.fulfill({json:{decisions:[]}}));
+  const review=await open(page);
+  const measure=async(width:number)=>{
+    await page.setViewportSize({width,height:900});
+    await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+    const result=await boxes(review);
+    if(result.row==="1") expect(result.headingWidth).toBeGreaterThanOrEqual(9*result.fontSize-.5);
+    return result;
+  };
+  let previous=await measure(1200);
+  const boundaries:unknown[]=[];
+  for(let width=1220;width<=2200;width+=20){
+    const current=await measure(width);
+    if(current.row!==previous.row){
+      let lower=width-20,upper=width;
+      while(upper-lower>1){const middle=Math.floor((lower+upper)/2);if((await measure(middle)).row===previous.row)lower=middle;else upper=middle;}
+      boundaries.push({lower,upper,before:await measure(lower),after:await measure(upper)});
+      await page.screenshot({path:info.outputPath(`boundary-${upper}.png`)});
+    }
+    previous=current;
+  }
+  expect(boundaries.length).toBeGreaterThan(0);
+  await info.attach("content-boundaries",{body:JSON.stringify(boundaries),contentType:"application/json"});
+});
+
+const sizes = [[320,640],[360,800],[375,667],[390,844],[430,932],[599,900],[600,900],[601,900],[767,1024],[768,1024],[834,1147],[900,900],[901,900],[1194,834],[1199,900],[1200,900],[1279,900],[1280,900],[1440,900],[1599,900],[1600,900],[1699,1080],[1700,1080],[1920,1080],[2199,1080],[2200,1080],[2201,1080],[2560,1080],[3110,1147],[3440,1440],[3840,2160],[667,375],[844,390],[1280,479],[1280,480],[1280,481],[1440,900,1],[1600,900,1]];
+for (const theme of ["light", "dark"] as const) for (const scale of [1, 2]) test.describe(`${theme} ${scale * 100}% text`, () => {
+  for (const [width, height, longName] of sizes) test(`placement ${theme} ${scale * 100}% ${width}x${height}${longName ? " long name" : ""}`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await page.addInitScript(theme => localStorage.setItem("jitm-appearance", theme), theme);
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**/api/mix-workflow?*", async route => { await held; await route.fulfill({ json: { decisions: [] } }); });
+    const review = await open(page);
+    const snooze = review.getByRole("button", { name: "Snooze", exact: true });
+    const skip = review.getByRole("button", { name: "Skip Beat", exact: true });
+    await expect(snooze).toHaveCount(1); await expect(skip).toHaveCount(1);
+    if (scale === 1 && [375,390].includes(width)) for (const control of [snooze, skip, review.getByRole("button", { name: "Mark sent for Alex Morgan" }), review.getByRole("link", { name: /Open text/ })]) await expect(control).toBeInViewport({ ratio: 1 });
+    // At enlarged text the existing sticky bar can cover part of the wording
+    // before scrolling. Measure placement with the full action pair in view;
+    // the no-scroll phone requirement above is checked before this scroll.
+    await skip.scrollIntoViewIfNeeded();
+    const initial = await boxes(review);
+    await info.attach("geometry", { body: JSON.stringify(initial), contentType: "application/json" });
+    expect(initial.fontSize).toBe(scale * 16);
+    for (const b of initial.controls) { expect(b.width).toBeGreaterThanOrEqual(44); expect(b.height).toBeGreaterThanOrEqual(44); expect(b.clipped).toBe(false); }
+    const [a, b, close] = initial.controls;
+    if (scale === 1 && [360,375,390].includes(width)) {
+      const mark = await review.getByRole("button", { name: "Mark sent for Alex Morgan" }).boundingBox();
+      expect(Math.abs(mark!.y - a.y)).toBeLessThanOrEqual(.5);
+      expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(.5);
+    }
+    expect(b.y >= a.y + a.height + 8 - .5 || (Math.abs(a.y - b.y) <= .5 && b.x >= a.x + a.width + 8 - .5)).toBe(true);
+    if (initial.desktop) {
+      if (scale === 1 && !longName) expect(initial.row).toBe("1");
+      expect(close.relativeY).toBeCloseTo(12, 0);
+      expect(Math.max(a.y+a.height,b.y+b.height)).toBeLessThan(initial.fieldTop);
+      if (initial.row === "1") { expect(initial.headingWidth).toBeGreaterThanOrEqual(9*initial.fontSize-.5); expect(close.x-b.x-b.width).toBeGreaterThanOrEqual(7.5); }
+      if (width >= 1600) expect(Math.max(a.x+a.width,b.x+b.width,close.x+close.width)).toBeLessThanOrEqual(initial.contextLeft);
+    } else { expect(initial.inBar).toBe(true); expect(Math.min(a.y,b.y)).toBeGreaterThanOrEqual(initial.fieldBottom); }
+    expect(initial.overflow).toBeLessThanOrEqual(1);
+    for (const control of [snooze, skip, review.locator(":scope > .sheet-panel > .sheet-header > button")]) {
+      await control.scrollIntoViewIfNeeded();
+      expect(await control.evaluate(button => { const r=button.getBoundingClientRect(); return [[r.left+1,r.top+r.height/2],[r.right-1,r.top+r.height/2],[r.left+r.width/2,r.top+1],[r.left+r.width/2,r.bottom-1]].every(([x,y]) => button.contains(document.elementFromPoint(x,y))); })).toBe(true);
+    }
+    const gaps = await review.evaluate(dialog => {
+      const buttons = [dialog.querySelector('button[aria-label="Snooze"]')!, dialog.querySelector('button[aria-label="Skip Beat"]')!];
+      const neighbors = [...buttons, dialog.querySelector('button[aria-label^="Mark sent"]')!, dialog.querySelector('.workflow-option-actions button')!, dialog.querySelector(':scope > .sheet-panel > .sheet-header > button')!];
+      return buttons.flatMap(button => neighbors.filter(other => other !== button).map(other => { const a=button.getBoundingClientRect(), b=other.getBoundingClientRect(); return Math.max(b.left-a.right,a.left-b.right,b.top-a.bottom,a.top-b.bottom); }));
+    });
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(7.5);
+    await snooze.focus(); await page.keyboard.press("Tab"); await expect(skip).toBeFocused();
+    await expect(skip).toHaveCSS("outline-width", "3px");
+    const capture = [390,768,1440,1600].includes(width) && height > 480;
+    await page.screenshot({ path: info.outputPath("S0.png") });
+    await skip.click();
+    const group = review.getByRole("group", { name: "Record journey outcome" });
+    if (await review.evaluate(dialog => dialog.matches(":modal"))) await expect(skip).toBeFocused();
+    else await expect(group).toBeFocused();
+    await expect(group.getByRole("button", { name: "Save outcome", exact: true })).toBeDisabled();
+    await expect(group.getByRole("button", { name: "Record follow-up only" })).toBeVisible();
+    await confirmationInView(group);
+    stable(initial, await boxes(review));
+    const block = await group.evaluate(el => { const r=el.getBoundingClientRect(), bar=el.closest(".review-action-bar")!.getBoundingClientRect(), header=el.closest(".sheet-panel")!.querySelector(".sheet-header")!; return { top:r.top, width:r.width, barWidth:bar.width, ceiling:getComputedStyle(header).position==="sticky"?header.getBoundingClientRect().bottom:0 }; });
+    expect(block.top).toBeGreaterThanOrEqual(block.ceiling); expect(block.top).toBeLessThan(height); expect(block.width).toBeCloseTo(block.barWidth,0);
+    const confirmationGeometry = await group.evaluate(el => Array.from(el.querySelectorAll("button.button")).map(button => {const r=button.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};}));
+    expect(confirmationGeometry).toHaveLength(3);
+    for (const box of confirmationGeometry) expect(box.height).toBeGreaterThanOrEqual(44);
+    if (initial.desktop && scale === 1) for (const box of confirmationGeometry) expect(Math.abs(box.y - confirmationGeometry[0].y)).toBeLessThanOrEqual(.5);
+    for (let index=1;index<confirmationGeometry.length;index++) {const a=confirmationGeometry[index-1],b=confirmationGeometry[index];expect(Math.max(b.x-a.x-a.width,b.y-a.y-a.height)).toBeGreaterThanOrEqual(7.5);}
+    if (capture) await page.screenshot({ path: info.outputPath("S1.png") });
+    release();
+    await expect(group.getByRole("button", { name: "Save outcome", exact: true })).toBeEnabled();
+    await expect(group.getByRole("button", { name: "Record follow-up only" })).toHaveCount(0);
+    stable(initial, await boxes(review));
+    await group.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(skip).toBeFocused(); stable(initial, await boxes(review));
+    let finish!: () => void;
+    const saving = new Promise<void>(resolve => { finish = resolve; });
+    await page.route("**/api/jumps/*/outcome", async route => { await saving; await route.fulfill({ status: 503, json: { error: "Synthetic unavailable response" } }); });
+    await skip.click(); await expect(skip).toBeDisabled(); await expect(skip).toContainText("Saving…"); stable(initial, await boxes(review));
+    finish(); await expect(review.getByRole("alert").filter({ hasText: "Synthetic unavailable response" })).toBeVisible();
+    for (const state of ["S3", "S4"] as const) {
+      await page.unroute("**/api/mix-workflow?*");
+      await page.route("**/api/mix-workflow?*", route => route.fulfill(state === "S3" ? { json: { decisions: [{ id: "synthetic-rule", name: "Visit result", choices: ["Interested", "Later"] }] } } : { status: 503, json: {} }));
+      const fresh = await open(page);
+      const before = await boxes(fresh);
+      await fresh.getByRole("button", { name: "Skip Beat", exact: true }).click();
+      const confirmation = fresh.getByRole("group", { name: "Record journey outcome" });
+      if (state === "S3") { await expect(confirmation.getByRole("combobox")).toBeVisible(); await expect(confirmation.getByRole("button", { name: "Save outcome", exact: true })).toBeEnabled(); await expect(confirmation.getByRole("button", { name: "Record follow-up only" })).toHaveCount(0); }
+      else { await expect(confirmation.getByRole("button", { name: "Retry", exact: true })).toBeVisible(); await expect(confirmation.getByRole("button", { name: "Save outcome", exact: true })).toBeDisabled(); await expect(confirmation.getByRole("button", { name: "Record follow-up only" })).toBeVisible(); }
+      if (await fresh.evaluate(dialog => dialog.matches(":modal"))) await expect(fresh.getByRole("button", { name: "Skip Beat", exact: true })).toBeFocused();
+      else await expect(confirmation).toBeFocused();
+      await confirmationInView(confirmation);
+      const top=await confirmation.evaluate(el=>el.getBoundingClientRect().top);
+      expect(top).toBeGreaterThanOrEqual(0); expect(top).toBeLessThan(height);
+      stable(before, await boxes(fresh));
+      if (capture && state === "S3") await page.screenshot({ path: info.outputPath("S3.png") });
+      if (state === "S4") {
+        await page.unroute("**/api/mix-workflow?*");
+        await page.route("**/api/mix-workflow?*", route => route.fulfill({ json: { decisions: [] } }));
+        await confirmation.getByRole("button", { name: "Retry", exact: true }).click();
+        await expect(confirmation.getByRole("button", { name: "Save outcome", exact: true })).toBeEnabled();
+        await expect(confirmation.getByRole("button", { name: "Record follow-up only" })).toHaveCount(0);
+        stable(before, await boxes(fresh));
+      }
+    }
+  });
+});
+
+test("both outcome confirmations stack in the action bar",async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  await page.route("**/api/mix-workflow?*",route=>route.fulfill({json:{decisions:[{id:"synthetic-rule",name:"Visit result",choices:["Interested","Later"]}]}}));
+  const review=await open(page);
+  const before=await boxes(review);
+  await review.getByRole("button",{name:"Mark sent for Alex Morgan",exact:true}).click();
+  await expect(review.getByRole("group",{name:"Record journey outcome"})).toBeVisible();
+  await review.getByRole("button",{name:"Skip Beat",exact:true}).click();
+  await expect(review.getByRole("group",{name:"Record journey outcome"})).toHaveCount(2);
+  const groups=review.locator(".review-action-bar [data-outcome-choices]");
+  await expect(groups).toHaveCount(2);
+  const a=await groups.nth(0).boundingBox(),b=await groups.nth(1).boundingBox();
+  expect(b!.y-a!.y-a!.height).toBeGreaterThanOrEqual(7.5);
+  stable(before,await boxes(review));
+});
+
+test("phone choices retain the opener when a touch does not focus it", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 240 });
+  await page.route("**/api/mix-workflow?*", route => route.fulfill({ status: 503, json: {} }));
+  const review = await open(page);
+  const mark = review.getByRole("button", { name: "Mark sent for Alex Morgan", exact: true });
+  await mark.scrollIntoViewIfNeeded();
+  await page.evaluate(() => document.addEventListener("click", event => {
+    const button = (event.target as Element).closest<HTMLButtonElement>('button[aria-label^="Mark sent"]');
+    button?.blur();
+  }, true));
+  await mark.click();
+  await expect(review.getByRole("group", { name: "Record journey outcome" })).toBeVisible();
+  await expect.poll(() => mark.evaluate(button => {
+    const panel = button.closest(".sheet-panel")!, header = panel.querySelector(".sheet-header")!;
+    const ceiling = getComputedStyle(header).position === "sticky" ? header.getBoundingClientRect().bottom : panel.getBoundingClientRect().top;
+    return button.getBoundingClientRect().top >= ceiling;
+  })).toBe(true);
+  await expect(mark).toBeInViewport({ ratio: 1 });
+});
+
+test("a tall docked confirmation reveals its top at 200% text", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 481 });
+  await page.route("**/api/mix-workflow?*", route => route.fulfill({ json: { decisions: Array.from({ length: 12 }, (_, index) => ({ id: `synthetic-${index}`, name: `Visit result ${index + 1}`, choices: ["Interested", "Later"] })) } }));
+  const review = await open(page);
+  await review.getByRole("button", { name: "Skip Beat", exact: true }).click();
+  const group = review.getByRole("group", { name: "Record journey outcome" });
+  await expect(group.getByRole("combobox")).toHaveCount(12);
+  await expect(group).toBeFocused();
+  expect((await group.boundingBox())!.height).toBeGreaterThan(481);
+  await confirmationInView(group);
+});
+
+test("a ready Skip Beat records only Skipped", async ({ page }) => {
+  await page.route("**/api/mix-workflow?*", route => route.fulfill({ json: { decisions: [] } }));
+  const review = await open(page);
+  await expect.poll(async () => page.evaluate(() => performance.getEntriesByType("resource").some(entry => entry.name.includes("/api/mix-workflow?")))).toBe(true);
+  await review.getByRole("button", { name: "Skip Beat", exact: true }).click();
+  await expect.poll(async () => (await prisma.jump.findUniqueOrThrow({ where: { id: jumpId } })).status).toBe("SKIPPED");
+  const saved = await prisma.jump.findUniqueOrThrow({ where: { id: jumpId }, include: { attempts: true, automatedDelivery: true } });
+  expect(saved.attempts).toHaveLength(0);
+  expect(saved.automatedDelivery).toBeNull();
+  await expect(page.getByRole("group", { name: "Record journey outcome" })).toHaveCount(0);
+});
