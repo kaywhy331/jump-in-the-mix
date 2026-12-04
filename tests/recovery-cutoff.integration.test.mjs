@@ -16,6 +16,57 @@ import { readRecoveryHold, writeRecoveryHold } from "../scripts/lib/recovery-hol
 import { captureRecoveryState, recoveryTargetDigest } from "../scripts/lib/recovery-state.mjs";
 import { adminDatabaseUrl, databaseUrlWithDatabase, postgresCliUrl, quoteIdentifier, runCommand } from "../scripts/lib/postgres-ops.mjs";
 
+async function cleanupFixture(admin, { sourceName, clients, extraDatabases }) {
+  // A hook timeout does not cancel this function. Capture every owned resource
+  // before the first await, so resumed cleanup cannot reach another fixture.
+  const ownedClients = clients.splice(0);
+  const ownedDatabases = [...extraDatabases.splice(0), sourceName].filter(Boolean);
+  for (const client of ownedClients) await client.end().catch(() => undefined);
+  for (const name of ownedDatabases) await admin.query(`DROP DATABASE IF EXISTS ${quoteIdentifier(name)} WITH (FORCE)`);
+}
+
+describe("recovery fixture cleanup ownership", () => {
+  it.each(["client shutdown", "target drop"])("keeps delayed %s cleanup bound to its fixture", async pauseAt => {
+    let resume, reached;
+    const paused = new Promise(resolve => { reached = resolve; });
+    const released = new Promise(resolve => { resume = resolve; });
+    const wait = async () => { reached(); await released; };
+    const oldClient = { end: vi.fn(async () => { if (pauseAt === "client shutdown") await wait(); }) };
+    const nextClient = { end: vi.fn(async () => undefined) };
+    const first = { sourceName: "first_source", clients: [oldClient], extraDatabases: ["first_target"] };
+    const next = { sourceName: "next_source", clients: [nextClient], extraDatabases: ["next_target"] };
+    let current = first;
+    const queries = [];
+    const admin = { query: async sql => {
+      queries.push(sql);
+      if (pauseAt === "target drop" && queries.length === 1) await wait();
+    } };
+    const cleanup = cleanupFixture(admin, current);
+    try {
+      await paused;
+      current = next;
+      // Even resources appended to the old arrays during an await are not owned
+      // by the already-started cleanup.
+      first.clients.push(nextClient);
+      first.extraDatabases.push("next_target");
+    } finally {
+      resume();
+      await cleanup;
+    }
+    expect(queries).toEqual([
+      'DROP DATABASE IF EXISTS "first_target" WITH (FORCE)',
+      'DROP DATABASE IF EXISTS "first_source" WITH (FORCE)'
+    ]);
+    expect(oldClient.end).toHaveBeenCalledTimes(1);
+    expect(nextClient.end).not.toHaveBeenCalled();
+    expect(current).toBe(next);
+    expect(current.clients).toEqual([nextClient]);
+    expect(current.extraDatabases).toEqual(["next_target"]);
+    expect(first.clients).toEqual([nextClient]);
+    expect(first.extraDatabases).toEqual(["next_target"]);
+  });
+});
+
 const baseUrl = process.env.RECOVERY_TEST_DATABASE_URL;
 if (baseUrl && !["localhost", "127.0.0.1", "[::1]"].includes(new URL(baseUrl).hostname)) throw new Error("Source finalization tests require loopback PostgreSQL.");
 describe.skipIf(!baseUrl).sequential("reviewed source finalization", () => {
@@ -23,8 +74,8 @@ describe.skipIf(!baseUrl).sequential("reviewed source finalization", () => {
   const options = { key, operator: "Recovery fixture", reason: "Finalize the reviewed local source" };
   const runtime = { ...process.env, APP_URL: "http://127.0.0.1:3112", PILOT_MODE: "true", DEMO_MODE: "false", AUTH_REQUIRE_ADMIN_MFA: "true", AUTH_RATE_LIMIT_SECRET: "recovery-release-fixture-auth-secret-32", DATA_ENCRYPTION_KEY: "recovery-release-fixture-data-key-32" };
   let admin, directory, sourceUrl, sourceName, archive, manifest, state, plan, counter = 0;
-  const clients = [];
-  const extraDatabases = [];
+  let clients = [], extraDatabases = [], pendingCleanup = Promise.resolve();
+  const fixtures = new WeakMap();
   async function connect(url = sourceUrl) { const client = new Client({ connectionString: postgresCliUrl(url) }); client.on("error", () => undefined); await client.connect(); clients.push(client); return client; }
   const cli = (script, args, overrides = {}) => runCommand(process.execPath, [script, ...args], { capture: true, env: { DATABASE_URL: sourceUrl, BACKUP_ENCRYPTION_KEY: key, OPS_ALERT_WEBHOOK_URL: "", OPS_BACKUP_RECEIPT_FILE: "", OPS_RESTORE_RECEIPT_FILE: "", ...overrides } });
   const apply = (value = plan, more = {}) => applySourceCutoff(sourceUrl, state, manifest, value, { ...options, ...more });
@@ -64,21 +115,29 @@ describe.skipIf(!baseUrl).sequential("reviewed source finalization", () => {
     await fixture.query('INSERT INTO "ReportDailySnapshot" (id,day,"definitionKey","updatedAt") VALUES (\'report\',current_date,$1,now())', [reportDefinitionKey()]);
     await fixture.end(); clients.length = 0;
   }, 60_000);
-  beforeEach(async () => {
+  beforeEach(async ({ task }) => {
+    // Wait for a timed-out teardown to settle before reusing the admin client
+    // or publishing the next case's fixture state. Keep its failure visible.
+    await pendingCleanup;
     sourceName = `${templateName}_${++counter}`; sourceUrl = databaseUrlWithDatabase(baseUrl, sourceName);
+    clients = []; extraDatabases = [];
+    fixtures.set(task, Object.freeze({ sourceName, clients, extraDatabases }));
     await admin.query(`CREATE DATABASE ${quoteIdentifier(sourceName)} TEMPLATE ${quoteIdentifier(templateName)}`);
     archive = join(directory, `${counter}.jitm-backup.enc`);
     await cli("scripts/backup-database.mjs", ["--with-recovery-state", "--output", archive, "--retention-days", "0"]);
     manifest = JSON.parse(await readFile(`${archive}.manifest.json`, "utf8")); state = await readBackupRecoveryState(archive, manifest, key);
     plan = await prepareSourceCutoff(sourceUrl, state, manifest, options);
   }, 30_000);
-  afterEach(async () => {
+  afterEach(async ({ task }) => {
     vi.restoreAllMocks();
-    for (const client of clients.splice(0)) await client.end().catch(() => undefined);
-    for (const name of extraDatabases.splice(0)) await admin.query(`DROP DATABASE IF EXISTS ${quoteIdentifier(name)} WITH (FORCE)`);
-    if (sourceName) await admin.query(`DROP DATABASE IF EXISTS ${quoteIdentifier(sourceName)} WITH (FORCE)`);
+    const fixture = fixtures.get(task);
+    if (!fixture) return;
+    fixtures.delete(task);
+    pendingCleanup = cleanupFixture(admin, fixture);
+    await pendingCleanup;
   });
   afterAll(async () => {
+    await pendingCleanup;
     if (admin) { await admin.query(`DROP DATABASE IF EXISTS ${quoteIdentifier(templateName)} WITH (FORCE)`); await admin.end(); }
     if (directory) await rm(directory, { recursive: true, force: true });
   });
