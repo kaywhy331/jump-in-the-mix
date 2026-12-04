@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { prisma } from "../src/lib/prisma";
 import { createPendingJumpFixture, removePendingJumpFixture } from "./pending-jump-fixture";
 import { applyRenderedTheme } from "./theme-fixture";
@@ -29,16 +29,52 @@ test.afterAll(async () => {
 
 // Dock entry, navigation rail, header actions, full rail and context-column boundaries.
 const viewports = [
-  ...[320, 390, 767, 768, 769, 900, 901, 1199, 1200, 1201, 1279, 1280, 1440, 1599, 1600, 1601, 1920, 2560, 3440]
+  ...[320, 390, 767, 768, 769, 900, 901, 1199, 1200, 1201, 1279, 1280, 1440, 1599, 1600, 1601, 1811, 1812, 1813, 1920, 2560, 3440]
     .map(width => ({ width, height: 1000 })),
   { width: 844, height: 390 },
   { width: 1280, height: 480 },
   { width: 1280, height: 481 }
 ];
+
+function gateNextStep(page: Page) {
+  let release!: () => void;
+  const response = new Promise<void>(resolve => { release = resolve; });
+  return page.route(`**/api/mix-workflow?jumpId=${jumpId}`, async route => {
+    await response;
+    await route.fulfill({ json: { decisions: [] } });
+  }).then(() => release);
+}
+
+async function expectDecisionLayout(review: Locator, width: number, height: number, headerHeight: number, state: string, testInfo: TestInfo) {
+  const a = (await review.getByRole("button", { name: "Snooze", exact: true }).boundingBox())!;
+  const b = (await review.getByRole("button", { name: "Skip Beat", exact: true }).boundingBox())!;
+  const header = (await review.locator(":scope > .sheet-panel > .sheet-header").boundingBox())!;
+  const intersection = Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+  await testInfo.attach(`decision-${state}-${width}`, { body: JSON.stringify({ width, height, header, snooze: a, skip: b, intersection }), contentType: "application/json" });
+  expect(intersection).toBe(0);
+  for (const bounds of [a, b]) {
+    expect(bounds.width).toBeGreaterThanOrEqual(44);
+    expect(bounds.height).toBeGreaterThanOrEqual(44);
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+  }
+  expect(b.y >= a.y + a.height || (Math.abs(a.y - b.y) < 1 && b.x >= a.x + a.width)).toBe(true);
+  // Decision fields must not enlarge the heading.
+  expect(header.height).toBe(headerHeight);
+  const message = (await review.getByRole("textbox", { name: "Your message", exact: true }).boundingBox())!;
+  // Fractional document cases retain their rounded native media-query width.
+  if (Math.round(width) >= 1200 && height >= 481) {
+    expect(Math.max(a.y + a.height, b.y + b.height)).toBeLessThanOrEqual(message.y);
+  } else {
+    expect(Math.min(a.y, b.y)).toBeGreaterThanOrEqual(message.y + message.height);
+  }
+}
+
 for (const { width, height } of viewports) {
   for (const theme of ["light", "dark"] as const) {
     test(`Today review actions at 200% text: ${width}px ${height}px ${theme}`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height });
+      const releaseNextStep = await gateNextStep(page);
       await page.goto(`/jumps?range=all&jump=${jumpId}`);
       await expect(page.locator("[data-browser-scope]")).not.toHaveAttribute("inert", "");
       const review = page.locator(`#jump-${jumpId} .follow-up-review-sheet[open]`);
@@ -69,9 +105,33 @@ for (const { width, height } of viewports) {
         expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
       }
       const message = (await review.getByRole("textbox", { name: "Your message", exact: true }).boundingBox())!;
-      expect(Math.max(a.y + a.height, b.y + b.height)).toBeLessThanOrEqual(message.y);
+      if (width >= 1200 && height >= 481) {
+        expect(Math.max(a.y + a.height, b.y + b.height)).toBeLessThanOrEqual(message.y);
+      } else {
+        expect(Math.min(a.y, b.y)).toBeGreaterThanOrEqual(message.y + message.height);
+      }
       // The first action stays before the second, also when the flex row wraps.
       expect(b.y >= a.y + a.height || (Math.abs(a.y - b.y) < 1 && b.x >= a.x + a.width)).toBe(true);
+      const headerHeight = (await review.locator(":scope > .sheet-panel > .sheet-header").boundingBox())!.height;
+      await skip.click();
+      const decisions = review.getByRole("group", { name: "Record journey outcome", exact: true });
+      await expect(decisions).toBeVisible();
+      await expect(decisions.getByRole("status")).toContainText("Checking the next step");
+      const save = decisions.getByRole("button", { name: "Save outcome", exact: true });
+      await expect(save).toBeDisabled();
+      await expectDecisionLayout(review, width, height, headerHeight, "loading", testInfo);
+      await page.screenshot({ path: `.artifacts/uir737-01/${testInfo.project.name}-${width}-${height}-${theme}-loading-text200.png`, fullPage: true });
+      await decisions.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(decisions).not.toBeVisible();
+      await skip.click();
+      await expect(save).toBeDisabled();
+      releaseNextStep();
+      await expect(save).toBeEnabled();
+      await expectDecisionLayout(review, width, height, headerHeight, "ready", testInfo);
+      await save.click({ trial: true });
+      await page.screenshot({ path: `.artifacts/uir737-01/${testInfo.project.name}-${width}-${height}-${theme}-ready-text200.png`, fullPage: true });
+      await decisions.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(decisions).not.toBeVisible();
       await snooze.click();
       const popup = page.getByRole("dialog", { name: "Snooze follow-up", exact: true });
       await expect(popup).toBeVisible();
@@ -126,6 +186,7 @@ test.describe("fractional review widths", () => {
     test(`Today review actions keep disjoint bounds at fractional widths: ${theme}`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: 768, height: 1000 });
       await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+      const releaseNextStep = await gateNextStep(page);
       await page.goto(`/jumps?range=all&jump=${jumpId}`);
       await expect(page.locator("[data-browser-scope]")).not.toHaveAttribute("inert", "");
       const review = page.locator(`#jump-${jumpId} .follow-up-review-sheet[open]`);
@@ -136,7 +197,8 @@ test.describe("fractional review widths", () => {
       await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
       await applyRenderedTheme(page, theme);
       await page.evaluate(() => document.fonts.ready);
-      for (const width of [767.5, 768.5, 1199.5, 1200.5, 1279.5, 1599.5, 1600.5]) {
+      const headerHeights = new Map<number, number>();
+      for (const width of [767.5, 768.5, 1199.5, 1200.5, 1279.5, 1599.5, 1600.5, 1811.5, 1812.5]) {
         // Constrain the live top-level document, so the real Today containing
         // blocks receive the half pixel. Chromium's viewport/media queries stay
         // integer-sized; this is fractional layout evidence, not fractional MQs.
@@ -171,7 +233,27 @@ test.describe("fractional review widths", () => {
         expect(reviewLayout.width % 1).not.toBe(0);
         await testInfo.attach(`fractional-${width}`, { body: JSON.stringify({ width, effectiveWidth, theme, layout, reviewLayout, bounds, intersection }), contentType: "application/json" });
         await page.screenshot({ path: `.artifacts/uir737-01/${testInfo.project.name}-${width}-1000-${theme}-text200.png`, fullPage: true });
+        const headerHeight = (await review.locator(":scope > .sheet-panel > .sheet-header").boundingBox())!.height;
+        headerHeights.set(width, headerHeight);
+        await skip.click();
+        const decisions = review.getByRole("group", { name: "Record journey outcome", exact: true });
+        await expect(decisions.getByRole("button", { name: "Save outcome", exact: true })).toBeDisabled();
+        await expectDecisionLayout(review, width, 1000, headerHeight, "fractional-loading", testInfo);
+        await decisions.getByRole("button", { name: "Cancel", exact: true }).click();
       }
+      await skip.click();
+      releaseNextStep();
+      const decisions = review.getByRole("group", { name: "Record journey outcome", exact: true });
+      const save = decisions.getByRole("button", { name: "Save outcome", exact: true });
+      await expect(save).toBeEnabled();
+      for (const [width, headerHeight] of headerHeights) {
+        await page.setViewportSize({ width: Math.round(width), height: 1000 });
+        await page.locator("html").evaluate((element, width) => { element.style.width = `${width}px`; }, width);
+        await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+        await expectDecisionLayout(review, width, 1000, headerHeight, "fractional-ready", testInfo);
+        await save.click({ trial: true });
+      }
+      await decisions.getByRole("button", { name: "Cancel", exact: true }).click();
     });
   }
 });
