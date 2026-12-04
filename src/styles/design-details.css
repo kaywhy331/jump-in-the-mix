@@ -88,8 +88,9 @@
 /* Scroll an enlarged review header only when it cannot fit above the message
    field and focus ring; the normal-size actions remain in the sticky header. */
 @media (max-width: 767px) and (min-height: 481px) {
-  .follow-up-review-sheet > .sheet-panel[data-review-header-flows] { scroll-padding-top: 24px; }
+  .follow-up-review-sheet > .sheet-panel[data-review-header-flows] { scroll-padding: 24px 0; }
   .follow-up-review-sheet > .sheet-panel[data-review-header-flows] > .sheet-header { position: relative; top: auto; }
+  .follow-up-review-sheet > .sheet-panel[data-review-header-flows] .review-action-bar { position: static; box-shadow: none; }
 }
 
 /* Mixes: each beat is an inline row with its wording directly beneath. */
