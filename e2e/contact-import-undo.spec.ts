@@ -137,6 +137,22 @@ test("a reused synchronous import receipt cannot archive a pre-existing person",
   expect((await prisma.contact.findUniqueOrThrow({ where: { id: first.contactId! } })).archivedAt).toBeNull();
 });
 
+test("a failed Undo transaction rolls back its archive and can be retried", async ({ page }) => {
+  const batch = await imported();
+  const key = `contact-import-undo:${batch.id}`;
+  // An incomplete synthetic receipt makes the final receipt insert fail, after the
+  // transaction has attempted the archive. No global database fault or shared data.
+  const fault = await prisma.idempotencyKey.create({ data: { workspaceId: owner.workspaceId, key, expiresAt: new Date(Date.now() + 60_000) } });
+  const post = () => page.request.post(endpoint, { headers, data: { mode: "undo", batchId: batch.id } });
+  const response = await post();
+  expect(response.status()).toBe(503);
+  expect(await response.json()).toEqual({ error: "Undo could not be confirmed. Check your connection and try again." });
+  expect(await prisma.contact.count({ where: { workspaceId: owner.workspaceId, archivedAt: { not: null } } })).toBe(0);
+  expect(await prisma.auditLog.count({ where: { workspaceId: owner.workspaceId, source: "contacts.import.undo" } })).toBe(0);
+  await prisma.idempotencyKey.delete({ where: { id: fault.id, workspaceId: owner.workspaceId } });
+  expect(await (await post()).json()).toEqual({ archivedCount: 1 });
+});
+
 async function completeInBrowser(page: Page) {
   await page.goto("/contacts/import");
   await expect(page.locator("[data-browser-scope]")).not.toHaveAttribute("inert", "");
@@ -176,7 +192,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.clock.install();
     await completeInBrowser(page);
     // Freeze only the browser clock for visual inspection; API expiry is proved independently above.
-    await page.clock.pauseAt(new Date());
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     const notice = page.getByRole("status").filter({ hasText: "Updates stay." });
     await expect(notice.locator("..")).toBeFocused();
     const undo = notice.getByRole("button", { name: "Undo", exact: true });
@@ -195,8 +211,12 @@ for (const theme of ["light", "dark"] as const) {
     });
     await undo.scrollIntoViewIfNeeded();
     await expect(undo).toBeVisible();
-    const fits = await notice.evaluate(el => { const rect = el.getBoundingClientRect(); return rect.left >= 0 && rect.right <= innerWidth && el.scrollWidth <= el.clientWidth; });
-    expect(fits).toBe(true);
+    const fit = await notice.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      return { left: rect.left, right: rect.right, viewport: innerWidth, scroll: el.scrollWidth, client: el.clientWidth,
+        overflowing: [...document.querySelectorAll("main *")].filter(node => node.getBoundingClientRect().right > innerWidth).slice(0, 20).map(node => ({ tag: node.tagName, class: node.className, width: node.getBoundingClientRect().width })) };
+    });
+    expect(fit.left >= 0 && fit.right <= fit.viewport && fit.scroll <= fit.client, JSON.stringify(fit)).toBe(true);
     await page.screenshot({ path: `${folder}/${theme}-320-text-200.png`, fullPage: true });
     await page.clock.fastForward(10_001);
     await expect(undo).toHaveCount(0);

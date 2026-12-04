@@ -229,6 +229,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ results });
   } catch (error) {
     const failure = contactImportFailure(error);
-    return NextResponse.json({ error: failure.error }, { status: failure.status });
+    return NextResponse.json({ error: parsed.data.mode === "undo" && failure.status === 503
+      ? "Undo could not be confirmed. Check your connection and try again." : failure.error }, { status: failure.status });
   }
 }
