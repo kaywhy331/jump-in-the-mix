@@ -268,9 +268,9 @@ for (const theme of ["light", "dark"] as const) for (const scale of [1, 2]) test
     } else { expect(initial.inBar).toBe(true); expect(Math.min(a.y,b.y)).toBeGreaterThanOrEqual(initial.fieldBottom); }
     expect(initial.overflow).toBeLessThanOrEqual(1);
     for (const control of [snooze, skip, review.locator(":scope > .sheet-panel > .sheet-header > button")]) {
-      await control.scrollIntoViewIfNeeded();
-      // The browser can finish scrolling on the next frame. Keep every edge
-      // requirement, and observe it after the requested scroll has settled.
+      // A control can be inside the viewport but behind the fixed app header.
+      // Center the probe target, then retain every edge hit requirement.
+      await control.evaluate(button => button.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }));
       await expect.poll(() => control.evaluate(button => { const r=button.getBoundingClientRect(); return [[r.left+1,r.top+r.height/2],[r.right-1,r.top+r.height/2],[r.left+r.width/2,r.top+1],[r.left+r.width/2,r.bottom-1]].every(([x,y]) => button.contains(document.elementFromPoint(x,y))); })).toBe(true);
     }
     const gaps = await review.evaluate(dialog => {
