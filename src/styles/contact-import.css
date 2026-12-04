@@ -68,6 +68,9 @@
 .import-progress-icon { width: 68px; height: 68px; border-radius: 22px; background: var(--brand-soft); color: var(--brand-dark); display: grid; place-items: center; font-size: 2rem; animation: import-spin 1.4s linear infinite; }
 @keyframes import-spin { to { transform: rotate(360deg); } }
 .import-error-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 11px; }
+.import-results-stage { min-width: 0; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.import-results-progress { max-width: 100%; }
+.import-results-actions { position: static; }
 .import-result-list { display: grid; gap: 7px; }
 .import-result-list > div { display: grid; grid-template-columns: 90px 1fr; gap: 10px; padding: 9px; border-radius: 10px; background: var(--surface-soft); }
 .import-result-list span { color: var(--muted); }

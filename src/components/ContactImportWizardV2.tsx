@@ -59,6 +59,7 @@ type ImportBatch = {
   createdAt: string;
   startedAt: string | null;
   completedAt: string | null;
+  undo?: { expiresAt: string; archivedCount: number | null } | null;
 };
 
 type Stage = "CHOOSE" | "REVIEW" | "RESULTS";
@@ -198,6 +199,10 @@ export function ContactImportWizardV2({
   const [usage, setUsage] = useState(initialUsage);
   const [importId, setImportId] = useState(makeImportId);
   const [batch, setBatch] = useState<ImportBatch | null>(null);
+  const [undoAvailable, setUndoAvailable] = useState(false);
+  const [undoBusy, setUndoBusy] = useState(false);
+  const [undoError, setUndoError] = useState<string | null>(null);
+  const undoNoticeRef = useRef<HTMLDivElement>(null);
   const [recentBatches, setRecentBatches] = useState<ImportBatch[]>([]);
   const [busy, setBusy] = useState(false);
   const [pollError, setPollError] = useState<string | null>(null);
@@ -252,6 +257,44 @@ export function ContactImportWizardV2({
   };
 
   useEffect(() => { void loadRecent(); }, []);
+
+  useEffect(() => {
+    setUndoError(null);
+  }, [batch?.id]);
+
+  useEffect(() => {
+    const remaining = batch?.undo && batch.undo.archivedCount === null
+      ? Date.parse(batch.undo.expiresAt) - Date.now() : 0;
+    setUndoAvailable(remaining > 0);
+    if (remaining <= 0) return;
+    const timer = setTimeout(() => {
+      // Do not strand keyboard focus when the timed action leaves.
+      if (undoNoticeRef.current?.contains(document.activeElement)) undoNoticeRef.current.focus();
+      setUndoAvailable(false);
+    }, remaining);
+    return () => clearTimeout(timer);
+  }, [batch?.id, batch?.undo?.expiresAt, batch?.undo?.archivedCount]);
+
+  useEffect(() => {
+    if (undoAvailable) undoNoticeRef.current?.focus();
+  }, [undoAvailable, batch?.id]);
+
+  const undoImport = async () => {
+    if (!batch || undoBusy) return;
+    const batchId = batch.id;
+    setUndoBusy(true);
+    setUndoError(null);
+    try {
+      const result = await importRequest<{ archivedCount: number }>({ mode: "undo", batchId });
+      setBatch(current => current?.id === batchId && current.undo
+        ? { ...current, undo: { ...current.undo, archivedCount: result.archivedCount } } : current);
+      undoNoticeRef.current?.focus();
+      void loadRecent();
+    } catch (cause) {
+      setUndoError(cause instanceof Error && !(cause instanceof TypeError) ? cause.message : "Undo could not be confirmed. Check your connection and try again.");
+      undoNoticeRef.current?.focus();
+    } finally { setUndoBusy(false); }
+  };
 
   // A step the person started replaces what they were using, so focus follows it: the new step's heading, or the
   // error notice when the step failed (JITM-10 §2). Nothing runs on first render, so the page's own focus stays.
@@ -512,24 +555,33 @@ export function ContactImportWizardV2({
       )}
 
       {stage === "RESULTS" && batch && (
-        <section className="card import-stage" aria-live="polite">
+        <section className="card import-stage import-results-stage" aria-live="polite">
           <div className="import-stage-heading"><div><h2 ref={headingRef}>{terminal(batch.status) ? "Import results" : pollError ? "Import status unavailable" : batch.status === "QUEUED" ? "Import is waiting to start" : "Import is running"}</h2><p>{batch.sourceFileName || "Contact import"} · created {batchDate(batch.createdAt)}.{!terminal(batch.status) && " You may close this page; the import will continue."}</p></div><span className={`status-pill ${batch.status === "COMPLETED" ? "done" : ""}`}>{importStatusLabel(batch.status, batch.createdCount + batch.mergedCount + batch.replacedCount)}</span></div>
+          {batch.undo && <div ref={undoNoticeRef} tabIndex={-1}>
+            <Notice type={undoError ? "error" : "success"}>
+              {batch.undo.archivedCount !== null
+                ? `${batch.undo.archivedCount} new ${batch.undo.archivedCount === 1 ? "person archived" : "people archived"}. Updates stay.`
+                : <><strong>Import finished.</strong> {undoAvailable || undoBusy ? "Undo archives only the new people. Updates stay." : "The 10 seconds to undo this import have passed. Updates stay."}</>}
+              {undoError && <p>{undoError}</p>}
+              {" "}{batch.undo.archivedCount === null && (undoAvailable || undoBusy || undoError) && <button className="button" type="button" disabled={undoBusy} onClick={() => void undoImport()}>{undoBusy ? "Undoing…" : undoError ? "Check Undo" : "Undo"}</button>}
+            </Notice>
+          </div>}
           {pollError && <Notice type="error">{pollError} {lastChecked && <span>Last checked: {batchDate(lastChecked)}.</span>} <button type="button" className="button" onClick={() => setPollVersion(value => value + 1)}>Retry status check</button></Notice>}
-          <progress aria-label="Contact import completion" max={100} value={batch.progress} />
+          <progress className="import-results-progress" aria-label="Contact import completion" max={100} value={batch.progress} />
           <p><strong>{batch.processedRows.toLocaleString()} of {batch.totalRows.toLocaleString()}</strong> rows processed · {batch.progress}%</p>
           <div className="import-summary-grid result"><div><strong>{batch.createdCount}</strong><span>Created</span></div><div><strong>{batch.mergedCount + batch.replacedCount}</strong><span>Updated</span></div><div><strong>{batch.skippedCount}</strong><span>Skipped</span></div><div className={batch.failedCount ? "failed" : ""}><strong>{batch.failedCount}</strong><span>Failed</span></div></div>
           {batch.errorSummary && <Notice type={batch.status === "FAILED" ? "error" : "info"}>{batch.errorSummary}</Notice>}
-          {batch.failedCount > 0 && <div className="import-error-actions"><button className="button" type="button" onClick={downloadErrors}>Download error CSV</button>{table && terminal(batch.status) && <button className="button" type="button" disabled={busy} onClick={() => void queueImport(true)}>Retry failed rows</button>}</div>}
+          {batch.failedCount > 0 && <div className="import-error-actions"><button className="button" type="button" onClick={downloadErrors}>Download error CSV</button>{table && terminal(batch.status) && <button className="button" type="button" disabled={busy || undoBusy} onClick={() => void queueImport(true)}>Retry failed rows</button>}</div>}
           {!table && batch.failedCount > 0 && <p className="notice info">To retry after reopening this page, download the error CSV, use its row numbers to make a file containing only failed rows from your original file, then choose Import another file. Review the duplicate decisions before importing again.</p>}
           <div className="import-result-list">{batch.results.filter((result) => result.status === "FAILED").slice(0, 20).map((result) => <div key={result.rowId}><strong>Row {result.sourceRow}</strong><span>{result.message}</span></div>)}</div>
-          <div className="import-stage-actions">{!terminal(batch.status) && <button className="button danger" type="button" disabled={busy} onClick={() => void cancelBatch()}>{busy ? "Canceling…" : "Cancel import"}</button>}<button className="button" type="button" onClick={reset}>Import another file</button>{(!terminal(batch.status) || batch.createdCount + batch.mergedCount + batch.replacedCount > 0) && <Link className="button primary" href={`/contacts?importBatch=${encodeURIComponent(batch.id)}`}>View imported Contacts</Link>}</div>
+          <div className="import-stage-actions import-results-actions">{!terminal(batch.status) && <button className="button danger" type="button" disabled={busy} onClick={() => void cancelBatch()}>{busy ? "Canceling…" : "Cancel import"}</button>}<button className="button" type="button" disabled={undoBusy} onClick={reset}>Import another file</button>{(!terminal(batch.status) || batch.createdCount + batch.mergedCount + batch.replacedCount > 0) && <Link className="button primary" href={`/contacts?importBatch=${encodeURIComponent(batch.id)}`}>View imported Contacts</Link>}</div>
         </section>
       )}
 
       {recentBatches.length > 0 && (
         <section className="card import-stage">
           <div className="import-stage-heading"><div><h2>Recent imports</h2><p>Resume progress, review errors, or confirm completed batches.</p></div></div>
-          <div className="import-result-list">{recentBatches.map((item) => <button type="button" className="contact-method-row" key={item.id} onClick={() => { setBatch(item); setStage("RESULTS"); requestFocus("heading"); }}><span><strong>{item.sourceFileName || "Contact import"}</strong><small>{batchDate(item.createdAt)} · {item.processedRows}/{item.totalRows} rows</small></span><span className="status-pill">{importStatusLabel(item.status, item.createdCount + item.mergedCount + item.replacedCount)}</span></button>)}</div>
+          <div className="import-result-list">{recentBatches.map((item) => <button type="button" className="button contact-method-row" key={item.id} disabled={undoBusy} onClick={() => { setBatch(item); setStage("RESULTS"); requestFocus("heading"); }}><span><strong>{item.sourceFileName || "Contact import"}</strong><small>{batchDate(item.createdAt)} · {item.processedRows}/{item.totalRows} rows</small></span><span className="status-pill">{importStatusLabel(item.status, item.createdCount + item.mergedCount + item.replacedCount)}</span></button>)}</div>
         </section>
       )}
       {confirmDialog}
