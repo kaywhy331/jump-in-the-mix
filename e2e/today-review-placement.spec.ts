@@ -205,11 +205,13 @@ for (const theme of ["light", "dark"] as const) test(`content boundaries ${theme
     return result;
   };
   let previous=await measure(1200);
-  const boundaries:unknown[]=[];
-  for(let width=1220;width<=2200;width+=20){
+  const boundaries: { lower:number; upper:number; before:unknown; after:unknown }[]=[];
+  // Scan every pixel around the compact-rail boundary: its brief first-row
+  // interval can fall entirely between two 20px samples.
+  for(let width=1201;width<=2200;width+=width<1300?1:20){
     const current=await measure(width);
     if(current.row!==previous.row){
-      let lower=width-20,upper=width;
+      let lower=width-(width<=1300?1:20),upper=width;
       while(upper-lower>1){const middle=Math.floor((lower+upper)/2);if((await measure(middle)).row===previous.row)lower=middle;else upper=middle;}
       boundaries.push({lower,upper,before:await measure(lower),after:await measure(upper)});
       await page.screenshot({path:info.outputPath(`boundary-${upper}.png`)});
@@ -217,6 +219,7 @@ for (const theme of ["light", "dark"] as const) test(`content boundaries ${theme
     previous=current;
   }
   expect(boundaries.length).toBeGreaterThan(0);
+  expect(boundaries.filter(boundary=>boundary.upper<=1300)).toHaveLength(2);
   await info.attach("content-boundaries",{body:JSON.stringify(boundaries),contentType:"application/json"});
 });
 
@@ -262,7 +265,9 @@ for (const theme of ["light", "dark"] as const) for (const scale of [1, 2]) test
     expect(initial.overflow).toBeLessThanOrEqual(1);
     for (const control of [snooze, skip, review.locator(":scope > .sheet-panel > .sheet-header > button")]) {
       await control.scrollIntoViewIfNeeded();
-      expect(await control.evaluate(button => { const r=button.getBoundingClientRect(); return [[r.left+1,r.top+r.height/2],[r.right-1,r.top+r.height/2],[r.left+r.width/2,r.top+1],[r.left+r.width/2,r.bottom-1]].every(([x,y]) => button.contains(document.elementFromPoint(x,y))); })).toBe(true);
+      // The browser can finish scrolling on the next frame. Keep every edge
+      // requirement, and observe it after the requested scroll has settled.
+      await expect.poll(() => control.evaluate(button => { const r=button.getBoundingClientRect(); return [[r.left+1,r.top+r.height/2],[r.right-1,r.top+r.height/2],[r.left+r.width/2,r.top+1],[r.left+r.width/2,r.bottom-1]].every(([x,y]) => button.contains(document.elementFromPoint(x,y))); })).toBe(true);
     }
     const gaps = await review.evaluate(dialog => {
       const buttons = [dialog.querySelector('button[aria-label="Snooze"]')!, dialog.querySelector('button[aria-label="Skip Beat"]')!];
@@ -340,8 +345,9 @@ test("both outcome confirmations stack in the action bar",async({page})=>{
   await expect(review.getByRole("group",{name:"Record journey outcome"})).toHaveCount(2);
   const groups=review.locator(".review-action-bar [data-outcome-choices]");
   await expect(groups).toHaveCount(2);
-  const a=await groups.nth(0).boundingBox(),b=await groups.nth(1).boundingBox();
-  expect(b!.y-a!.y-a!.height).toBeGreaterThanOrEqual(7.5);
+  // Read both boxes in one frame; revealing the second group can scroll the
+  // page between two separate browser calls without changing their gap.
+  expect(await groups.evaluateAll(elements => { const [a,b]=elements.map(el=>el.getBoundingClientRect()); return b.top-a.bottom; })).toBeGreaterThanOrEqual(7.5);
   stable(before,await boxes(review));
 });
 
