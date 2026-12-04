@@ -2,7 +2,8 @@
 
 Date: 2026-12-04 UTC. Build item 1021, design item 1016, Orchestrator #318.
 Base: `3aaf9439f4c5ec793c6bc803c0fd202e88a44ee8`.
-Branch: `fix/today-review-placement-20261204`. Pull request: awaiting creation.
+Branch: `fix/today-review-placement-20261204`.
+Pull request: [#244](https://github.com/kaywhy331/jump-in-the-mix/pull/244).
 
 ## Behavior
 
@@ -17,8 +18,8 @@ slots in the action bar. Docked reviews focus the confirmation group and reveal
 its top. Modal reviews retain the existing tapped-button focus and shared
 scroll handler, as required by the unchanged phone regression tests; this
 limits the optional focus enhancement in spec 1016 C6. Cancel returns focus
-to its opener. Saving preserves the outcome
-button's dimensions. Outcome requests and the Snooze popup keep their existing
+to its opener. Saving preserves the outcome button's dimensions. Outcome
+requests and the Snooze popup keep their existing
 behavior. The phone outcome gap is 8px.
 
 This supports the existing Today review and owner-recorded outcome workflow
@@ -35,8 +36,8 @@ to the existing daily-work archetype (JITM-07 §2.32).
 
 The implementation is in `ReviewOutcomeActions.tsx`, `JumpWorkflow.tsx`,
 `EditableFollowUpAction.tsx`, `TodayMomentum.tsx`, the Today route and
-`design-details.css`. The
-existing dock media condition is reused. The existing 480/481px height boundary,
+`design-details.css`. The existing dock media condition is reused. The existing
+480/481px height boundary,
 queue-card actions, account gate and outcome API are outside the change.
 
 Decisions within spec 1016:
@@ -62,6 +63,24 @@ The dedicated `e2e/today-review-placement.spec.ts` uses a loopback
 themes, true 200% default browser text, responsive identity, confirmation
 states, touch targeting, a real Skip Beat write, and the fractional boundary
 through browser zoom. Existing regression files remain unchanged.
+
+VERIFIED-RUNTIME: the main production baseline passed 263 checks, with 37
+project-specific skips, across the six requested regression files and
+accessibility. Its touch/outcome probes passed eight checks in both projects;
+at 390×844 in both themes, all 16 post-outcome reviews reached the intended
+controls. These observations alone do not establish a fix for UXA-01.
+
+Setup deviation: two initial seed attempts ran before the local environment
+file was explicitly loaded and used the development database fallback. Both
+failed at the first catalog lookup, before a catalog or demo write. Subsequent
+seeding and all browser fixture writes used the isolated loopback
+`jitm_design_*` databases. This worker setup error is retained in the evidence;
+the fallback was not changed by this UI patch.
+
+Follow-ups: independent UI and pull-request review, the hosted merge gate,
+and the coordinator's UXA-01 release decision. PR #241 remains parked. The
+phone long-name header and the existing 480/481px boundary remain outside
+spec 1016's scope.
 
 NOT RUN: Production deployment and physical-device qualification are outside
 this build task. The pull request records the remaining verification limits.
