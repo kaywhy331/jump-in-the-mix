@@ -79,10 +79,16 @@
   .today-page .follow-up-review-sheet .speech-bubble--compose { padding: 20px; }
   .follow-up-review-sheet .editable-follow-up textarea { min-height: 112px; }
   .review-action-bar { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
-  .review-action-bar .editable-follow-up-actions > a { flex: 1; min-width: 0; }
+  .review-action-bar .editable-follow-up-actions > a { flex: 1 0 100%; min-width: 0; }
   .review-action-bar .review-outcome-actions { flex-wrap: wrap; gap: var(--space-1); }
   .review-action-bar .review-outcome-actions .button { min-height: 44px; padding-inline: var(--space-1); }
   .quick-add-proposal .card-actions { bottom: -16px; }
+}
+/* When the review needs its action bar to flow, its enlarged header must also
+   scroll away so the whole message field and focus ring can fit on screen. */
+@media (max-width: 767px) and (min-height: 481px) {
+  .follow-up-review-sheet > .sheet-panel[data-review-bar-flows] { scroll-padding-top: 24px; }
+  .follow-up-review-sheet > .sheet-panel[data-review-bar-flows] > .sheet-header { position: relative; top: auto; }
 }
 
 /* Mixes: each beat is an inline row with its wording directly beneath. */
