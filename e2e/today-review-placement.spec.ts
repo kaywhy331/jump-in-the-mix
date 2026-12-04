@@ -10,7 +10,9 @@ const test = base.extend({ context: async ({ playwright }, use, info) => {
     writeFileSync(`${extension}/manifest.json`, JSON.stringify({ manifest_version: 3, name: "Synthetic fractional viewport probe", version: "1.0", permissions: ["tabs"], background: { service_worker: "background.js" } }));
     writeFileSync(`${extension}/background.js`, "chrome.runtime.onInstalled.addListener(() => {});");
     const context = await playwright.chromium.launchPersistentContext(info.outputPath("zoom-profile"), {
-      channel: "chromium", viewport: { width: 2399, height: 1800 }, baseURL: process.env.PLAYWRIGHT_BASE_URL,
+      // Browser zoom needs desktop layout emulation, even in the mobile project.
+      // The placement matrix below still uses that project's real device profile.
+      channel: "chromium", isMobile: false, viewport: { width: 2399, height: 1800 }, baseURL: process.env.PLAYWRIGHT_BASE_URL,
       args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`, `--blink-settings=defaultFontSize=${info.title.includes("200%") ? 32 : 16}`],
     });
     await use(context);
@@ -246,7 +248,10 @@ for (const theme of ["light", "dark"] as const) for (const scale of [1, 2]) test
       expect(Math.abs(mark!.y - a.y)).toBeLessThanOrEqual(.5);
       expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(.5);
     }
-    expect(b.y >= a.y + a.height + 8 - .5 || (Math.abs(a.y - b.y) <= .5 && b.x >= a.x + a.width + 8 - .5)).toBe(true);
+    // Same-row buttons can have different intrinsic heights and share a baseline.
+    // Skip must still start no higher than Snooze and remain at its inline end.
+    const sameRow = b.y >= a.y - .5 && b.y < a.y + a.height && b.x >= a.x + a.width + 8 - .5;
+    expect(b.y >= a.y + a.height + 8 - .5 || sameRow).toBe(true);
     if (initial.desktop) {
       if (scale === 1 && !longName) expect(initial.row).toBe("1");
       expect(close.relativeY).toBeCloseTo(12, 0);
