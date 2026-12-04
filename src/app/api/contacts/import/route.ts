@@ -13,7 +13,7 @@ import {
 import { stableKey } from "@/lib/contact-import-shared";
 import { IMPORT_DISPLAY_NAME_MAX_LENGTH } from "@/lib/contact-import-mapping";
 import { CONTACT_NAME_MAX_LENGTH } from "@/lib/field-validation";
-import { commitContactImportBatch, findImportMatches } from "@/lib/contact-import-service";
+import { commitContactImportBatch, contactImportUndoState, findImportMatches, undoContactImport } from "@/lib/contact-import-service";
 import { activeGroupIdsForWorkspace } from "@/lib/group-activity";
 import { prisma } from "@/lib/prisma";
 import { consumeRateLimit } from "@/lib/rate-limit";
@@ -72,6 +72,7 @@ const resultSchema = z.object({
 }).strict();
 
 const requestSchema = z.discriminatedUnion("mode", [
+  z.object({ mode: z.literal("undo"), batchId: z.string().min(1).max(100) }).strict(),
   z.object({ mode: z.literal("match"), records: z.array(importRecordSchema).min(1).max(100) }).strict(),
   z.object({
     mode: z.literal("commit"),
@@ -159,11 +160,14 @@ export async function GET(request: Request) {
   if ("error" in scoped) return scoped.error;
   const url = new URL(request.url);
   const batchId = url.searchParams.get("batchId")?.trim();
+  const withUndo = async <T extends { id: string }>(batch: T) => ({
+    ...batch, undo: await contactImportUndoState(scoped.membership.workspaceId, scoped.session.authUser.id, batch.id)
+  });
   if (batchId) {
     const batch = await getContactImportBatch(scoped.membership.workspaceId, batchId);
-    return batch ? NextResponse.json({ batch }) : NextResponse.json({ error: "Import batch not found." }, { status: 404 });
+    return batch ? NextResponse.json({ batch: await withUndo(batch) }) : NextResponse.json({ error: "Import batch not found." }, { status: 404 });
   }
-  return NextResponse.json({ batches: await listRecentContactImportBatches(scoped.membership.workspaceId) });
+  return NextResponse.json({ batches: await Promise.all((await listRecentContactImportBatches(scoped.membership.workspaceId)).map(withUndo)) });
 }
 
 export async function DELETE(request: Request) {
@@ -191,6 +195,9 @@ export async function POST(request: Request) {
   }
 
   try {
+    if (parsed.data.mode === "undo") {
+      return NextResponse.json(await undoContactImport({ workspaceId: scoped.membership.workspaceId, actorUserId: scoped.session.authUser.id, batchId: parsed.data.batchId }));
+    }
     if (parsed.data.mode === "match") {
       const result = await findImportMatches(scoped.membership.workspaceId, parsed.data.records);
       return NextResponse.json(result);
@@ -207,7 +214,9 @@ export async function POST(request: Request) {
         initialResults: parsed.data.initialResults,
         mixId: parsed.data.mixId ?? null
       });
-      return NextResponse.json({ batch }, { status: batch.status === "QUEUED" ? 202 : 200 });
+      const undo = ["COMPLETED", "PARTIAL"].includes(batch.status)
+        ? await contactImportUndoState(scoped.membership.workspaceId, scoped.session.authUser.id, batch.id) : null;
+      return NextResponse.json({ batch: { ...batch, undo } }, { status: batch.status === "QUEUED" ? 202 : 200 });
     }
     const results = await commitContactImportBatch({
       workspaceId: scoped.membership.workspaceId,
@@ -220,6 +229,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ results });
   } catch (error) {
     const failure = contactImportFailure(error);
-    return NextResponse.json({ error: failure.error }, { status: failure.status });
+    return NextResponse.json({ error: parsed.data.mode === "undo" && failure.status === 503
+      ? "Undo could not be confirmed. Check your connection and try again." : failure.error }, { status: failure.status });
   }
 }
