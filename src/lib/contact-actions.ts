@@ -77,7 +77,7 @@ class MissingContactAddressError extends Error {}
 /** A submitted value this form cannot save (an unavailable tag, date type or Mix); the message is shown as written. */
 class ContactInputError extends Error {}
 
-function methodConflict(kind: "phone" | "email", typed: string, owner: { displayName: string; archivedAt: Date | null }, field?: string): ContactMethodConflict {
+function methodConflict(kind: "phone" | "email", typed: string, owner: { id: string; displayName: string; archivedAt: Date | null }, field?: string): ContactMethodConflict {
   const other = kind === "phone" ? "number" : "address";
   if (owner.archivedAt) {
     return new ContactMethodConflict(
@@ -87,8 +87,8 @@ function methodConflict(kind: "phone" | "email", typed: string, owner: { display
     );
   }
   return new ContactMethodConflict(
-    `That ${kind} already belongs to ${owner.displayName}. Use Find duplicates if these are the same person.`,
-    { href: "/contacts/duplicates", label: "Find duplicates" },
+    `That ${kind} already belongs to ${owner.displayName}. Open their contact to review it.`,
+    { href: `/contacts/${owner.id}`, label: "Open contact" },
     field
   );
 }
@@ -258,7 +258,7 @@ async function validateContactPayload(workspaceId: string, region: string, paylo
         ...(excludeContactId ? { contactId: { not: excludeContactId } } : {}),
         contact: { workspaceId }
       },
-      select: { contact: { select: { displayName: true, archivedAt: true } } }
+      select: { contact: { select: { id: true, displayName: true, archivedAt: true } } }
     });
     if (duplicate) throw methodConflict("email", email.value, duplicate.contact, rowField("emailValue", payload.submittedEmails, (typed) => normalizeEmail(typed) === email.normalized));
   }
@@ -270,7 +270,7 @@ async function validateContactPayload(workspaceId: string, region: string, paylo
         ...(excludeContactId ? { contactId: { not: excludeContactId } } : {}),
         contact: { workspaceId }
       },
-      select: { contact: { select: { displayName: true, archivedAt: true } } }
+      select: { contact: { select: { id: true, displayName: true, archivedAt: true } } }
     });
     if (duplicate) throw methodConflict("phone", phone.value, duplicate.contact, rowField("phoneValue", payload.submittedPhones, (typed) => phoneLookupKeys(typed, region)[0] === phone.normalized));
   }
