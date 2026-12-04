@@ -2,6 +2,9 @@
    Keep state/error controls in the flow; only optional settings are disclosed. */
 .sheet-heading-copy { flex: 1; min-width: 0; }
 .sheet-header { align-items: center; }
+.sheet-header--with-actions { flex-wrap: wrap; }
+.sheet-header--with-actions > .icon-button { margin-inline-start: auto; }
+.sheet-header-actions { flex: 1 0 100%; min-width: 0; order: 1; }
 .sheet-header > .icon-button, .quick-add-dialog-header > .icon-button, .review-dialog-header > .icon-button,
 .confirm-dialog-header > .icon-button { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 44px; width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--surface); color: var(--text-2); }
 .sheet-header h2, .review-dialog-header h2, .confirm-dialog-header h2 { overflow-wrap: anywhere; }
@@ -34,6 +37,10 @@
 .review-action-bar .review-outcome-actions { margin: 0; padding: 0; gap: var(--space-2); }
 .review-action-bar .workflow-option-actions { display: flex; padding: 0; }
 .review-action-bar .button { white-space: normal; max-width: 100%; }
+/* Keep the pair in normal flow so enlarged text can wrap without crossing targets. */
+.review-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.review-header-actions > span { min-width: 0; max-width: 100%; }
+.review-header-actions > span > .button { min-width: 44px; min-height: 44px; max-width: 100%; white-space: normal; background: transparent; border-color: transparent; color: var(--text-2); }
 .review-copy-question { flex-basis: 100%; margin: 0; }
 .follow-up-channel-choice .when-chips { align-items: flex-start; flex-wrap: wrap; gap: var(--space-2); }
 .channel-choice-option { display: grid; flex: 1 1 6rem; min-width: 0; gap: var(--space-1); }
@@ -51,12 +58,11 @@
   .follow-up-channel-choice .when-chips { max-width: 340px; }
   .today-page .follow-up-review-sheet .review-action-bar .button { padding-inline: 12px; }
 }
-@media (min-width: 1200px) {
+@media (min-width: 1200px) and (min-height: 481px) {
   .follow-up-review-sheet { --review-context-space: 0px; }
-  .today-page .follow-up-review-sheet > .sheet-panel > .sheet-header { margin-right: var(--review-context-space); padding-right: 228px; }
-  .today-page .follow-up-review-sheet > .sheet-panel > .sheet-header > .icon-button { position: absolute; top: 12px; right: var(--review-context-space); }
-  .follow-up-review-sheet .review-outcome-actions > .sheet-trigger { position: absolute; top: 12px; right: calc(var(--review-context-space) + 140px); }
-  .follow-up-review-sheet .review-outcome-actions > span:last-child { position: absolute; top: 12px; right: calc(var(--review-context-space) + 44px); }
+  .today-page .follow-up-review-sheet > .sheet-panel > .sheet-header { margin-right: var(--review-context-space); }
+  .follow-up-review-sheet > .sheet-panel > .sheet-header > .sheet-heading-copy { flex-basis: 8rem; }
+  .follow-up-review-sheet > .sheet-panel > .sheet-header > .sheet-header-actions { flex: 0 1 auto; max-width: 100%; order: 0; }
 }
 @media (min-width: 1600px) { .follow-up-review-sheet { --review-context-space: 312px; } }
 @media (max-width: 767px) {

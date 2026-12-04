@@ -12,6 +12,7 @@ export function Sheet({
   accessibleTitle,
   description,
   leading,
+  headerActions,
   children,
   className = "",
   initiallyOpen = false,
@@ -22,6 +23,7 @@ export function Sheet({
   accessibleTitle?: string;
   description?: string;
   leading?: ReactNode;
+  headerActions?: ReactNode;
   children: ReactNode;
   className?: string;
   initiallyOpen?: boolean;
@@ -124,12 +126,13 @@ export function Sheet({
         }}
       >
         <div className="sheet-panel">
-          <header className="sheet-header">
+          <header className={`sheet-header${headerActions ? " sheet-header--with-actions" : ""}`}>
             {leading}
             <div className="sheet-heading-copy">
               <h2 id={titleId} ref={titleRef} tabIndex={-1}>{title}</h2>
               {description && <p id={descriptionId}>{description}</p>}
             </div>
+            {headerActions && <div className="sheet-header-actions">{headerActions}</div>}
             <button className="icon-button" type="button" onClick={close} aria-label={`Close ${accessibleTitle ?? title}`}><AppIcon name="close" /></button>
           </header>
           {/* Today shows follow-up confirmations here, each with its Undo, while this review is open (D70). */}
