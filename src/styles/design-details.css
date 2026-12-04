@@ -60,7 +60,7 @@
 .review-outcome-actions > span > .button, .review-secondary-actions > span > .button { width: auto; }
 .review-outcome-label svg { width: 18px; height: 18px; flex: 0 0 auto; }
 .review-outcome-label { display: grid; min-width: 0; }
-.review-outcome-label > span { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.review-outcome-label > span { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); }
 .review-outcome-label[data-saving] > span:first-child { visibility: hidden; }
 .review-outcome-label .review-outcome-saving { align-self: center; }
 .review-outcome-feedback { flex-basis: 100%; width: 100%; min-width: 0; }

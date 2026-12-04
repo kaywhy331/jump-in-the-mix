@@ -236,6 +236,10 @@ for (const theme of ["light", "dark"] as const) for (const scale of [1, 2]) test
     const snooze = review.getByRole("button", { name: "Snooze", exact: true });
     const skip = review.getByRole("button", { name: "Skip Beat", exact: true });
     await expect(snooze).toHaveCount(1); await expect(skip).toHaveCount(1);
+    const sharedIconGap = await snooze.evaluate(button => getComputedStyle(button).columnGap);
+    for (const control of [skip, review.getByRole("button", { name: /^Mark sent for / })]) {
+      await expect(control.locator(".review-outcome-label > span").first()).toHaveCSS("column-gap", sharedIconGap);
+    }
     if (scale === 1 && [375,390].includes(width)) for (const control of [snooze, skip, review.getByRole("button", { name: "Mark sent for Alex Morgan" }), review.getByRole("link", { name: /Open text/ })]) await expect(control).toBeInViewport({ ratio: 1 });
     // At enlarged text the existing sticky bar can cover part of the wording
     // before scrolling. Measure placement with the full action pair in view;
