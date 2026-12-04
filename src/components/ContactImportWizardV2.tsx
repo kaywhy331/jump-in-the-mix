@@ -555,7 +555,7 @@ export function ContactImportWizardV2({
       )}
 
       {stage === "RESULTS" && batch && (
-        <section className="card import-stage" aria-live="polite" style={{ minWidth: 0, gridTemplateColumns: "minmax(0, 1fr)", overflowWrap: "anywhere" }}>
+        <section className="card import-stage import-results-stage" aria-live="polite">
           <div className="import-stage-heading"><div><h2 ref={headingRef}>{terminal(batch.status) ? "Import results" : pollError ? "Import status unavailable" : batch.status === "QUEUED" ? "Import is waiting to start" : "Import is running"}</h2><p>{batch.sourceFileName || "Contact import"} · created {batchDate(batch.createdAt)}.{!terminal(batch.status) && " You may close this page; the import will continue."}</p></div><span className={`status-pill ${batch.status === "COMPLETED" ? "done" : ""}`}>{importStatusLabel(batch.status, batch.createdCount + batch.mergedCount + batch.replacedCount)}</span></div>
           {batch.undo && <div ref={undoNoticeRef} tabIndex={-1}>
             <Notice type={undoError ? "error" : "success"}>
@@ -567,14 +567,14 @@ export function ContactImportWizardV2({
             </Notice>
           </div>}
           {pollError && <Notice type="error">{pollError} {lastChecked && <span>Last checked: {batchDate(lastChecked)}.</span>} <button type="button" className="button" onClick={() => setPollVersion(value => value + 1)}>Retry status check</button></Notice>}
-          <progress style={{ maxWidth: "100%" }} aria-label="Contact import completion" max={100} value={batch.progress} />
+          <progress className="import-results-progress" aria-label="Contact import completion" max={100} value={batch.progress} />
           <p><strong>{batch.processedRows.toLocaleString()} of {batch.totalRows.toLocaleString()}</strong> rows processed · {batch.progress}%</p>
           <div className="import-summary-grid result"><div><strong>{batch.createdCount}</strong><span>Created</span></div><div><strong>{batch.mergedCount + batch.replacedCount}</strong><span>Updated</span></div><div><strong>{batch.skippedCount}</strong><span>Skipped</span></div><div className={batch.failedCount ? "failed" : ""}><strong>{batch.failedCount}</strong><span>Failed</span></div></div>
           {batch.errorSummary && <Notice type={batch.status === "FAILED" ? "error" : "info"}>{batch.errorSummary}</Notice>}
           {batch.failedCount > 0 && <div className="import-error-actions"><button className="button" type="button" onClick={downloadErrors}>Download error CSV</button>{table && terminal(batch.status) && <button className="button" type="button" disabled={busy || undoBusy} onClick={() => void queueImport(true)}>Retry failed rows</button>}</div>}
           {!table && batch.failedCount > 0 && <p className="notice info">To retry after reopening this page, download the error CSV, use its row numbers to make a file containing only failed rows from your original file, then choose Import another file. Review the duplicate decisions before importing again.</p>}
           <div className="import-result-list">{batch.results.filter((result) => result.status === "FAILED").slice(0, 20).map((result) => <div key={result.rowId}><strong>Row {result.sourceRow}</strong><span>{result.message}</span></div>)}</div>
-          <div className="import-stage-actions" style={{ position: "static" }}>{!terminal(batch.status) && <button className="button danger" type="button" disabled={busy} onClick={() => void cancelBatch()}>{busy ? "Canceling…" : "Cancel import"}</button>}<button className="button" type="button" disabled={undoBusy} onClick={reset}>Import another file</button>{(!terminal(batch.status) || batch.createdCount + batch.mergedCount + batch.replacedCount > 0) && <Link className="button primary" href={`/contacts?importBatch=${encodeURIComponent(batch.id)}`}>View imported Contacts</Link>}</div>
+          <div className="import-stage-actions import-results-actions">{!terminal(batch.status) && <button className="button danger" type="button" disabled={busy} onClick={() => void cancelBatch()}>{busy ? "Canceling…" : "Cancel import"}</button>}<button className="button" type="button" disabled={undoBusy} onClick={reset}>Import another file</button>{(!terminal(batch.status) || batch.createdCount + batch.mergedCount + batch.replacedCount > 0) && <Link className="button primary" href={`/contacts?importBatch=${encodeURIComponent(batch.id)}`}>View imported Contacts</Link>}</div>
         </section>
       )}
 
