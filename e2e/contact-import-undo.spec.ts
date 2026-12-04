@@ -211,6 +211,10 @@ for (const theme of ["light", "dark"] as const) {
     });
     await undo.scrollIntoViewIfNeeded();
     await expect(undo).toBeVisible();
+    expect(await undo.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+    }), "Undo must not be covered by navigation or the results links").toBe(true);
     const fit = await notice.evaluate(el => {
       const rect = el.getBoundingClientRect();
       return { left: rect.left, right: rect.right, viewport: innerWidth, scroll: el.scrollWidth, client: el.clientWidth,
