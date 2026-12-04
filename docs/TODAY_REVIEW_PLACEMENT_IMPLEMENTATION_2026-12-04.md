@@ -22,6 +22,11 @@ to its opener. Saving preserves the outcome button's dimensions. Outcome
 requests and the Snooze popup keep their existing
 behavior. The phone outcome gap is 8px.
 
+The six public product captures are regenerated from the isolated fictional
+demo workspace using `scripts/capture-product-shots.mjs`, as JITM-03 §6
+requires when Today or its review changes. Public page composition and words
+are unchanged.
+
 This supports the existing Today review and owner-recorded outcome workflow
 (JITM-01 §2.10–§2.11, JITM-09 §2). It adds no sending capability, stored field,
 dependency or customer wording.
@@ -65,7 +70,7 @@ states, touch targeting, a real Skip Beat write, and the fractional boundary
 through browser zoom. Existing regression files remain unchanged.
 
 VERIFIED-RUNTIME: the main production baseline passed 263 checks, with 37
-project-specific skips, across the six requested regression files and
+project-specific skips, across the five requested regression files and
 accessibility. Its touch/outcome probes passed eight checks in both projects;
 at 390×844 in both themes, all 16 post-outcome reviews reached the intended
 controls. These observations alone do not establish a fix for UXA-01.
