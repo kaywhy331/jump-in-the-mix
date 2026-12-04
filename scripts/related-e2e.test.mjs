@@ -1,10 +1,33 @@
-import { describe, expect, it } from "vitest";
-import { selectSpecs, formatSelection, parseArgs, changedLines } from "./related-e2e.mjs";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { execFileSync } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
+import { selectSpecs, formatSelection, parseArgs, changedLines, main } from "./related-e2e.mjs";
+
+vi.mock("node:child_process", () => ({ execFileSync: vi.fn() }));
+vi.mock("node:fs", () => ({ readdirSync: vi.fn(), readFileSync: vi.fn() }));
+afterEach(() => vi.resetAllMocks());
 
 const spec = (path, text) => ({ path: `e2e/${path}.spec.ts`, text });
 const change = (path, lines = "") => ({ path, lines });
 
 describe("affected browser spec selection", () => {
+  it("selects the same specs and reasons when Git is configured to force color", () => {
+    let forceColor = false;
+    vi.mocked(execFileSync).mockImplementation((_command, args) => {
+      if (args.includes("--show-toplevel")) return "/fixture\n";
+      if (args.includes("--verify")) return "a".repeat(40) + "\n";
+      if (args.includes("--name-only")) return "src/a.tsx\0";
+      const line = '+<div className="review-sheet" />';
+      return forceColor && !args.includes("--no-color") ? `\u001b[32m${line}\u001b[m\n` : `${line}\n`;
+    });
+    vi.mocked(readdirSync).mockReturnValue([{ name: "review.spec.ts", isDirectory: () => false, isFile: () => true }]);
+    vi.mocked(readFileSync).mockReturnValue('locator(".review-sheet")');
+    const plain = main([]);
+    expect(plain).toContain("e2e/review.spec.ts — review-sheet");
+    forceColor = true;
+    expect(main([])).toBe(plain);
+  });
+
   it("matches changed page classes and stylesheet selectors, not unrelated specs", () => {
     const result = selectSpecs([
       change("src/app/(app)/jumps/page.tsx", '<div className="review-sheet secondary" />'),

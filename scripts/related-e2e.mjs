@@ -105,7 +105,7 @@ export function main(args = process.argv.slice(2)) {
   const range = `${commit(base)}...${commit(head)}`;
   const paths = git("diff", "--no-ext-diff", "--no-renames", "--name-only", "-z", range, "--").split("\0").filter(Boolean);
   const changes = paths.map(path => ({ path, lines: path.startsWith("src/")
-    ? changedLines(git("diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--unified=0", range, "--", `:(literal)${path}`)) : "" }));
+    ? changedLines(git("diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--unified=0", range, "--", `:(literal)${path}`)) : "" }));
   const specs = [];
   function walk(directory) {
     for (const entry of readdirSync(join(root, directory), { withFileTypes: true })) {
