@@ -25,6 +25,26 @@ async function cleanupFixture(admin, { sourceName, clients, extraDatabases }) {
   for (const name of ownedDatabases) await admin.query(`DROP DATABASE IF EXISTS ${quoteIdentifier(name)} WITH (FORCE)`);
 }
 
+function startFixtureSetup(fixture, previousCleanup, setup) {
+  fixture.setup = (async () => {
+    await previousCleanup;
+    // A timed-out beforeEach can resume after afterEach has already run.
+    if (!fixture.closing) await setup();
+  })();
+  return fixture.setup;
+}
+
+function finishFixture(admin, fixture) {
+  fixture.closing = true;
+  fixture.cleanup ??= (async () => {
+    // beforeEach reports setup errors. Still collect resources acquired by a
+    // partial or late setup before taking cleanup's immutable resource snapshot.
+    await fixture.setup.catch(() => undefined);
+    await cleanupFixture(admin, fixture.resources);
+  })();
+  return fixture.cleanup;
+}
+
 describe("recovery fixture cleanup ownership", () => {
   it.each(["client shutdown", "target drop"])("keeps delayed %s cleanup bound to its fixture", async pauseAt => {
     let resume, reached;
@@ -64,6 +84,70 @@ describe("recovery fixture cleanup ownership", () => {
     expect(current.extraDatabases).toEqual(["next_target"]);
     expect(first.clients).toEqual([nextClient]);
     expect(first.extraDatabases).toEqual(["next_target"]);
+  });
+
+  it("cancels setup closed while waiting for the previous cleanup", async () => {
+    let resume;
+    const previousCleanup = new Promise(resolve => { resume = resolve; });
+    const fixture = { resources: { sourceName: "late_source", clients: [], extraDatabases: [] } };
+    const setup = vi.fn();
+    const admin = { query: vi.fn(async () => undefined) };
+    const pendingSetup = startFixtureSetup(fixture, previousCleanup, setup);
+    const cleanup = finishFixture(admin, fixture);
+    expect(finishFixture(admin, fixture)).toBe(cleanup);
+    expect(admin.query).not.toHaveBeenCalled();
+    resume();
+    await Promise.all([pendingSetup, cleanup]);
+    expect(setup).not.toHaveBeenCalled();
+    expect(admin.query.mock.calls).toEqual([['DROP DATABASE IF EXISTS "late_source" WITH (FORCE)']]);
+  });
+
+  it.each([false, true])("drains in-flight setup before cleanup and the next fixture (setup fails: %s)", async fail => {
+    let resume, reached;
+    const paused = new Promise(resolve => { reached = resolve; });
+    const released = new Promise(resolve => { resume = resolve; });
+    const client = { end: vi.fn(async () => undefined) };
+    const fixture = { resources: { sourceName: "late_source", clients: [], extraDatabases: [] } };
+    const events = [];
+    const admin = { query: vi.fn(async sql => { events.push(sql); }) };
+    const setup = startFixtureSetup(fixture, Promise.resolve(), async () => {
+      reached(); await released;
+      fixture.resources.clients.push(client);
+      fixture.resources.extraDatabases.push("late_target");
+      events.push("setup settled");
+      if (fail) throw new Error("Partial setup failed");
+    });
+    const setupResult = fail ? expect(setup).rejects.toThrow("Partial setup failed") : setup;
+    await paused;
+    const cleanup = finishFixture(admin, fixture);
+    const next = { resources: { sourceName: "next_source", clients: [], extraDatabases: [] } };
+    const nextSetup = startFixtureSetup(next, cleanup, async () => { events.push("next setup"); });
+    expect(events).toEqual([]);
+    expect(client.end).not.toHaveBeenCalled();
+    resume();
+    await Promise.all([setupResult, cleanup, nextSetup]);
+    expect(events).toEqual([
+      "setup settled",
+      'DROP DATABASE IF EXISTS "late_target" WITH (FORCE)',
+      'DROP DATABASE IF EXISTS "late_source" WITH (FORCE)',
+      "next setup"
+    ]);
+    expect(client.end).toHaveBeenCalledTimes(1);
+    expect(fixture.resources.clients).toEqual([]);
+    expect(fixture.resources.extraDatabases).toEqual([]);
+    expect(next.resources.sourceName).toBe("next_source");
+  });
+
+  it("keeps cleanup failures visible and prevents the next setup", async () => {
+    const fixture = { resources: { sourceName: "failed_source", clients: [], extraDatabases: [] } };
+    await startFixtureSetup(fixture, Promise.resolve(), async () => undefined);
+    const admin = { query: vi.fn(async () => { throw new Error("Drop failed"); }) };
+    const cleanup = finishFixture(admin, fixture);
+    const setup = vi.fn();
+    const nextSetup = startFixtureSetup({}, cleanup, setup);
+    await expect(cleanup).rejects.toThrow("Drop failed");
+    await expect(nextSetup).rejects.toThrow("Drop failed");
+    expect(setup).not.toHaveBeenCalled();
   });
 });
 
@@ -116,24 +200,31 @@ describe.skipIf(!baseUrl).sequential("reviewed source finalization", () => {
     await fixture.end(); clients.length = 0;
   }, 60_000);
   beforeEach(async ({ task }) => {
-    // Wait for a timed-out teardown to settle before reusing the admin client
-    // or publishing the next case's fixture state. Keep its failure visible.
-    await pendingCleanup;
-    sourceName = `${templateName}_${++counter}`; sourceUrl = databaseUrlWithDatabase(baseUrl, sourceName);
-    clients = []; extraDatabases = [];
-    fixtures.set(task, Object.freeze({ sourceName, clients, extraDatabases }));
-    await admin.query(`CREATE DATABASE ${quoteIdentifier(sourceName)} TEMPLATE ${quoteIdentifier(templateName)}`);
-    archive = join(directory, `${counter}.jitm-backup.enc`);
-    await cli("scripts/backup-database.mjs", ["--with-recovery-state", "--output", archive, "--retention-days", "0"]);
-    manifest = JSON.parse(await readFile(`${archive}.manifest.json`, "utf8")); state = await readBackupRecoveryState(archive, manifest, key);
-    plan = await prepareSourceCutoff(sourceUrl, state, manifest, options);
+    // Register ownership before waiting: afterEach must see even queued setup.
+    const number = ++counter;
+    const resources = Object.freeze({ sourceName: `${templateName}_${number}`, clients: [], extraDatabases: [] });
+    const fixture = { resources };
+    fixtures.set(task, fixture);
+    await startFixtureSetup(fixture, pendingCleanup, async () => {
+      sourceName = resources.sourceName; sourceUrl = databaseUrlWithDatabase(baseUrl, sourceName);
+      clients = resources.clients; extraDatabases = resources.extraDatabases;
+      await admin.query(`CREATE DATABASE ${quoteIdentifier(sourceName)} TEMPLATE ${quoteIdentifier(templateName)}`);
+      // A CREATE already in flight must settle before cleanup can drop it.
+      if (fixture.closing) return;
+      archive = join(directory, `${number}.jitm-backup.enc`);
+      await cli("scripts/backup-database.mjs", ["--with-recovery-state", "--output", archive, "--retention-days", "0"]);
+      if (fixture.closing) return;
+      manifest = JSON.parse(await readFile(`${archive}.manifest.json`, "utf8")); state = await readBackupRecoveryState(archive, manifest, key);
+      if (fixture.closing) return;
+      plan = await prepareSourceCutoff(sourceUrl, state, manifest, options);
+    });
   }, 30_000);
   afterEach(async ({ task }) => {
     vi.restoreAllMocks();
     const fixture = fixtures.get(task);
     if (!fixture) return;
     fixtures.delete(task);
-    pendingCleanup = cleanupFixture(admin, fixture);
+    pendingCleanup = finishFixture(admin, fixture);
     await pendingCleanup;
   });
   afterAll(async () => {
