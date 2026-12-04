@@ -122,30 +122,34 @@ for (const theme of ["light", "dark"] as const) {
 }
 
 test.describe("fractional review widths", () => {
-  // A test-only iframe supplies fractional CSS widths, as in today-workspace-layout.
-  // The real app forbids framing; bypass that policy only in this test context.
-  test.use({ bypassCSP: true });
   for (const theme of ["light", "dark"] as const) {
     test(`Today review actions keep disjoint bounds at fractional widths: ${theme}`, async ({ page }, testInfo) => {
-      await page.setViewportSize({ width: 2200, height: 1100 });
+      await page.setViewportSize({ width: 768, height: 1000 });
       await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
-      await page.goto("/jumps");
-      await page.setContent(`<iframe title="Fractional Today review" src="/jumps?range=all&jump=${jumpId}" style="width:767.5px;height:1000px;border:0"></iframe>`);
-      const iframe = page.locator("iframe");
-      const frame = (await (await iframe.elementHandle())!.contentFrame())!;
-      await expect(frame.locator("[data-browser-scope]")).not.toHaveAttribute("inert", "");
-      const review = frame.locator(`#jump-${jumpId} .follow-up-review-sheet[open]`);
+      await page.goto(`/jumps?range=all&jump=${jumpId}`);
+      await expect(page.locator("[data-browser-scope]")).not.toHaveAttribute("inert", "");
+      const review = page.locator(`#jump-${jumpId} .follow-up-review-sheet[open]`);
       await expect(review).toBeVisible();
-      await frame.addStyleTag({ content: "html { font-size: 200% !important; }" });
-      await frame.evaluate(() => document.fonts.ready);
+      const snooze = review.getByRole("button", { name: "Snooze", exact: true });
+      const skip = review.getByRole("button", { name: "Skip Beat", exact: true });
+      const originalFontSize = await snooze.evaluate(element => parseFloat(getComputedStyle(element).fontSize));
+      await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+      await applyRenderedTheme(page, theme);
+      await page.evaluate(() => document.fonts.ready);
       for (const width of [767.5, 768.5, 1199.5, 1200.5, 1279.5, 1599.5, 1600.5]) {
-        await iframe.evaluate((element, width) => { element.style.width = `${width}px`; }, width);
-        await frame.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-        expect((await iframe.boundingBox())!.width).toBe(width);
-        // Chromium rounds a frame's layout viewport. Assert and record the real
-        // effective width instead of claiming fractional media-query precision.
-        const effectiveWidth = await frame.evaluate(() => innerWidth);
+        // Constrain the live top-level document, so the real Today containing
+        // blocks receive the half pixel. Chromium's viewport/media queries stay
+        // integer-sized; this is fractional layout evidence, not fractional MQs.
+        await page.setViewportSize({ width: Math.round(width), height: 1000 });
+        await page.locator("html").evaluate((element, width) => { element.style.width = `${width}px`; }, width);
+        await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+        expect((await page.locator("html").boundingBox())!.width).toBe(width);
+        const effectiveWidth = await page.evaluate(() => innerWidth);
         expect(effectiveWidth).toBe(Math.round(width));
+        expect(await snooze.evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBeCloseTo(originalFontSize * 2, 1);
+        expect(await review.evaluate(element => element.matches(":modal"))).toBe(effectiveWidth < 768);
+        await expect(snooze).toHaveCount(1);
+        await expect(skip).toHaveCount(1);
         const bounds = await review.getByRole("button", { name: /^(Snooze|Skip Beat)$/ }).evaluateAll(elements => elements.map(element => element.getBoundingClientRect().toJSON()));
         expect(bounds).toHaveLength(2);
         const [a, b] = bounds;
@@ -156,9 +160,17 @@ test.describe("fractional review widths", () => {
           expect(box.height).toBeGreaterThanOrEqual(44);
           expect(box.left).toBeGreaterThanOrEqual(0);
           expect(box.right).toBeLessThanOrEqual(effectiveWidth);
+          expect(box.right).toBeLessThanOrEqual(width);
         }
         expect(b.top >= a.bottom || (Math.abs(a.top - b.top) < 1 && b.left >= a.right)).toBe(true);
-        await testInfo.attach(`fractional-${width}`, { body: JSON.stringify({ width, effectiveWidth, theme, bounds, intersection }), contentType: "application/json" });
+        const layout = await page.locator(".today-page").evaluate(element => element.getBoundingClientRect().toJSON());
+        const reviewLayout = await review.evaluate(element => element.getBoundingClientRect().toJSON());
+        // Prove the fractional constraint reaches the product's containing blocks,
+        // rather than merely measuring a fractional box outside the application.
+        expect(layout.width % 1).toBe(0.5);
+        expect(reviewLayout.width % 1).not.toBe(0);
+        await testInfo.attach(`fractional-${width}`, { body: JSON.stringify({ width, effectiveWidth, theme, layout, reviewLayout, bounds, intersection }), contentType: "application/json" });
+        await page.screenshot({ path: `.artifacts/uir737-01/${testInfo.project.name}-${width}-1000-${theme}-text200.png`, fullPage: true });
       }
     });
   }
