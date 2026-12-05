@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium, test, expect, type Page, type Locator } from "@playwright/test";
+import { chromium, test, expect, type Page, type Locator, type TestInfo } from "@playwright/test";
 import { prisma } from "../src/lib/prisma";
 import { applyRenderedTheme } from "./theme-fixture";
 import { axeInPage } from "./axe-in-page";
@@ -70,12 +70,54 @@ async function reachable(control: Locator) {
     await control.page().keyboard.press("Tab");
   }
   await control.focus();
+  await expectReachable(control);
+}
+async function expectReachable(control: Locator) {
   await expect(control).toBeFocused();
   expect(await control.evaluate(el => {
     const r = el.getBoundingClientRect();
     const x = r.left + r.width / 2, y = r.top + r.height / 2;
     return y >= 0 && y < innerHeight && el.contains(document.elementFromPoint(x, y));
   })).toBe(true);
+}
+async function tabTo(control: Locator) {
+  // Do not focus the destination programmatically: prove the route from the
+  // restored trigger through the page's actual sequential keyboard order.
+  for (let n = 0; n < 80 && !await control.evaluate(el => el === document.activeElement); n++) {
+    await control.page().keyboard.press("Tab");
+  }
+  await expectReachable(control);
+}
+async function closeSheetByKeyboard(dialog: Locator, trigger: Locator, key: string, info: TestInfo) {
+  const closing = await dialog.evaluateHandle(el => {
+    const state = { settled: false, events: [] as Array<{ type: string; time: number; active: string | null }> };
+    const record = (type: string) => {
+      const active = document.activeElement;
+      state.events.push({ type, time: performance.now(), active: active ? `${active.tagName}: ${active.getAttribute("aria-label") ?? active.textContent?.trim().slice(0, 80)}` : null });
+    };
+    const focus = () => record("focusin");
+    document.addEventListener("focusin", focus);
+    el.addEventListener("close", () => {
+      record("close");
+      // Native close() restores focus synchronously. Sheet's onClose runs in
+      // the queued close event and can otherwise race the next test action.
+      queueMicrotask(() => {
+        record("close handlers finished");
+        document.removeEventListener("focusin", focus);
+        state.settled = true;
+      });
+    }, { once: true });
+    return state;
+  });
+  try {
+    await dialog.page().keyboard.press(key);
+    await expect.poll(() => closing.evaluate(state => state.settled)).toBe(true);
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+  } finally {
+    await info.attach("sheet-close-focus-order", { body: JSON.stringify(await closing.jsonValue(), null, 2), contentType: "application/json" });
+    await closing.dispose();
+  }
 }
 async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
@@ -190,13 +232,11 @@ test("Today uses one modal on short screens and retains drafts and nested focus 
     await page.keyboard.press("Tab");
     expect(await nested.evaluate(el => el.contains(document.activeElement))).toBe(true);
   }
-  await page.keyboard.press("Escape");
-  await expect(review.getByRole("button", { name: "Snooze", exact: true })).toBeFocused();
+  await closeSheetByKeyboard(nested, review.getByRole("button", { name: "Snooze", exact: true }), "Escape", info);
   await expect(draft).toHaveValue("Keep this unsent short-screen draft.");
-  await page.keyboard.press("Escape");
-  await expect(trigger).toBeFocused();
+  await closeSheetByKeyboard(review, trigger, "Escape", info);
   await expect(page.locator(".mobile-nav")).toHaveCSS("position", "static");
-  await reachable(page.locator(".mobile-nav").getByRole("link", { name: "Contacts", exact: true }));
+  await tabTo(page.locator(".mobile-nav").getByRole("link", { name: "Contacts", exact: true }));
 });
 
 for (const height of [480, 480.5, 481]) for (const theme of ["light", "dark"] as const) {
@@ -263,9 +303,13 @@ for (const height of [480, 480.5, 481]) for (const theme of ["light", "dark"] as
       // CSS layout and draft retention must agree at the target height.
       await setHeight(480);
       const review = page.locator(".follow-up-review-sheet[open]");
-      if (await review.count()) await review.locator(":scope > .sheet-panel > .sheet-header button").click();
+      if (await review.count()) {
+        await reachable(review.locator(":scope > .sheet-panel > .sheet-header button"));
+        await closeSheetByKeyboard(review, page.getByRole("button", { name: "Review message for Short screen person 1", exact: true }), "Enter", info);
+      }
       const trigger = page.getByRole("button", { name: "Review message for Short screen person 2", exact: true });
       await trigger.focus(); await page.keyboard.press("Enter");
+      await expect(review).toHaveAttribute("aria-label", "Follow up with Short screen person 2");
       const draft = review.getByRole("textbox", { name: "Your message", exact: true });
       await draft.fill("Retain this draft across fractional heights.");
       await setHeight(height);
@@ -289,11 +333,11 @@ for (const height of [480, 480.5, 481]) for (const theme of ["light", "dark"] as
         await page.screenshot({ path: info.outputPath(`height-${height}-${theme}-text-${textSize}.png`) });
       }
       const close = review.locator(":scope > .sheet-panel > .sheet-header button");
-      await reachable(close); await close.press("Enter");
-      await expect(trigger).toBeFocused();
+      await reachable(close);
+      await closeSheetByKeyboard(review, trigger, "Enter", info);
       const contacts = page.locator(".mobile-nav").getByRole("link", { name: "Contacts", exact: true });
-      await reachable(contacts);
-      await contacts.press("Enter");
+      await tabTo(contacts);
+      await page.keyboard.press("Enter");
       await expect(page).toHaveURL(/\/contacts$/);
       await expect(page.getByRole("heading", { level: 1, name: "Contacts", exact: true })).toBeFocused();
     } finally {
