@@ -16,7 +16,7 @@ This file routes every task to the workflow, skills and standards that govern it
 
 ## Before any task (WF-01)
 
-1. Start at the repository root, then work in a task worktree created from a fresh `origin/main`. Never change a checkout that holds other work (JITM-13 §2.1–§2.2, JITM-16 §2.1). If your copy of this file has no router, you are on an old branch: read the standards from `origin/main`. Keep the task's scratch files in that worktree's git-ignored `.artifacts/tmp/`, never in the system temporary folder (JITM-12 §2.28).
+1. Start at the repository root, then work in a task worktree created from a fresh `origin/main`. Never change a checkout that holds other work (JITM-13 §2.1–§2.2, JITM-16 §2.1). If your copy of this file has no router, you are on an old branch: read the standards from `origin/main`. Follow JITM-12 §2.28 for task scratch, evidence preservation and its named Chromium exception, and §2.25 for reusable browser downloads.
 2. Classify the task with the table below, and load every matching skill.
 3. Read the standards the table cites. Cite rules as `JITM-NN §2.N` in plans, reviews and pull requests.
 4. If a standard is silent, or conflicts with an instruction from Kevin, stop and ask (JITM-16 §2.16). Record his answer through WF-08.

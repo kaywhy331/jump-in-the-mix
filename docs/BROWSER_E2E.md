@@ -34,6 +34,21 @@ The CI order is schema/static validation → migration rehearsal → database de
 
 External checks remain explicit: real Android Contact Picker permission, iPhone/Android native SMS/email/call handoffs, Apple and Google provider consent, email inbox placement, push permission and delivery, and Twilio carrier behavior require controlled staging or physical devices. Record physical results in [Manual device qualification](MANUAL_DEVICE_QUALIFICATION.md).
 
+## Temporary folders for full Chromium
+
+Follow JITM-12 §2.28 for task scratch and its named Chromium exception. Use the system temporary folder for `npm run test:lighthouse`, `npm run test:app-reveal`, and a Playwright run of the native browser zoom specs in `e2e/today-navigation.spec.ts` and `e2e/short-screen.spec.ts`. Full Chromium creates a Unix socket whose path must fit in about 107 bytes, so a long worktree `TMPDIR` can crash it with `SIGTRAP`. A successful headless-shell launch does not verify full Chromium.
+
+On Linux, scope the exception to each command, keeping the fixed versioned browser cache from below exported as `PLAYWRIGHT_BROWSERS_PATH`:
+
+```sh
+mkdir -p .artifacts/tmp
+TMPDIR=/tmp TMP=/tmp TEMP=/tmp npm run test:lighthouse
+TMPDIR=/tmp TMP=/tmp TEMP=/tmp npm run test:app-reveal
+TMPDIR=/tmp TMP=/tmp TEMP=/tmp PWTEST_CACHE_DIR="$PWD/.artifacts/tmp/playwright-transform-cache" npx playwright test e2e/today-navigation.spec.ts e2e/short-screen.spec.ts --project desktop-chromium --grep 'native browser zoom' --output .artifacts/tmp/test-results --reporter line
+```
+
+Use the platform's system temporary folder on other systems (`TEMP` and `TMP` on Windows). The usual build, database and server prerequisites still apply. The Lighthouse runner passes a temporary child folder to Lighthouse and removes it after browser cleanup; app-reveal closes its nonpersistent browsers, letting Playwright remove their temporary profiles; the native zoom specs close their contexts and remove their profiles and extensions in `finally`. Reports and traces stay under `.artifacts/`; Lighthouse and app-reveal already default there. The explicit Playwright output and transform-cache options above keep those files in the worktree. Do not delete pre-existing system temporary files.
+
 ## Candidate branches
 
 The `validate` job in `.github/workflows/ci.yml` also runs on pushes to the candidate branches that its push trigger names, `candidate/<slice>`. The other workflows keep their own triggers.
