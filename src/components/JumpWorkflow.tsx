@@ -3,7 +3,7 @@ import { AppIcon } from "@/components/AppIcon";
 import { WorkflowChoicesStatus, WorkflowOutcomeFields, useWorkflowChoices } from "@/components/WorkflowOutcomeFields";
 
 import type { ReactNode, Ref } from "react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal, flushSync } from "react-dom";
 import styles from "@/components/JumpWorkflow.module.css";
 import { useBrowserScope } from "@/components/BrowserAccountBoundary";
@@ -368,7 +368,8 @@ export function JumpOutcomeButton({
   ariaLabel,
   children,
   disabled,
-  confirmation
+  confirmation,
+  reviewOutcome = false
 }: {
   jumpId: string;
   outcome?: Outcome;
@@ -377,6 +378,7 @@ export function JumpOutcomeButton({
   children: ReactNode;
   disabled?: boolean;
   confirmation?: string;
+  reviewOutcome?: boolean;
 }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -388,6 +390,34 @@ export function JumpOutcomeButton({
   const [showDecisions, setShowDecisions] = useState(false);
   const [confirm, confirmDialog] = useConfirmDialog();
   const root = useRef<HTMLSpanElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const openerId = useId();
+  const choicesGroup = useRef<HTMLSpanElement>(null);
+  const [feedbackTarget, setFeedbackTarget] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (reviewOutcome) setFeedbackTarget(root.current?.closest(".review-action-bar")?.querySelector<HTMLElement>(`[data-review-outcome="${outcome}"]`) ?? null);
+  }, [reviewOutcome, outcome]);
+  useEffect(() => {
+    if (!reviewOutcome || !showDecisions || !feedbackTarget) return;
+    const frame = requestAnimationFrame(() => {
+      const group = choicesGroup.current;
+      if (!group) return;
+      // The phone sheet's shared choices handler preserves the tapped control
+      // and keeps it clear of its sticky header. Docked reviews need their
+      // own focus/scroll target because the opener can be up in the header.
+      if (group.closest(".follow-up-review-sheet")?.matches(":modal")) return;
+      group.focus({ preventScroll: true });
+      // Reveal the start of a long confirmation, not its bottom: scrolling an
+      // already visible start can push Close behind the app's fixed header.
+      const header = document.querySelector<HTMLElement>(".mobile-app-header");
+      const ceiling = header?.checkVisibility() ? header.getBoundingClientRect().bottom : 0;
+      const top = group.getBoundingClientRect().top;
+      if (top < ceiling + 8 || top >= window.innerHeight - 24) {
+        window.scrollBy({ top: top - ceiling - 8, behavior: "instant" });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [reviewOutcome, showDecisions, feedbackTarget]);
 
   const submit = async (completionOnly = false) => {
     if (!completionOnly && (choices.length || workflow.status !== "ready") && !showDecisions) { setShowDecisions(true); return; }
@@ -420,12 +450,16 @@ export function JumpOutcomeButton({
     }
   };
 
+  const confirmationButtons = <><button className="button primary" type="button" disabled={saving || workflow.status !== "ready"} onClick={() => void submit()}>Save outcome</button>{workflow.status !== "ready" && <button className="button" type="button" disabled={saving} onClick={() => void submit(true)}>Record follow-up only</button>}<button className="button" type="button" onClick={() => { setShowDecisions(false); if (reviewOutcome) button.current?.focus(); }}>Cancel</button></>;
+  const feedback = <>
+    {showDecisions && <span ref={choicesGroup} tabIndex={reviewOutcome ? -1 : undefined} role="group" aria-label="Record journey outcome" data-outcome-choices data-outcome-opener={reviewOutcome ? openerId : undefined}><WorkflowChoicesStatus {...workflow} /><WorkflowOutcomeFields choices={choices} values={decisions} onChange={setDecisions} />{reviewOutcome ? <span className="review-outcome-confirm-actions">{confirmationButtons}</span> : confirmationButtons}</span>}
+    {notice && <small className="muted-copy" role="status">{notice}</small>}
+    {error && <small className={styles.error} role="alert">{error}</small>}
+  </>;
   return (
     <span ref={root}>
-      <button className={className} type="button" aria-label={ariaLabel} onClick={() => void submit()} disabled={saving || disabled}>{saving ? "Saving…" : children}</button>
-      {showDecisions && <span role="group" aria-label="Record journey outcome" data-outcome-choices><WorkflowChoicesStatus {...workflow} /><WorkflowOutcomeFields choices={choices} values={decisions} onChange={setDecisions} /><button className="button primary" type="button" disabled={saving || workflow.status !== "ready"} onClick={() => void submit()}>Save outcome</button>{workflow.status !== "ready" && <button className="button" type="button" disabled={saving} onClick={() => void submit(true)}>Record follow-up only</button>}<button className="button" type="button" onClick={() => setShowDecisions(false)}>Cancel</button></span>}
-      {notice && <small className="muted-copy" role="status">{notice}</small>}
-      {error && <small className={styles.error} role="alert">{error}</small>}
+      <button ref={button} id={reviewOutcome ? openerId : undefined} className={className} type="button" aria-label={ariaLabel} onClick={() => void submit()} disabled={saving || disabled}>{reviewOutcome ? <span className="review-outcome-label" data-saving={saving || undefined}><span aria-hidden={saving}>{children}</span>{saving && <span className="review-outcome-saving">Saving…</span>}</span> : saving ? "Saving…" : children}</button>
+      {feedbackTarget ? createPortal(feedback, feedbackTarget) : feedback}
       {confirmDialog}
     </span>
   );

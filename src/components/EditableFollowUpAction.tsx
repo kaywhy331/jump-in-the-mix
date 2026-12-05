@@ -465,6 +465,8 @@ export function EditableFollowUpAction({
         {outcomeActions}
         {unsaved && <button type="button" hidden data-discard-follow-up-draft onClick={revertUnsaved} tabIndex={-1} aria-hidden="true">Keep the saved version</button>}
       </div>
+      <div className="review-outcome-feedback" data-review-outcome="COMPLETED" />
+      <div className="review-outcome-feedback" data-review-outcome="SKIPPED" />
       </div>
       {(label || (hasDraft && !conflict)) && <div className="review-draft-status">
         {label && <small className={status === "signed-out" ? "draft-status-warning" : "muted-copy"} role="status" data-draft-status={status}>{label}{status === "signed-out" && <> <a className="inline-action" href={`/login?next=${encodeURIComponent(`/jumps?jump=${jumpId}&range=all`)}`} target="_blank" rel="noopener">Sign in in a new tab</a> <button type="button" className="text-button" onClick={() => { setStopped(false); setStatus("idle"); }}>Try saving again</button></>}</small>}

@@ -51,14 +51,31 @@
   .follow-up-channel-choice .when-chips { max-width: 340px; }
   .today-page .follow-up-review-sheet .review-action-bar .button { padding-inline: 12px; }
 }
-@media (min-width: 1200px) {
+/* Spec 1016: the pair stays in the action bar DOM; its measured header space
+   is reserved only under the existing dock condition, from 1200px. */
+.review-secondary-actions { display: contents; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2); min-width: 0; max-width: 100%; }
+.review-secondary-actions > span { min-width: 0; max-width: 100%; }
+.review-secondary-actions > span > .button { background: transparent; border-color: transparent; color: var(--text-2); min-height: 44px; white-space: normal; }
+@media (hover: hover) and (pointer: fine) { .review-secondary-actions > span > .button:hover { background: var(--surface); } }
+.review-outcome-actions > span > .button, .review-secondary-actions > span > .button { width: auto; }
+.review-outcome-label svg { width: 18px; height: 18px; flex: 0 0 auto; }
+.review-outcome-label { display: grid; min-width: 0; }
+.review-outcome-label > span { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); }
+.review-outcome-label[data-saving] > span:first-child { visibility: hidden; }
+.review-outcome-label .review-outcome-saving { align-self: center; }
+.review-outcome-feedback { flex-basis: 100%; width: 100%; min-width: 0; }
+.review-outcome-feedback:empty { display: none; }
+.review-outcome-feedback [data-outcome-choices] { display: grid; gap: var(--space-2); width: 100%; scroll-margin-block: var(--space-2); }
+.review-outcome-feedback .form-grid { grid-template-columns: minmax(0, 1fr); width: 100%; }
+.review-outcome-confirm-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.review-outcome-confirm-actions > .button { width: auto; min-height: 44px; }
+@media (min-width: 1200px) and (min-height: 481px) {
   .follow-up-review-sheet { --review-context-space: 0px; }
-  .today-page .follow-up-review-sheet > .sheet-panel > .sheet-header { margin-right: var(--review-context-space); padding-right: 228px; }
-  .today-page .follow-up-review-sheet > .sheet-panel > .sheet-header > .icon-button { position: absolute; top: 12px; right: var(--review-context-space); }
-  .follow-up-review-sheet .review-outcome-actions > .sheet-trigger { position: absolute; top: 12px; right: calc(var(--review-context-space) + 140px); }
-  .follow-up-review-sheet .review-outcome-actions > span:last-child { position: absolute; top: 12px; right: calc(var(--review-context-space) + 44px); }
+  .today-page .follow-up-review-sheet[data-review-header-pair] > .sheet-panel > .sheet-header { margin-right: var(--review-context-space); padding-right: var(--review-pair-reserve); padding-bottom: calc(28px + var(--review-pair-below)); align-items: flex-start; }
+  .today-page .follow-up-review-sheet[data-review-header-pair] > .sheet-panel > .sheet-header > .icon-button { position: absolute; top: 12px; right: var(--review-context-space); }
+  .follow-up-review-sheet[data-review-header-pair] .review-secondary-actions { display: flex; position: absolute; width: max-content; max-width: var(--review-pair-max); }
 }
-@media (min-width: 1600px) { .follow-up-review-sheet { --review-context-space: 312px; } }
+@media (min-width: 1600px) and (min-height: 481px) { .follow-up-review-sheet { --review-context-space: 312px; } }
 @media (max-width: 767px) {
   .sheet:modal .sheet-panel { max-height: calc(100dvh - 20px); }
   .follow-up-review-sheet > .sheet-panel { width: 100%; padding: 20px 20px max(16px, env(safe-area-inset-bottom)); }
@@ -73,9 +90,10 @@
   .today-page .follow-up-review-sheet .speech-bubble--compose { padding: 20px; }
   .follow-up-review-sheet .editable-follow-up textarea { min-height: 112px; }
   .review-action-bar { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
-  .review-action-bar .editable-follow-up-actions > a { flex: 1; min-width: 0; }
-  .review-action-bar .review-outcome-actions { flex-wrap: wrap; gap: var(--space-1); }
-  .review-action-bar .review-outcome-actions .button { min-height: 44px; padding-inline: var(--space-1); }
+  .review-action-bar .editable-follow-up-actions > a { flex: 1 0 auto; min-width: min-content; }
+  .review-action-bar .review-outcome-actions { flex-wrap: wrap; gap: var(--space-2); }
+  .review-action-bar .review-outcome-actions .button,
+  .review-action-bar .review-outcome-confirm-actions > .button { min-height: 44px; padding-inline: var(--space-1); }
   .quick-add-proposal .card-actions { bottom: -16px; }
 }
 

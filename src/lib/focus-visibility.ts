@@ -16,5 +16,9 @@ export function revealObscuredFocus(control: EventTarget | null) {
     const rect = overlay.getBoundingClientRect();
     return bounds.left < rect.right && bounds.right > rect.left && bounds.top < rect.bottom && bounds.bottom > rect.top;
   });
-  if (obscured) control.scrollIntoView({ block: "center", behavior: "instant" });
+  // Absolutely positioned review actions can be brought to the viewport edge
+  // by native Tab scrolling, with the control visible but its 6px ring clipped.
+  const review = control.closest(".follow-up-review-sheet");
+  const clippedReviewRing = review && (bounds.top < 6 || bounds.bottom > window.innerHeight - 6);
+  if (obscured || clippedReviewRing) control.scrollIntoView({ block: "center", behavior: "instant" });
 }
