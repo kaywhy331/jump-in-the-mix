@@ -88,7 +88,7 @@ It covers password/MFA-gated settings, live capacity errors on manual selection,
 
 ## Library review and rollback
 
-When multiple projects use different Playwright versions, use an isolated browser cache for installation and execution: `PLAYWRIGHT_BROWSERS_PATH=/tmp/jitm-playwright-1.58.0 npx playwright install chromium`, then pass the same variable to the test command. This prevents another project's browser cleanup from removing this project's required executable.
+When multiple projects use different Playwright versions, use an isolated browser cache for installation and execution: one fixed folder for each Playwright version, outside the system temporary folder and outside every worktree, for example `PLAYWRIGHT_BROWSERS_PATH="$HOME/.cache/jitm-playwright-1.58.0" npx playwright install chromium`, then pass the same variable to the test command. Every task reuses that folder; do not download browsers into a folder made for one task (JITM-12 §2.25). This prevents another project's browser cleanup from removing this project's required executable.
 
 `e2e/library-administration.spec.ts` requires `LIBRARY_E2E=1`, `AUTH_REQUIRE_ADMIN_MFA=true`, and a disposable loopback database named `jitm_design_*`. Run against the packaged standalone server with capture off; no worker or real messages are used. It creates and removes its own staff, customer, library, and copy fixtures.
 
