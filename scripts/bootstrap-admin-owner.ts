@@ -1,3 +1,4 @@
+import "./lib/require-database-url";
 import { prisma } from "../src/lib/prisma";
 import { bootstrapFirstOwner } from "../src/lib/staff-bootstrap";
 

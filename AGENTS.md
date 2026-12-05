@@ -21,6 +21,7 @@ This file routes every task to the workflow, skills and standards that govern it
 3. Read the standards the table cites. Cite rules as `JITM-NN §2.N` in plans, reviews and pull requests.
 4. If a standard is silent, or conflicts with an instruction from Kevin, stop and ask (JITM-16 §2.16). Record his answer through WF-08.
 5. Report with evidence labels, and list what was NOT RUN (JITM-12 §2).
+6. Set `DATABASE_URL` to your own disposable database before any `db:` or seed command (JITM-12 §2.28).
 
 ## Routing
 
