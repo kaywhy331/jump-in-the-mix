@@ -38,7 +38,7 @@ If words change too, also load `jitm-copy`. If behavior changes, also load `jitm
    - Keep one responsive DOM.
    - Use Instrument Sans for interface text and Newsreader for a person's own words.
 5. **Verify** (JITM-12 §2, JITM-07 §5, JITM-10 §2).
-   - Run tier 1 and the UI tier-2 row (JITM-12 §2.9–§2.10); compare failures with the baseline (JITM-12 §2.14).
+   - Run tier 1 and the UI tier-2 row (JITM-12 §2.9–§2.10); compare failures with the baseline (JITM-12 §2.14). Use `node scripts/related-e2e.mjs` to list a targeted set and run at least those specs on both projects before a push, as WF-02 step 5 requires.
    - Capture screenshots per JITM-12 §2.18. Inspect them and compare them with the export.
    - Run the full applicable JITM-07 §5 matrix: both sides of every layout boundary, fractional width, sideways phones/short heights, narrow through ultrawide; record any omitted row.
    - Run JITM-12 §2.26's states pass: validation, empty, filtered-empty, loading, error/recovery, offline, not-found, signed-in/out. Explain inapplicable states.
