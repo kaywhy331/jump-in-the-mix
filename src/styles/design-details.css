@@ -2,6 +2,9 @@
    Keep state/error controls in the flow; only optional settings are disclosed. */
 .sheet-heading-copy { flex: 1; min-width: 0; }
 .sheet-header { align-items: center; }
+.sheet-header--with-actions { flex-wrap: wrap; }
+.sheet-header--with-actions > .icon-button { margin-inline-start: auto; }
+.sheet-header-actions { flex: 1 0 100%; min-width: 0; order: 1; }
 .sheet-header > .icon-button, .quick-add-dialog-header > .icon-button, .review-dialog-header > .icon-button,
 .confirm-dialog-header > .icon-button { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 44px; width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--surface); color: var(--text-2); }
 .sheet-header h2, .review-dialog-header h2, .confirm-dialog-header h2 { overflow-wrap: anywhere; }
@@ -34,6 +37,15 @@
 .review-action-bar .review-outcome-actions { margin: 0; padding: 0; gap: var(--space-2); }
 .review-action-bar .workflow-option-actions { display: flex; padding: 0; }
 .review-action-bar .button { white-space: normal; max-width: 100%; }
+/* One pair follows the wording in the DOM. Decision fields get their own row,
+   so the Skip wrapper's changing height cannot center Snooze below Skip. */
+.review-header-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2); margin-top: var(--space-2); }
+.review-header-actions > span { display: contents; }
+.review-header-actions > span > .button { width: auto; min-width: 44px; min-height: 44px; max-width: 100%; white-space: normal; background: transparent; border-color: transparent; color: var(--text-2); }
+.review-header-actions [data-outcome-choices] { display: flex; flex-wrap: wrap; flex-basis: 100%; align-items: flex-start; gap: var(--space-2); min-width: 0; }
+.review-header-actions [data-outcome-choices] > [role="status"],
+.review-header-actions [data-outcome-choices] > .form-grid { flex-basis: 100%; min-width: 0; }
+.review-header-actions [data-outcome-choices] > .button { width: auto; min-width: 44px; min-height: 44px; max-width: 100%; white-space: normal; }
 .review-copy-question { flex-basis: 100%; margin: 0; }
 .follow-up-channel-choice .when-chips { align-items: flex-start; flex-wrap: wrap; gap: var(--space-2); }
 .channel-choice-option { display: grid; flex: 1 1 6rem; min-width: 0; gap: var(--space-1); }
@@ -51,18 +63,46 @@
   .follow-up-channel-choice .when-chips { max-width: 340px; }
   .today-page .follow-up-review-sheet .review-action-bar .button { padding-inline: 12px; }
 }
-@media (min-width: 1200px) {
+@media (min-width: 1200px) and (min-height: 481px) {
   .follow-up-review-sheet { --review-context-space: 0px; }
-  .today-page .follow-up-review-sheet > .sheet-panel > .sheet-header { margin-right: var(--review-context-space); padding-right: 228px; }
-  .today-page .follow-up-review-sheet > .sheet-panel > .sheet-header > .icon-button { position: absolute; top: 12px; right: var(--review-context-space); }
-  .follow-up-review-sheet .review-outcome-actions > .sheet-trigger { position: absolute; top: 12px; right: calc(var(--review-context-space) + 140px); }
-  .follow-up-review-sheet .review-outcome-actions > span:last-child { position: absolute; top: 12px; right: calc(var(--review-context-space) + 44px); }
+  /* The desktop controls share a grid row with the heading, while their
+     optional decisions stay below the composer. No cloned controls or portals. */
+  .today-page .follow-up-review-sheet > .sheet-panel { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) max-content max-content 44px var(--review-context-space); align-items: start; container-type: inline-size; }
+  .today-page .follow-up-review-sheet > .sheet-panel > .sheet-header { grid-column: 1; grid-row: 1; min-width: 0; margin-right: var(--space-2); }
+  .follow-up-review-sheet > .sheet-panel > .sheet-header > .icon-button { position: absolute; top: 12px; right: var(--review-context-space); }
+  .follow-up-review-sheet > .sheet-panel > .sheet-body,
+  .follow-up-review-sheet .review-workspace,
+  .follow-up-review-sheet .review-composer,
+  .follow-up-review-sheet .review-header-actions { display: contents; }
+  .follow-up-review-sheet .review-header-actions > span > .button { grid-row: 1; align-self: start; margin: 12px var(--space-2) 0 0; }
+  .follow-up-review-sheet .review-header-actions > .sheet-trigger > .button { grid-column: 2; }
+  .follow-up-review-sheet .review-header-actions > span:not(.sheet-trigger) > .button { grid-column: 3; }
+  .follow-up-review-sheet > .sheet-panel > .sheet-momentum { grid-column: 1 / 5; grid-row: 2; }
+  .follow-up-review-sheet .review-wording { grid-column: 1 / 5; grid-row: 3; min-width: 0; }
+  .follow-up-review-sheet .review-header-actions [data-outcome-choices] { grid-column: 1 / 5; grid-row: 4; margin-top: var(--space-2); }
+  .follow-up-review-sheet .review-header-actions > span > small { grid-column: 1 / 5; }
+  .follow-up-review-sheet .review-person-context { grid-column: 1 / 5; grid-row: 6; min-width: 0; }
+  @media (min-width: 1600px) {
+    .follow-up-review-sheet .review-person-context { grid-column: 5; grid-row: 3 / 6; margin-left: 32px; }
+  }
+  /* Enlarged text can place the pair on the next row without moving either
+     control when next-step loading or decision fields change. */
+  @container (width < 32rem) {
+    .today-page .follow-up-review-sheet > .sheet-panel > .sheet-header { grid-column: 1 / 5; padding-right: 60px; margin-right: 0; }
+    .follow-up-review-sheet .review-header-actions > span > .button { grid-row: 2; margin-top: 0; margin-bottom: var(--space-2); }
+    .follow-up-review-sheet > .sheet-panel > .sheet-momentum { grid-row: 3; }
+    .follow-up-review-sheet .review-wording { grid-row: 4; }
+    .follow-up-review-sheet .review-header-actions [data-outcome-choices] { grid-row: 5; }
+    @media (min-width: 1600px) {
+      .follow-up-review-sheet .review-person-context { grid-row: 4 / 6; }
+    }
+  }
 }
 @media (min-width: 1600px) { .follow-up-review-sheet { --review-context-space: 312px; } }
 @media (max-width: 767px) {
   .sheet:modal .sheet-panel { max-height: calc(100dvh - 20px); }
   .follow-up-review-sheet > .sheet-panel { width: 100%; padding: 20px 20px max(16px, env(safe-area-inset-bottom)); }
-  .follow-up-review-sheet > .sheet-panel > .sheet-header { margin: -20px -20px 16px; padding: 24px 20px 12px; border: 0; gap: 12px; }
+  .follow-up-review-sheet > .sheet-panel > .sheet-header { margin: -20px -20px 16px; padding: 20px 20px 8px; border: 0; gap: 8px; }
   .follow-up-review-sheet > .sheet-panel > .sheet-header::before { content: ""; position: absolute; width: 36px; height: 4px; top: 8px; left: calc(50% - 18px); border-radius: 4px; background: var(--border); }
   .follow-up-review-sheet > .sheet-panel > .sheet-header h2 { font-size: 1.125rem; }
   .follow-up-review-sheet > .sheet-panel > .sheet-header p { font-size: .8125rem; }
@@ -73,10 +113,18 @@
   .today-page .follow-up-review-sheet .speech-bubble--compose { padding: 20px; }
   .follow-up-review-sheet .editable-follow-up textarea { min-height: 112px; }
   .review-action-bar { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
-  .review-action-bar .editable-follow-up-actions > a { flex: 1; min-width: 0; }
+  .review-action-bar .editable-follow-up-actions > a { flex: 1 0 100%; min-width: 0; }
+  .today-page .follow-up-review-sheet .review-action-bar .workflow-option-actions .button { min-height: 44px; height: auto; }
   .review-action-bar .review-outcome-actions { flex-wrap: wrap; gap: var(--space-1); }
   .review-action-bar .review-outcome-actions .button { min-height: 44px; padding-inline: var(--space-1); }
   .quick-add-proposal .card-actions { bottom: -16px; }
+}
+/* Scroll an enlarged review header only when it cannot fit above the message
+   field and focus ring; the normal-size actions remain in the sticky header. */
+@media (max-width: 767px) and (min-height: 481px) {
+  .follow-up-review-sheet > .sheet-panel[data-review-header-flows] { scroll-padding: 24px 0; }
+  .follow-up-review-sheet > .sheet-panel[data-review-header-flows] > .sheet-header { position: relative; top: auto; }
+  .follow-up-review-sheet > .sheet-panel[data-review-header-flows] .review-action-bar { position: static; box-shadow: none; }
 }
 
 /* Mixes: each beat is an inline row with its wording directly beneath. */
