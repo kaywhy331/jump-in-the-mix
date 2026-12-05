@@ -411,8 +411,10 @@ export function JumpOutcomeButton({
       // already visible start can push Close behind the app's fixed header.
       const header = document.querySelector<HTMLElement>(".mobile-app-header");
       const ceiling = header?.checkVisibility() ? header.getBoundingClientRect().bottom : 0;
+      const navigation = document.querySelector<HTMLElement>(".mobile-nav");
+      const bottom = navigation?.checkVisibility() ? Math.min(window.innerHeight, navigation.getBoundingClientRect().top) : window.innerHeight;
       const top = group.getBoundingClientRect().top;
-      if (top < ceiling + 8 || top >= window.innerHeight - 24) {
+      if (top < ceiling + 8 || top >= bottom - 24) {
         window.scrollBy({ top: top - ceiling - 8, behavior: "instant" });
       }
     });
