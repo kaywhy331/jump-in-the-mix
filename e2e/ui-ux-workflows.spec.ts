@@ -33,7 +33,7 @@ test("timeline traverses more than 150 same-time events and corrects notes safel
   let cursor: string | null = null; const seen = new Set<string>();
   do {
     const response = await page.request.get(`/api/contacts/${contact.id}/activity?filter=NOTES${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
-    expect(response.status()).toBe(200); const data = await response.json();
+    expect(response.status()).toBe(200); const data: { items: { id: string }[]; nextCursor: string | null } = await response.json();
     for (const item of data.items) { expect(seen.has(item.id)).toBe(false); seen.add(item.id); }
     cursor = data.nextCursor;
   } while (cursor);
