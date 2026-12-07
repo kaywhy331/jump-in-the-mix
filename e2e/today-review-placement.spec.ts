@@ -457,3 +457,197 @@ test("a ready Skip Beat records only Skipped", async ({ page }) => {
   expect(saved.automatedDelivery).toBeNull();
   await expect(page.getByRole("group", { name: "Record journey outcome" })).toHaveCount(0);
 });
+
+test.describe('confirmation reveal regressions', () => {
+  test.beforeAll(async () => {
+    // The preceding outcome test completes its follow-up. Give these additive
+    // geometry cases their own pending follow-up when the whole spec runs.
+    const source = await prisma.jump.findUniqueOrThrow({ where: { id: jumpId } });
+    await prisma.jump.create({ data: {
+      workspaceId, contactId, mixId: source.mixId, mixStepId: source.mixStepId,
+      stepVersionId: source.stepVersionId, scheduledAt: new Date('2026-01-01T12:00:00Z'),
+      reason: 'Check in', uniquenessKey: randomUUID(),
+      templateSnapshot: { channel: 'SMS', body: 'Hi Alex, shall we catch up?' },
+      renderedSnapshot: { body: 'Hi Alex, shall we catch up?' },
+    } });
+  });
+
+// These cases intentionally inspect natural geometry before Playwright can
+// scroll a confirmation control into view on the test's behalf.
+async function confirmationSnapshot(review: Locator) {
+  return review.evaluate(dialog => {
+    const group = dialog.querySelector<HTMLElement>('[data-outcome-choices]');
+    const header = document.querySelector<HTMLElement>('.mobile-app-header');
+    const nav = document.querySelector<HTMLElement>('.mobile-nav');
+    const ceiling = header?.checkVisibility() ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
+    const floor = nav?.checkVisibility() ? Math.min(innerHeight, nav.getBoundingClientRect().top) : innerHeight;
+    const hit = (element: Element) => {
+      const r = element.getBoundingClientRect();
+      return [[r.left + 1, r.top + r.height / 2], [r.right - 1, r.top + r.height / 2],
+        [r.left + r.width / 2, r.top + 1], [r.left + r.width / 2, r.bottom - 1]]
+        .every(([x, y]) => element.contains(document.elementFromPoint(x, y)));
+    };
+    const close = dialog.querySelector<HTMLElement>(':scope > .sheet-panel > .sheet-header > button')!;
+    const closeRect = close.getBoundingClientRect();
+    const rect = group?.getBoundingClientRect();
+    const actions = group ? Array.from(group.querySelectorAll<HTMLButtonElement>('.review-outcome-confirm-actions button')).map(button => ({
+      name: button.textContent, rect: button.getBoundingClientRect().toJSON(), hit: hit(button), disabled: button.disabled,
+    })) : [];
+    return { scroll: scrollY, activationScroll: (window as unknown as { confirmationActivationScroll?: number }).confirmationActivationScroll ?? scrollY,
+      ceiling, floor, viewport: innerHeight, nav: Boolean(nav?.checkVisibility()),
+      header: header?.getBoundingClientRect().toJSON(), close: closeRect.toJSON(), closeHit: hit(close),
+      group: rect?.toJSON(), bottomClearance: rect ? floor - rect.bottom : null,
+      visibleHeight: rect ? Math.min(rect.bottom, floor) - Math.max(rect.top, ceiling) : null,
+      fontSize: getComputedStyle(document.documentElement).fontSize, actions };
+  });
+}
+
+const fallbackProfiles = [
+  { width: 901, height: 900, scale: 100, hideNav: false },
+  { width: 1199, height: 900, scale: 100, hideNav: false },
+  { width: 901, height: 900, scale: 200, hideNav: false },
+  { width: 1199, height: 900, scale: 200, hideNav: false },
+  { width: 900, height: 900, scale: 100, hideNav: true },
+];
+const visibleNavigationProfiles = [768, 834, 900].flatMap(width => [100, 200].map(scale => ({
+  width, height: width === 768 ? 1024 : width === 834 ? 1147 : 900, scale, hideNav: false,
+})));
+for (const theme of ['light', 'dark'] as const) {
+  for (const [kind, profiles] of [['viewport fallback', fallbackProfiles], ['visible navigation long name', visibleNavigationProfiles]] as const) {
+    for (const { width, height, scale, hideNav } of profiles) test(`Skip Beat natural clearance ${kind} ${theme} ${scale}% ${width}x${height}${hideNav ? ' hidden nav' : ''}`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+      await page.addInitScript(theme => localStorage.setItem('jitm-appearance', theme), theme);
+      if (hideNav) await page.addInitScript(() => {
+        document.addEventListener('DOMContentLoaded', () => {
+          const style = document.createElement('style');
+          style.textContent = '.mobile-nav { display: none !important; }';
+          document.head.append(style);
+        });
+      });
+      for (const state of ['S1', 'S3', 'S4'] as const) {
+        await page.unroute('**/api/mix-workflow?*');
+        let release!: () => void;
+        const pending = new Promise<void>(resolve => { release = resolve; });
+        const requests: Promise<void>[] = [];
+        await page.route('**/api/mix-workflow?*', route => {
+          const request = (async () => {
+            if (state === 'S1') await pending;
+            await route.fulfill(state === 'S4' ? { status: 503, json: {} } : { json: {
+              decisions: [{ id: 'synthetic-rule', name: 'Visit result', choices: ['Interested', 'Later'] }],
+            } });
+          })();
+          requests.push(request);
+          return request;
+        });
+        try {
+          const review = await open(page);
+          const skip = review.getByRole('button', { name: 'Skip Beat', exact: true });
+          const before = await confirmationSnapshot(review);
+          expect(before.fontSize).toBe(`${scale * 16 / 100}px`);
+          expect(before.nav).toBe(kind === 'visible navigation long name');
+          expect(await review.evaluate(dialog => dialog.matches(':modal'))).toBe(false);
+          await skip.evaluate(button => button.addEventListener('pointerdown', () => {
+            Object.assign(window, { confirmationActivationScroll: scrollY });
+          }, { once: true }));
+          await skip.click();
+          const group = review.getByRole('group', { name: 'Record journey outcome' });
+          if (state === 'S3') await expect(group.getByRole('combobox')).toBeVisible();
+          if (state === 'S4') await expect(group.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
+          await expect(group).toBeFocused();
+          await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+          const after = await confirmationSnapshot(review);
+          await info.attach(`${state}-natural-geometry`, { body: JSON.stringify({ before, after }), contentType: 'application/json' });
+          await page.screenshot({ path: info.outputPath(`${state}-natural.png`) });
+          expect.soft(after.bottomClearance, `${state}: full confirmation clears nav or viewport`).toBeGreaterThanOrEqual(0);
+          expect.soft(after.visibleHeight, `${state}: at least 24 visible CSS px`).toBeGreaterThanOrEqual(24);
+          expect.soft(after.group!.top, `${state}: confirmation clears header`).toBeGreaterThanOrEqual(after.ceiling);
+          for (const action of after.actions) expect.soft(action.hit, `${state}: ${action.name} hit before auto-scroll`).toBe(true);
+          // If the confirmation and Close fit together, revealing it must not
+          // sacrifice an initially accessible Close to unnecessary movement.
+          const fitsWithClose = after.group!.bottom - after.close.top <= after.floor - after.ceiling;
+          if (before.closeHit && fitsWithClose) expect.soft(after.closeHit, `${state}: preserve accessible Close when both fit`).toBe(true);
+          if (before.header && before.header.bottom > 0) expect.soft(after.header!.bottom, `${state}: preserve visible app header`).toBeGreaterThan(0);
+          // The established reveal gap is 8px, with at most one pixel of
+          // rounding. Exclude the driver's scroll to reach the opener.
+          const moved = after.scroll - after.activationScroll;
+          if (moved > 0) expect.soft(after.bottomClearance, `${state}: minimum downward scroll`).toBeLessThanOrEqual(9);
+          const cancel = after.actions.find(action => action.name === 'Cancel')!;
+          if (cancel.hit) {
+            const { x, y, width: w, height: h } = cancel.rect;
+            if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await page.touchscreen.tap(x + w / 2, y + h / 2);
+            else await page.mouse.click(x + w / 2, y + h / 2);
+            await expect(group).toHaveCount(0);
+            await expect(skip).toBeFocused();
+            const beforeKeyboard = await confirmationSnapshot(review);
+            await page.keyboard.press('Enter');
+            await expect(group).toBeFocused();
+            await expect(group.getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(1);
+            await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+            const keyboard = await confirmationSnapshot(review);
+            await info.attach(`${state}-keyboard-geometry`, { body: JSON.stringify({ before: beforeKeyboard, after: keyboard }), contentType: 'application/json' });
+            expect.soft(keyboard.bottomClearance, `${state}: keyboard reopen bottom clearance`).toBeGreaterThanOrEqual(0);
+            if (keyboard.scroll > beforeKeyboard.scroll) expect.soft(keyboard.bottomClearance, `${state}: minimum keyboard reveal`).toBeLessThanOrEqual(9);
+            if (state === 'S3') {
+              await group.getByRole('combobox').selectOption('Later');
+              expect(await page.evaluate(() => scrollY), 'Changing a choice does not restart confirmation reveal').toBe(keyboard.scroll);
+            }
+          }
+        } finally { release(); await Promise.all(requests); }
+      }
+    });
+  }
+}
+
+test('Skip Beat protects an initially visible Close at the viewport limit 100% 1199x874', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1199, height: 874 });
+  await page.route('**/api/mix-workflow?*', route => route.fulfill({ json: {
+    decisions: [{ id: 'synthetic-rule', name: 'Visit result', choices: ['Interested', 'Later'] }],
+  } }));
+  const review = await open(page);
+  const before = await confirmationSnapshot(review);
+  expect(before.closeHit).toBe(true);
+  await review.getByRole('button', { name: 'Skip Beat', exact: true }).click();
+  const group = review.getByRole('group', { name: 'Record journey outcome' });
+  await expect(group.getByRole('combobox')).toBeVisible();
+  await expect(group).toBeFocused();
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  const after = await confirmationSnapshot(review);
+  await info.attach('protected-close', { body: JSON.stringify({ before, after }), contentType: 'application/json' });
+  expect.soft(after.bottomClearance).toBeGreaterThanOrEqual(0);
+  expect.soft(after.close.top).toBeGreaterThanOrEqual(after.ceiling);
+  expect.soft(after.closeHit).toBe(true);
+  for (const action of after.actions) expect.soft(action.hit).toBe(true);
+});
+
+test('Skip Beat retains clearance as loading becomes ready without taking Cancel focus 100% 901x900', async ({ page }, info) => {
+  await page.setViewportSize({ width: 901, height: 900 });
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  const requests: Promise<void>[] = [];
+  await page.route('**/api/mix-workflow?*', route => {
+    const request = pending.then(() => route.fulfill({ json: {
+      decisions: [{ id: 'synthetic-rule', name: 'Visit result', choices: ['Interested', 'Later'] }],
+    } }));
+    requests.push(request);
+    return request;
+  });
+  try {
+    const review = await open(page);
+    await review.getByRole('button', { name: 'Skip Beat', exact: true }).click();
+    const group = review.getByRole('group', { name: 'Record journey outcome' });
+    await expect(group).toBeFocused();
+    const cancel = group.getByRole('button', { name: 'Cancel', exact: true });
+    await cancel.evaluate(button => (button as HTMLElement).focus({ preventScroll: true }));
+    const before = await confirmationSnapshot(review);
+    release();
+    await expect(group.getByRole('combobox')).toBeVisible();
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const after = await confirmationSnapshot(review);
+    await info.attach('loading-ready-geometry', { body: JSON.stringify({ before, after }), contentType: 'application/json' });
+    expect.soft(after.bottomClearance).toBeGreaterThanOrEqual(0);
+    for (const action of after.actions) expect.soft(action.hit).toBe(true);
+    await expect(cancel).toBeFocused();
+  } finally { release(); await Promise.all(requests); }
+});
+});

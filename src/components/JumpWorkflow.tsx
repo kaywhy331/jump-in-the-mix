@@ -399,30 +399,52 @@ export function JumpOutcomeButton({
   }, [reviewOutcome, outcome]);
   useEffect(() => {
     if (!reviewOutcome || !showDecisions || !feedbackTarget) return;
-    const frame = requestAnimationFrame(() => {
-      const group = choicesGroup.current;
-      if (!group) return;
+    const group = choicesGroup.current;
+    if (!group || group.closest(".follow-up-review-sheet")?.matches(":modal")) return;
+    let frame = 0;
+    let initialReveal = true;
+    const reveal = () => {
       // The phone sheet's shared choices handler preserves the tapped control
       // and keeps it clear of its sticky header. Docked reviews need their
       // own focus/scroll target because the opener can be up in the header.
       if (group.closest(".follow-up-review-sheet")?.matches(":modal")) return;
-      group.focus({ preventScroll: true });
-      // Reveal the start of a long confirmation and keep it below the header.
-      // With bottom navigation, also clear the end using only the needed scroll.
+      // Measure before focus: the shared keyboard focus handler can center an
+      // obscured group. This reveal owns the final, minimum scroll for it.
+      const scrollTop = window.scrollY;
       const header = document.querySelector<HTMLElement>(".mobile-app-header");
-      const ceiling = header?.checkVisibility() ? header.getBoundingClientRect().bottom : 0;
+      const ceiling = header?.checkVisibility() ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
       const navigation = document.querySelector<HTMLElement>(".mobile-nav");
       const navigationBounds = navigation?.checkVisibility() ? navigation.getBoundingClientRect() : null;
       const bottom = navigationBounds ? Math.min(window.innerHeight, navigationBounds.top) : window.innerHeight;
       const bounds = group.getBoundingClientRect();
       const top = bounds.top;
-      if (top < ceiling + 8 || top >= bottom - 24) {
-        window.scrollBy({ top: top - ceiling - 8, behavior: "instant" });
-      } else if (navigationBounds && bounds.bottom > bottom - 8) {
-        window.scrollBy({ top: Math.min(Math.ceil(bounds.bottom - bottom + 8), top - ceiling - 8), behavior: "instant" });
+      // Clear either the navigation or the viewport bottom. If the group is
+      // taller than the available space, retain its start below the header.
+      let by = top < ceiling + 8 ? top - ceiling - 8
+        : Math.min(Math.max(0, Math.ceil(bounds.bottom - bottom + 8)), top - ceiling - 8);
+      const close = group.closest(".sheet-panel")?.querySelector<HTMLElement>(":scope > .sheet-header > button");
+      const closeBounds = close?.getBoundingClientRect();
+      // Spend the optional bottom gap before hiding a visible Close, when
+      // both Close and the complete confirmation can fit in the same view.
+      if (by > 0 && closeBounds && closeBounds.top >= ceiling && closeBounds.bottom <= bottom
+        && bounds.bottom - bottom <= closeBounds.top - ceiling) {
+        by = Math.min(by, closeBounds.top - ceiling);
       }
-    });
-    return () => cancelAnimationFrame(frame);
+      if (initialReveal) group.focus({ preventScroll: true });
+      initialReveal = false;
+      const movement = scrollTop + by - window.scrollY;
+      if (movement) window.scrollBy({ top: movement, behavior: "instant" });
+    };
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(reveal);
+    };
+    // Loading, errors and ready choices can have different heights. Keep
+    // their actions clear without taking focus back from the owner's control.
+    const sizes = new ResizeObserver(schedule);
+    sizes.observe(group);
+    schedule();
+    return () => { cancelAnimationFrame(frame); sizes.disconnect(); };
   }, [reviewOutcome, showDecisions, feedbackTarget]);
 
   const submit = async (completionOnly = false) => {
