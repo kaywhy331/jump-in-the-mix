@@ -412,14 +412,14 @@ export function JumpOutcomeButton({
       const header = document.querySelector<HTMLElement>(".mobile-app-header");
       const ceiling = header?.checkVisibility() ? header.getBoundingClientRect().bottom : 0;
       const navigation = document.querySelector<HTMLElement>(".mobile-nav");
-      const navigationVisible = navigation?.checkVisibility();
-      const bottom = navigationVisible ? Math.min(window.innerHeight, navigation.getBoundingClientRect().top) : window.innerHeight;
+      const navigationBounds = navigation?.checkVisibility() ? navigation.getBoundingClientRect() : null;
+      const bottom = navigationBounds ? Math.min(window.innerHeight, navigationBounds.top) : window.innerHeight;
       const bounds = group.getBoundingClientRect();
       const top = bounds.top;
       if (top < ceiling + 8 || top >= bottom - 24) {
         window.scrollBy({ top: top - ceiling - 8, behavior: "instant" });
-      } else if (navigationVisible && bounds.bottom > bottom) {
-        window.scrollBy({ top: Math.min(Math.ceil(bounds.bottom - bottom), top - ceiling - 8), behavior: "instant" });
+      } else if (navigationBounds && bounds.bottom > bottom - 8) {
+        window.scrollBy({ top: Math.min(Math.ceil(bounds.bottom - bottom + 8), top - ceiling - 8), behavior: "instant" });
       }
     });
     return () => cancelAnimationFrame(frame);
