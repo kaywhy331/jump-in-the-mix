@@ -3,7 +3,7 @@ import { AppIcon } from "@/components/AppIcon";
 import { WorkflowChoicesStatus, WorkflowOutcomeFields, useWorkflowChoices } from "@/components/WorkflowOutcomeFields";
 
 import type { ReactNode, Ref } from "react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal, flushSync } from "react-dom";
 import styles from "@/components/JumpWorkflow.module.css";
 import { useBrowserScope } from "@/components/BrowserAccountBoundary";
@@ -368,7 +368,8 @@ export function JumpOutcomeButton({
   ariaLabel,
   children,
   disabled,
-  confirmation
+  confirmation,
+  reviewOutcome = false
 }: {
   jumpId: string;
   outcome?: Outcome;
@@ -377,6 +378,7 @@ export function JumpOutcomeButton({
   children: ReactNode;
   disabled?: boolean;
   confirmation?: string;
+  reviewOutcome?: boolean;
 }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -388,6 +390,87 @@ export function JumpOutcomeButton({
   const [showDecisions, setShowDecisions] = useState(false);
   const [confirm, confirmDialog] = useConfirmDialog();
   const root = useRef<HTMLSpanElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const openerId = useId();
+  const choicesGroup = useRef<HTMLSpanElement>(null);
+  const [feedbackTarget, setFeedbackTarget] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (reviewOutcome) setFeedbackTarget(root.current?.closest(".review-action-bar")?.querySelector<HTMLElement>(`[data-review-outcome="${outcome}"]`) ?? null);
+  }, [reviewOutcome, outcome]);
+  useEffect(() => {
+    if (!reviewOutcome || !showDecisions || !feedbackTarget) return;
+    const group = choicesGroup.current;
+    if (!group || group.closest(".follow-up-review-sheet")?.matches(":modal")) return;
+    let frame = 0;
+    let initialReveal = true;
+    const originScroll = window.scrollY;
+    let recoverClose = false;
+    let previous: { height: number; width: number; scroll: number; ceiling: number; bottom: number } | null = null;
+    const onScroll = () => {
+      if (previous && window.scrollY !== previous.scroll) recoverClose = false;
+    };
+    const onResize = () => { recoverClose = false; };
+    const reveal = () => {
+      // The phone sheet's shared choices handler preserves the tapped control
+      // and keeps it clear of its sticky header. Docked reviews need their
+      // own focus/scroll target because the opener can be up in the header.
+      if (group.closest(".follow-up-review-sheet")?.matches(":modal")) return;
+      // Measure before focus: the shared keyboard focus handler can center an
+      // obscured group. This reveal owns the final, minimum scroll for it.
+      const scrollTop = window.scrollY;
+      const header = document.querySelector<HTMLElement>(".mobile-app-header");
+      const ceiling = header?.checkVisibility() ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
+      const navigation = document.querySelector<HTMLElement>(".mobile-nav");
+      const navigationBounds = navigation?.checkVisibility() ? navigation.getBoundingClientRect() : null;
+      const bottom = navigationBounds ? Math.min(window.innerHeight, navigationBounds.top) : window.innerHeight;
+      const bounds = group.getBoundingClientRect();
+      const top = bounds.top;
+      // Clear either the navigation or the viewport bottom. If the group is
+      // taller than the available space, retain its start below the header.
+      let by = top < ceiling + 8 ? top - ceiling - 8
+        : Math.min(Math.max(0, Math.ceil(bounds.bottom - bottom + 8)), top - ceiling - 8);
+      const close = group.closest(".sheet-panel")?.querySelector<HTMLElement>(":scope > .sheet-header > button");
+      const closeBounds = close?.getBoundingClientRect();
+      if (initialReveal) recoverClose = Boolean(closeBounds && closeBounds.top >= ceiling && closeBounds.bottom <= bottom);
+      else if (previous && (scrollTop !== previous.scroll || bounds.width !== previous.width
+        || ceiling !== previous.ceiling || bottom !== previous.bottom)) recoverClose = false;
+      // Spend the optional bottom gap before hiding a visible Close, when
+      // both Close and the complete confirmation can fit in the same view.
+      if (by > 0 && closeBounds && closeBounds.top >= ceiling && closeBounds.bottom <= bottom
+        && bounds.bottom - bottom <= closeBounds.top - ceiling) {
+        by = Math.min(by, closeBounds.top - ceiling);
+      }
+      // A loading group can hide Close, then shrink enough for both to fit.
+      // Undo only the necessary part of our own reveal, with the confirmation's
+      // 6px focus ring clear. An owner scroll or viewport change cancels this.
+      if (by === 0 && recoverClose && previous && bounds.height < previous.height && closeBounds) {
+        const upward = Math.max(0, Math.ceil(ceiling - closeBounds.top));
+        if (upward <= scrollTop - originScroll && bounds.bottom + upward + 6 <= bottom) by = -upward;
+      }
+      if (initialReveal) group.focus({ preventScroll: true });
+      initialReveal = false;
+      const movement = scrollTop + by - window.scrollY;
+      if (movement) window.scrollBy({ top: movement, behavior: "instant" });
+      previous = { height: bounds.height, width: bounds.width, scroll: window.scrollY, ceiling, bottom };
+    };
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(reveal);
+    };
+    // Loading, errors and ready choices can have different heights. Keep
+    // their actions clear without taking focus back from the owner's control.
+    const sizes = new ResizeObserver(schedule);
+    sizes.observe(group);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onResize);
+    schedule();
+    return () => {
+      cancelAnimationFrame(frame);
+      sizes.disconnect();
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [reviewOutcome, showDecisions, feedbackTarget]);
 
   const submit = async (completionOnly = false) => {
     if (!completionOnly && (choices.length || workflow.status !== "ready") && !showDecisions) { setShowDecisions(true); return; }
@@ -420,12 +503,16 @@ export function JumpOutcomeButton({
     }
   };
 
+  const confirmationButtons = <><button className="button primary" type="button" disabled={saving || workflow.status !== "ready"} onClick={() => void submit()}>Save outcome</button>{workflow.status !== "ready" && <button className="button" type="button" disabled={saving} onClick={() => void submit(true)}>Record follow-up only</button>}<button className="button" type="button" onClick={() => { setShowDecisions(false); if (reviewOutcome) button.current?.focus(); }}>Cancel</button></>;
+  const feedback = <>
+    {showDecisions && <span ref={choicesGroup} tabIndex={reviewOutcome ? -1 : undefined} role="group" aria-label="Record journey outcome" data-outcome-choices data-outcome-opener={reviewOutcome ? openerId : undefined}><WorkflowChoicesStatus {...workflow} /><WorkflowOutcomeFields choices={choices} values={decisions} onChange={setDecisions} />{reviewOutcome ? <span className="review-outcome-confirm-actions">{confirmationButtons}</span> : confirmationButtons}</span>}
+    {notice && <small className="muted-copy" role="status">{notice}</small>}
+    {error && <small className={styles.error} role="alert">{error}</small>}
+  </>;
   return (
     <span ref={root}>
-      <button className={className} type="button" aria-label={ariaLabel} onClick={() => void submit()} disabled={saving || disabled}>{saving ? "Saving…" : children}</button>
-      {showDecisions && <span role="group" aria-label="Record journey outcome" data-outcome-choices><WorkflowChoicesStatus {...workflow} /><WorkflowOutcomeFields choices={choices} values={decisions} onChange={setDecisions} /><button className="button primary" type="button" disabled={saving || workflow.status !== "ready"} onClick={() => void submit()}>Save outcome</button>{workflow.status !== "ready" && <button className="button" type="button" disabled={saving} onClick={() => void submit(true)}>Record follow-up only</button>}<button className="button" type="button" onClick={() => setShowDecisions(false)}>Cancel</button></span>}
-      {notice && <small className="muted-copy" role="status">{notice}</small>}
-      {error && <small className={styles.error} role="alert">{error}</small>}
+      <button ref={button} id={reviewOutcome ? openerId : undefined} className={className} type="button" aria-label={ariaLabel} onClick={() => void submit()} disabled={saving || disabled}>{reviewOutcome ? <span className="review-outcome-label" data-saving={saving || undefined}><span aria-hidden={saving}>{children}</span>{saving && <span className="review-outcome-saving">Saving…</span>}</span> : saving ? "Saving…" : children}</button>
+      {feedbackTarget ? createPortal(feedback, feedbackTarget) : feedback}
       {confirmDialog}
     </span>
   );
