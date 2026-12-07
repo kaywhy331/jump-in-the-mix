@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
-import { test, expect, type Page, type Locator } from "@playwright/test";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium, test, expect, type Page, type Locator, type TestInfo } from "@playwright/test";
 import { prisma } from "../src/lib/prisma";
 import { applyRenderedTheme } from "./theme-fixture";
 import { axeInPage } from "./axe-in-page";
@@ -68,12 +70,54 @@ async function reachable(control: Locator) {
     await control.page().keyboard.press("Tab");
   }
   await control.focus();
+  await expectReachable(control);
+}
+async function expectReachable(control: Locator) {
   await expect(control).toBeFocused();
   expect(await control.evaluate(el => {
     const r = el.getBoundingClientRect();
     const x = r.left + r.width / 2, y = r.top + r.height / 2;
     return y >= 0 && y < innerHeight && el.contains(document.elementFromPoint(x, y));
   })).toBe(true);
+}
+async function tabTo(control: Locator) {
+  // Do not focus the destination programmatically: prove the route from the
+  // restored trigger through the page's actual sequential keyboard order.
+  for (let n = 0; n < 80 && !await control.evaluate(el => el === document.activeElement); n++) {
+    await control.page().keyboard.press("Tab");
+  }
+  await expectReachable(control);
+}
+async function closeSheetByKeyboard(dialog: Locator, trigger: Locator, key: string, info: TestInfo) {
+  const closing = await dialog.evaluateHandle(el => {
+    const state = { settled: false, events: [] as Array<{ type: string; time: number; active: string | null }> };
+    const record = (type: string) => {
+      const active = document.activeElement;
+      state.events.push({ type, time: performance.now(), active: active ? `${active.tagName}: ${active.getAttribute("aria-label") ?? active.textContent?.trim().slice(0, 80)}` : null });
+    };
+    const focus = () => record("focusin");
+    document.addEventListener("focusin", focus);
+    el.addEventListener("close", () => {
+      record("close");
+      // Native close() restores focus synchronously. Sheet's onClose runs in
+      // the queued close event and can otherwise race the next test action.
+      queueMicrotask(() => {
+        record("close handlers finished");
+        document.removeEventListener("focusin", focus);
+        state.settled = true;
+      });
+    }, { once: true });
+    return state;
+  });
+  try {
+    await dialog.page().keyboard.press(key);
+    await expect.poll(() => closing.evaluate(state => state.settled)).toBe(true);
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+  } finally {
+    await info.attach("sheet-close-focus-order", { body: JSON.stringify(await closing.jsonValue(), null, 2), contentType: "application/json" });
+    await closing.dispose();
+  }
 }
 async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
@@ -188,14 +232,120 @@ test("Today uses one modal on short screens and retains drafts and nested focus 
     await page.keyboard.press("Tab");
     expect(await nested.evaluate(el => el.contains(document.activeElement))).toBe(true);
   }
-  await page.keyboard.press("Escape");
-  await expect(review.getByRole("button", { name: "Snooze", exact: true })).toBeFocused();
+  await closeSheetByKeyboard(nested, review.getByRole("button", { name: "Snooze", exact: true }), "Escape", info);
   await expect(draft).toHaveValue("Keep this unsent short-screen draft.");
-  await page.keyboard.press("Escape");
-  await expect(trigger).toBeFocused();
+  await closeSheetByKeyboard(review, trigger, "Escape", info);
   await expect(page.locator(".mobile-nav")).toHaveCSS("position", "static");
-  await reachable(page.locator(".mobile-nav").getByRole("link", { name: "Contacts", exact: true }));
+  await tabTo(page.locator(".mobile-nav").getByRole("link", { name: "Contacts", exact: true }));
 });
+
+for (const height of [480, 480.5, 481]) for (const theme of ["light", "dark"] as const) {
+  test(`Today keeps one layout and reachable controls at ${height}px with native browser zoom in ${theme}`, async ({ browserName }, info) => {
+    test.skip(browserName !== "chromium" || info.project.name !== "desktop-chromium", "Native browser zoom uses desktop Chromium's tabs API; the existing size matrix covers touch.");
+    const directory = await mkdtemp(join(tmpdir(), "jitm-height-zoom-"));
+    let context: Awaited<ReturnType<typeof chromium.launchPersistentContext>> | undefined;
+    try {
+      // CSS zoom and pinch scaling do not change the media-query viewport.
+      const extension = join(directory, "extension");
+      await mkdir(extension);
+      await writeFile(join(extension, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "Local height qualification", version: "1.0", permissions: ["tabs"], background: { service_worker: "worker.js" } }));
+      await writeFile(join(extension, "worker.js"), "chrome.runtime.onInstalled.addListener(() => {});");
+      context = await chromium.launchPersistentContext(join(directory, "profile"), {
+        channel: "chromium", headless: true, viewport: null, deviceScaleFactor: undefined,
+        baseURL: process.env.APP_URL!,
+        args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`, "--window-size=1100,700"]
+      });
+      const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
+      await context.addCookies([{ name: process.env.AUTH_COOKIE_NAME ?? "jitm_session", value: token, url: process.env.APP_URL!, httpOnly: true, secure: true, sameSite: "Strict" }]);
+      const page = await context.newPage();
+      await page.goto("/jumps");
+      await expect(page.getByRole("heading", { level: 1, name: "Today", exact: true })).toBeVisible();
+      await applyRenderedTheme(page, theme);
+      const baseline = await page.evaluate(() => ({ height: innerHeight, dpr: devicePixelRatio }));
+      const setHeight = async (target: number) => {
+        const zoom = baseline.height / target;
+        const actualZoom = await worker.evaluate(async ({ zoom, origin }) => {
+          const tabs = (globalThis as typeof globalThis & { chrome: { tabs: {
+            query(options: { url: string }): Promise<Array<{ id?: number }>>;
+            setZoom(id: number, zoom: number): Promise<void>;
+            getZoom(id: number): Promise<number>;
+          } } }).chrome.tabs;
+          const [tab] = await tabs.query({ url: `${origin}/*` });
+          if (tab?.id === undefined) throw new Error("The isolated application tab was not found.");
+          await tabs.setZoom(tab.id, zoom);
+          return tabs.getZoom(tab.id);
+        }, { zoom, origin: new URL(process.env.APP_URL!).origin });
+        expect(actualZoom).toBeCloseTo(zoom, 4);
+        await expect.poll(() => page.evaluate(() => devicePixelRatio)).toBeCloseTo(baseline.dpr * zoom, 4);
+        await applyRenderedTheme(page, theme);
+        // innerHeight rounds to an integer; measure CSS viewport units instead.
+        const measured = await page.evaluate(() => {
+          const probe = document.createElement("div");
+          probe.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;width:100dvw;height:100dvh";
+          document.body.append(probe);
+          const rect = probe.getBoundingClientRect();
+          probe.remove();
+          return { width: rect.width, height: rect.height, innerHeight, dpr: devicePixelRatio,
+            short: matchMedia("(height <= 480px)").matches, tall: matchMedia("(height > 480px)").matches };
+        });
+        expect(measured.height).toBeCloseTo(target, 1);
+        expect(measured.width).toBeGreaterThanOrEqual(768);
+        expect(measured.width).toBeLessThan(900);
+        expect(measured.short).toBe(target <= 480);
+        expect(measured.tall).toBe(target > 480);
+        if (target === 480.5) {
+          expect(measured.height).toBeGreaterThan(480);
+          expect(measured.height).toBeLessThan(481);
+        }
+        await info.attach(`viewport-${target}`, { body: JSON.stringify({ zoom: actualZoom, theme, ...measured }), contentType: "application/json" });
+      };
+      // Start modal, then resize the same editor so the media-query listener,
+      // CSS layout and draft retention must agree at the target height.
+      await setHeight(480);
+      const review = page.locator(".follow-up-review-sheet[open]");
+      if (await review.count()) {
+        await reachable(review.locator(":scope > .sheet-panel > .sheet-header button"));
+        await closeSheetByKeyboard(review, page.getByRole("button", { name: "Review message for Short screen person 1", exact: true }), "Enter", info);
+      }
+      const trigger = page.getByRole("button", { name: "Review message for Short screen person 2", exact: true });
+      await trigger.focus(); await page.keyboard.press("Enter");
+      await expect(review).toHaveAttribute("aria-label", "Follow up with Short screen person 2");
+      const draft = review.getByRole("textbox", { name: "Your message", exact: true });
+      await draft.fill("Retain this draft across fractional heights.");
+      await setHeight(height);
+      await expect.configure({ soft: true }).poll(() => review.evaluate(el => el.matches(":modal"))).toBe(height <= 480);
+      await expect.soft(page.locator(".today-page")).toHaveCSS("display", height <= 480 ? "block" : "grid");
+      await expect.soft(review.locator(":scope > .sheet-panel > .sheet-header")).toHaveCSS("position", "static");
+      await expect(page.locator(".mobile-nav")).toHaveCSS("position", height <= 480 ? "static" : "fixed");
+      const normalTextSize = await draft.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+      for (const textSize of ["100%", "200%"]) {
+        await page.evaluate(size => { document.documentElement.style.fontSize = size; }, textSize);
+        await applyRenderedTheme(page, theme);
+        await expect(draft).toHaveCSS("font-size", `${normalTextSize * (textSize === "200%" ? 2 : 1)}px`);
+        await review.getByRole("heading", { level: 2 }).first().focus();
+        for (let n = 0; n < 20 && !await draft.evaluate(el => el === document.activeElement); n++) await page.keyboard.press("Tab");
+        await expect(draft).toBeFocused();
+        await reachable(draft);
+        await expect(draft).toHaveValue("Retain this draft across fractional heights.");
+        await page.screenshot({ path: info.outputPath(`field-${height}-${theme}-text-${textSize}.png`) });
+        for (const name of ["Copy", "Mark sent for Short screen person 2", "Snooze", "Skip Beat"]) await reachable(review.getByRole("button", { name, exact: true }));
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+        await page.screenshot({ path: info.outputPath(`height-${height}-${theme}-text-${textSize}.png`) });
+      }
+      const close = review.locator(":scope > .sheet-panel > .sheet-header button");
+      await reachable(close);
+      await closeSheetByKeyboard(review, trigger, "Enter", info);
+      const contacts = page.locator(".mobile-nav").getByRole("link", { name: "Contacts", exact: true });
+      await tabTo(contacts);
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/\/contacts$/);
+      await expect(page.getByRole("heading", { level: 1, name: "Contacts", exact: true })).toBeFocused();
+    } finally {
+      await context?.close();
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+}
 
 test("Add contact keeps fields and navigation reachable without losing entries on resize", async ({ page }, info) => {
   await page.goto("/contacts/new");
