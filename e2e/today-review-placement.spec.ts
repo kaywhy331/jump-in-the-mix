@@ -653,6 +653,73 @@ test('Skip Beat retains clearance as loading becomes ready without taking Cancel
 });
 
 test.describe('confirmation shrink Close recovery', () => {
+  // Runner tracing covers custom contexts, but its worker-scoped trace option
+  // cannot change inside a describe. Trace this context explicitly on every
+  // attempt, leaving the file's other suites and the context fixture unchanged.
+
+  type DiagnosticWindow = Window & typeof globalThis & {
+    closeRecoveryDiagnostic: {
+      timeOrigin: number;
+      fontsReadyAt: number | null;
+      events: Record<string, unknown>[];
+    };
+  };
+  test.beforeEach(async ({ page, context }) => {
+    await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
+    await page.addInitScript(() => {
+      const diagnostic = (window as DiagnosticWindow).closeRecoveryDiagnostic = {
+        timeOrigin: performance.timeOrigin, fontsReadyAt: null as number | null,
+        events: [] as Record<string, unknown>[],
+      };
+      const target = (value: EventTarget | null) => value instanceof Element ? {
+        tag: value.tagName, id: value.id, classes: value.getAttribute('class'),
+        role: value.getAttribute('role'), label: value.getAttribute('aria-label'),
+      } : { tag: value === document ? '#document' : value === window ? '#window' : null };
+      // No layout reads, preventDefault, font waits or app callbacks in listeners.
+      // now and eventTime are milliseconds on this document's monotonic timeline.
+      for (const type of ['scroll', 'wheel', 'pointerdown', 'pointerup', 'pointercancel', 'touchstart', 'touchend', 'touchcancel', 'click']) {
+        document.addEventListener(type, event => {
+          diagnostic.events.push({
+            type, now: performance.now(), eventTime: event.timeStamp,
+            target: target(event.target), path: event.composedPath().slice(0, 5).map(target),
+            scrollX, scrollY, fontsStatus: document.fonts.status,
+            ...('clientX' in event ? { clientX: event.clientX, clientY: (event as MouseEvent).clientY } : {}),
+            ...('pointerType' in event ? { pointerType: event.pointerType } : {}),
+            ...(event instanceof WheelEvent ? { deltaX: event.deltaX, deltaY: event.deltaY, deltaMode: event.deltaMode } : {}),
+            ...(event instanceof TouchEvent ? { touches: Array.from(event.changedTouches, touch => ({
+              clientX: touch.clientX, clientY: touch.clientY, target: target(touch.target),
+            })) } : {}),
+          });
+        }, { capture: true, passive: true });
+      }
+      void document.fonts.ready.then(() => {
+        diagnostic.fontsReadyAt = performance.now();
+        diagnostic.events.push({ type: 'fonts-ready', now: diagnostic.fontsReadyAt, fontsStatus: document.fonts.status });
+      });
+      for (const type of ['loading', 'loadingdone', 'loadingerror']) document.fonts.addEventListener(type, () => {
+        diagnostic.events.push({ type: `fonts-${type}`, now: performance.now(), fontsStatus: document.fonts.status });
+      });
+    });
+  });
+  test.afterEach(async ({ page, context }, info) => {
+    let observation: unknown;
+    try {
+      observation = await page.evaluate(() => ({
+        ...((window as DiagnosticWindow).closeRecoveryDiagnostic),
+        collectedAt: performance.now(), fontsStatus: document.fonts.status,
+      }));
+    } catch (error) {
+      observation = { collectionError: String(error) };
+    }
+    try {
+      await info.attach('close-recovery-page-events', { body: JSON.stringify(observation), contentType: 'application/json' });
+    } finally {
+      const path = info.outputPath('close-recovery-trace.zip');
+      await context.tracing.stop({ path });
+      await info.attach('trace', { path, contentType: 'application/zip' });
+    }
+  });
+
   async function settle(page: Page) {
     await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   }
@@ -672,7 +739,9 @@ test.describe('confirmation shrink Close recovery', () => {
       const close = dialog.querySelector<HTMLElement>(':scope > .sheet-panel > .sheet-header > button')!;
       const skip = dialog.querySelector<HTMLElement>('button[aria-label="Skip Beat"]')!;
       const group = dialog.querySelector<HTMLElement>('[data-outcome-choices]');
-      return { scroll: scrollY, ceiling, floor, close: close.getBoundingClientRect().toJSON(), closeHit: hit(close),
+      return { measuredAt: performance.now(), fontsStatus: document.fonts.status,
+        fontsReadyAt: (window as DiagnosticWindow).closeRecoveryDiagnostic?.fontsReadyAt,
+        scroll: scrollY, ceiling, floor, close: close.getBoundingClientRect().toJSON(), closeHit: hit(close),
         skip: skip.getBoundingClientRect().toJSON(), skipHit: hit(skip), group: group?.getBoundingClientRect().toJSON(),
         header: header?.getBoundingClientRect().toJSON(),
         actions: group ? Array.from(group.querySelectorAll<HTMLButtonElement>('.review-outcome-confirm-actions button')).map(el => ({
@@ -708,9 +777,17 @@ test.describe('confirmation shrink Close recovery', () => {
         requests.push(request);
         return request;
       });
+      const diagnostic: {
+        stage: string;
+        opened?: Awaited<ReturnType<typeof snapshot>>;
+        before?: Awaited<ReturnType<typeof snapshot>>;
+        preInput?: unknown;
+      } = { stage: 'raw-input-not-run: opening' };
       try {
         const review = await open(page);
         const opened = await snapshot(review);
+        diagnostic.opened = opened;
+        diagnostic.stage = 'raw-input-not-run: initial scroll and frames';
         const delta = Math.max(0, Math.ceil(opened.skip.bottom - opened.floor + 8));
         if (delta) {
           await page.mouse.wheel(0, delta);
@@ -723,13 +800,27 @@ test.describe('confirmation shrink Close recovery', () => {
           await settle(page);
         }
         const before = await snapshot(review);
+        diagnostic.before = before;
+        diagnostic.stage = 'raw-input-not-run: pre-input assertions';
         if (mode !== 'initially hidden') {
           expect(before.close.top).toBeGreaterThanOrEqual(before.ceiling);
           expect(before.closeHit).toBe(true);
         }
         const { x, y, width, height } = before.skip;
+        // This extra protocol round trip and hit test can shift input scheduling.
+        // Use the original measured point; do not remeasure or wait for fonts here.
+        diagnostic.preInput = await page.evaluate(({ x, y }) => {
+          const hit = document.elementFromPoint(x, y);
+          return { now: performance.now(), x, y, scrollX, scrollY, fontsStatus: document.fonts.status,
+            fontsReadyAt: (window as DiagnosticWindow).closeRecoveryDiagnostic?.fontsReadyAt,
+            target: hit ? { tag: hit.tagName, id: hit.id, classes: hit.getAttribute('class'),
+              role: hit.getAttribute('role'), label: hit.getAttribute('aria-label'),
+              skipAncestor: Boolean(hit.closest('button[aria-label="Skip Beat"]')) } : null };
+        }, { x: x + width / 2, y: y + height / 2 });
+        diagnostic.stage = 'raw-input-requested';
         if (input === 'touch') await page.touchscreen.tap(x + width / 2, y + height / 2);
         else await page.mouse.click(x + width / 2, y + height / 2);
+        diagnostic.stage = 'raw-input-returned: outcome assertions';
         const group = review.getByRole('group', { name: 'Record journey outcome' });
         await expect(group).toBeFocused();
         await expect(group.getByRole('status')).toContainText('Checking the next step');
@@ -786,7 +877,11 @@ test.describe('confirmation shrink Close recovery', () => {
         if (input === 'touch') await page.touchscreen.tap(close.x + close.width / 2, close.y + close.height / 2);
         else await page.mouse.click(close.x + close.width / 2, close.y + close.height / 2);
         await expect(review).toHaveCount(0);
-      } finally { release(); await Promise.all(requests); }
+      } finally {
+        try {
+          await info.attach('close-recovery-input', { body: JSON.stringify({ input, mode, ...diagnostic }), contentType: 'application/json' });
+        } finally { release(); await Promise.all(requests); }
+      }
     });
     }
   }
