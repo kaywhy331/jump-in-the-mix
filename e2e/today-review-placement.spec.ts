@@ -651,3 +651,209 @@ test('Skip Beat retains clearance as loading becomes ready without taking Cancel
   } finally { release(); await Promise.all(requests); }
 });
 });
+
+test.describe('confirmation shrink Close recovery', () => {
+  async function settle(page: Page) {
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  }
+
+  async function snapshot(review: Locator) {
+    return review.evaluate(dialog => {
+      const header = document.querySelector<HTMLElement>('.mobile-app-header');
+      const nav = document.querySelector<HTMLElement>('.mobile-nav');
+      const ceiling = header?.checkVisibility() ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
+      const floor = nav?.checkVisibility() ? Math.min(innerHeight, nav.getBoundingClientRect().top) : innerHeight;
+      const hit = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        return [[r.left + r.width / 2, r.top + r.height / 2], [r.left + 1, r.top + r.height / 2],
+          [r.right - 1, r.top + r.height / 2], [r.left + r.width / 2, r.top + 1], [r.left + r.width / 2, r.bottom - 1]]
+          .every(([x, y]) => el.contains(document.elementFromPoint(x, y)));
+      };
+      const close = dialog.querySelector<HTMLElement>(':scope > .sheet-panel > .sheet-header > button')!;
+      const skip = dialog.querySelector<HTMLElement>('button[aria-label="Skip Beat"]')!;
+      const group = dialog.querySelector<HTMLElement>('[data-outcome-choices]');
+      return { scroll: scrollY, ceiling, floor, close: close.getBoundingClientRect().toJSON(), closeHit: hit(close),
+        skip: skip.getBoundingClientRect().toJSON(), skipHit: hit(skip), group: group?.getBoundingClientRect().toJSON(),
+        header: header?.getBoundingClientRect().toJSON(),
+        actions: group ? Array.from(group.querySelectorAll<HTMLButtonElement>('.review-outcome-confirm-actions button')).map(el => ({
+          name: el.textContent, rect: el.getBoundingClientRect().toJSON(), hit: hit(el),
+        })) : [] };
+    });
+  }
+
+  const profiles = [
+    { width: 900, height: 900, name: 'normal hidden nav', displayName: 'Alex Morgan', hideNav: true },
+    { width: 900, height: 900, name: 'cannot fit', displayName: 'Alex Morgan', hideNav: false },
+    { width: 901, height: 900, name: 'normal', displayName: 'Alex Morgan', hideNav: false },
+    { width: 768, height: 1024, name: 'long70', displayName: 'Alexanderson Montgomery-Worthington Northfield Resident Services Group', hideNav: false },
+    { width: 768, height: 1024, name: 'author35', displayName: 'Alexanderson Montgomery-Worthington', hideNav: false },
+  ];
+  for (const profile of profiles) for (const theme of ['light', 'dark'] as const) for (const input of profile.width === 901 ? ['pointer'] : ['pointer', 'touch']) {
+    for (const mode of profile.name === 'cannot fit' ? ['cannot fit'] : profile.name === 'author35' ? ['plain', 'late', 'user scroll', 'user scroll return', 'initially hidden', 'viewport return'] : ['plain']) {
+    test(`Skip Beat S1-to-S2 restores Close ${theme} 100% ${profile.width}x${profile.height} ${profile.name} ${input} ${mode}`, async ({ page }, info) => {
+      await prisma.contact.update({ where: { id: contactId }, data: { displayName: profile.displayName } });
+      await page.setViewportSize({ width: profile.width, height: profile.height });
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+      await page.addInitScript(theme => localStorage.setItem('jitm-appearance', theme), theme);
+      if (profile.hideNav) await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+        const style = document.createElement('style');
+        style.textContent = '.mobile-nav { display: none !important; }';
+        document.head.append(style);
+      }));
+      let release!: () => void;
+      const pending = new Promise<void>(resolve => { release = resolve; });
+      const requests: Promise<void>[] = [];
+      await page.route('**/api/mix-workflow?*', route => {
+        const request = pending.then(() => route.fulfill({ json: { decisions: [] } }));
+        requests.push(request);
+        return request;
+      });
+      try {
+        const review = await open(page);
+        const opened = await snapshot(review);
+        const delta = Math.max(0, Math.ceil(opened.skip.bottom - opened.floor + 8));
+        if (delta) {
+          await page.mouse.wheel(0, delta);
+          await expect.poll(async () => (await snapshot(review)).skipHit).toBe(true);
+        }
+        await settle(page);
+        if (mode === 'initially hidden') {
+          await page.mouse.wheel(0, 100);
+          await expect.poll(async () => (await snapshot(review)).close.top).toBeLessThan(opened.ceiling);
+          await settle(page);
+        }
+        const before = await snapshot(review);
+        if (mode !== 'initially hidden') {
+          expect(before.close.top).toBeGreaterThanOrEqual(before.ceiling);
+          expect(before.closeHit).toBe(true);
+        }
+        const { x, y, width, height } = before.skip;
+        if (input === 'touch') await page.touchscreen.tap(x + width / 2, y + height / 2);
+        else await page.mouse.click(x + width / 2, y + height / 2);
+        const group = review.getByRole('group', { name: 'Record journey outcome' });
+        await expect(group).toBeFocused();
+        await expect(group.getByRole('status')).toContainText('Checking the next step');
+        await settle(page);
+        const loading = await snapshot(review);
+        expect(loading.floor - loading.group!.bottom).toBeGreaterThanOrEqual(0);
+        expect(loading.group!.top - loading.ceiling).toBeGreaterThanOrEqual(8);
+        for (const action of loading.actions) expect(action.hit).toBe(true);
+        if (mode === 'late') await page.waitForTimeout(1100); // A slow response must retain eligibility.
+        if (mode.startsWith('user scroll')) {
+          await page.mouse.wheel(0, 20);
+          await expect.poll(() => page.evaluate(() => scrollY)).toBe(loading.scroll + 20);
+          if (mode === 'user scroll return') {
+            await page.mouse.wheel(0, -20);
+            await expect.poll(() => page.evaluate(() => scrollY)).toBe(loading.scroll);
+          }
+          await settle(page);
+        }
+        if (mode === 'viewport return') {
+          await page.setViewportSize({ width: profile.width, height: profile.height + 1 });
+          await settle(page);
+          await page.setViewportSize({ width: profile.width, height: profile.height });
+          await settle(page);
+        }
+        const transition = await snapshot(review);
+        release();
+        await expect(group.getByRole('status')).toHaveCount(0);
+        await settle(page);
+        const ready = await snapshot(review);
+        await info.attach('S1-to-S2-geometry', { body: JSON.stringify({ before, loading, transition, ready }), contentType: 'application/json' });
+        await page.screenshot({ path: info.outputPath('S2.png') });
+        expect(ready.group!.height).toBeLessThan(loading.group!.height);
+        if (mode === 'cannot fit') expect(ready.group!.bottom - ready.close.top).toBeGreaterThan(ready.floor - ready.ceiling);
+        else expect(ready.group!.bottom - ready.close.top).toBeLessThanOrEqual(ready.floor - ready.ceiling);
+        const preserveScroll = mode.startsWith('user scroll') || ['initially hidden', 'cannot fit', 'viewport return'].includes(mode);
+        if (preserveScroll) expect(ready.scroll, 'Respect owner scrolling and an initially hidden Close').toBe(transition.scroll);
+        else {
+          expect.soft(ready.close.top, 'Initially accessible Close is fully clear after shrink').toBeGreaterThanOrEqual(ready.ceiling);
+          expect.soft(ready.closeHit, 'Direct five-point Close hit without driver auto-scroll').toBe(true);
+          expect(loading.scroll - ready.scroll, 'Only the minimum upward correction to restore Close').toBeCloseTo(Math.max(0, Math.ceil(loading.ceiling - loading.close.top)), 0);
+        }
+        expect(ready.floor - ready.group!.bottom, 'Full confirmation and its 6px focus ring clear the floor').toBeGreaterThanOrEqual(6);
+        expect(ready.group!.top - ready.ceiling).toBeGreaterThanOrEqual(8);
+        await expect(group).toBeFocused();
+        for (const action of ready.actions) expect(action.hit).toBe(true);
+        if (before.header && before.header.bottom > 0) expect(ready.header!.bottom).toBe(before.header.bottom);
+        if (preserveScroll) {
+          // Close remains reachable by intentional scrolling, without changing
+          // the earlier natural-state measurement or using locator auto-scroll.
+          await page.mouse.wheel(0, -Math.ceil(ready.ceiling + 8 - ready.close.top));
+          await expect.poll(async () => (await snapshot(review)).closeHit).toBe(true);
+        }
+        const close = (await snapshot(review)).close;
+        if (input === 'touch') await page.touchscreen.tap(close.x + close.width / 2, close.y + close.height / 2);
+        else await page.mouse.click(close.x + close.width / 2, close.y + close.height / 2);
+        await expect(review).toHaveCount(0);
+      } finally { release(); await Promise.all(requests); }
+    });
+    }
+  }
+  for (const theme of ['light', 'dark'] as const) for (const state of ['small shrink', 'no shrink', 'already fits'] as const) {
+    const scale = state === 'small shrink' ? 200 : 100;
+    const width = state === 'small shrink' ? 901 : 1199;
+    test(`Skip Beat preserves other resize paths ${theme} ${scale}% ${width}x900 ${state}`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+      await page.addInitScript(theme => localStorage.setItem('jitm-appearance', theme), theme);
+      let release!: () => void;
+      const pending = new Promise<void>(resolve => { release = resolve; });
+      const requests: Promise<void>[] = [];
+      await page.route('**/api/mix-workflow?*', route => {
+        const request = pending.then(() => route.fulfill(state === 'no shrink' ? { status: 503, json: {} } : { json: {
+          decisions: state === 'small shrink' ? [{ id: 'synthetic-rule', name: 'Visit result', choices: ['Interested', 'Later'] }] : [],
+        } }));
+        requests.push(request);
+        return request;
+      });
+      try {
+        const review = await open(page);
+        if (state === 'already fits') {
+          const opened = await snapshot(review);
+          const delta = Math.max(0, Math.ceil(opened.skip.bottom - opened.floor + 8));
+          if (delta) await page.mouse.wheel(0, delta);
+          await expect.poll(async () => (await snapshot(review)).skipHit).toBe(true);
+          await settle(page);
+          const origin = await snapshot(review);
+          expect(origin.closeHit).toBe(true);
+          await page.mouse.click(origin.skip.x + origin.skip.width / 2, origin.skip.y + origin.skip.height / 2);
+        } else await review.getByRole('button', { name: 'Skip Beat', exact: true }).click();
+        const group = review.getByRole('group', { name: 'Record journey outcome' });
+        await expect(group).toBeFocused();
+        await settle(page);
+        // Keyboard modality makes the retained focus ring measurable; focusing
+        // with preventScroll keeps this probe independent of driver scrolling.
+        await page.keyboard.press('Shift');
+        const cancel = group.getByRole('button', { name: 'Cancel', exact: true });
+        await cancel.evaluate(el => (el as HTMLElement).focus({ preventScroll: true }));
+        const before = await snapshot(review);
+        release();
+        if (state === 'no shrink') await expect(group.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
+        else await expect(group.getByRole('status')).toHaveCount(0);
+        await settle(page);
+        const after = await snapshot(review);
+        await info.attach('other-resize-geometry', { body: JSON.stringify({ before, after }), contentType: 'application/json' });
+        await page.screenshot({ path: info.outputPath('other-resize.png') });
+        expect(after.scroll).toBe(before.scroll);
+        expect(after.floor - after.group!.bottom).toBeGreaterThanOrEqual(6);
+        expect(after.group!.top - after.ceiling).toBeGreaterThanOrEqual(8);
+        await expect(cancel).toBeFocused();
+        for (const action of after.actions) expect(action.hit).toBe(true);
+        if (state === 'no shrink') expect(after.group!.height).toBe(before.group!.height);
+        else expect(after.group!.height).toBeLessThan(before.group!.height);
+        if (state === 'small shrink') {
+          expect(after.group!.bottom - after.close.top).toBeGreaterThan(after.floor - after.ceiling);
+          const oldCancel = before.actions.find(action => action.name === 'Cancel')!.rect;
+          const newCancel = after.actions.find(action => action.name === 'Cancel')!.rect;
+          expect(Math.abs(newCancel.y - oldCancel.y), 'UIR1835-02 must not worsen').toBeLessThanOrEqual(163.5);
+          // The oversized case retains a keyboard route back to Close.
+          const close = review.locator(':scope > .sheet-panel > .sheet-header > button');
+          for (let i = 0; i < 30 && !await close.evaluate(el => el === document.activeElement); i++) await page.keyboard.press('Shift+Tab');
+          await expect(close).toBeFocused();
+          expect((await snapshot(review)).closeHit).toBe(true);
+        } else if (state === 'already fits') expect(after.closeHit).toBe(true);
+      } finally { release(); await Promise.all(requests); }
+    });
+  }
+});

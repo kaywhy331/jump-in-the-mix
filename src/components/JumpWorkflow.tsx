@@ -403,6 +403,13 @@ export function JumpOutcomeButton({
     if (!group || group.closest(".follow-up-review-sheet")?.matches(":modal")) return;
     let frame = 0;
     let initialReveal = true;
+    const originScroll = window.scrollY;
+    let recoverClose = false;
+    let previous: { height: number; width: number; scroll: number; ceiling: number; bottom: number } | null = null;
+    const onScroll = () => {
+      if (previous && window.scrollY !== previous.scroll) recoverClose = false;
+    };
+    const onResize = () => { recoverClose = false; };
     const reveal = () => {
       // The phone sheet's shared choices handler preserves the tapped control
       // and keeps it clear of its sticky header. Docked reviews need their
@@ -424,16 +431,27 @@ export function JumpOutcomeButton({
         : Math.min(Math.max(0, Math.ceil(bounds.bottom - bottom + 8)), top - ceiling - 8);
       const close = group.closest(".sheet-panel")?.querySelector<HTMLElement>(":scope > .sheet-header > button");
       const closeBounds = close?.getBoundingClientRect();
+      if (initialReveal) recoverClose = Boolean(closeBounds && closeBounds.top >= ceiling && closeBounds.bottom <= bottom);
+      else if (previous && (scrollTop !== previous.scroll || bounds.width !== previous.width
+        || ceiling !== previous.ceiling || bottom !== previous.bottom)) recoverClose = false;
       // Spend the optional bottom gap before hiding a visible Close, when
       // both Close and the complete confirmation can fit in the same view.
       if (by > 0 && closeBounds && closeBounds.top >= ceiling && closeBounds.bottom <= bottom
         && bounds.bottom - bottom <= closeBounds.top - ceiling) {
         by = Math.min(by, closeBounds.top - ceiling);
       }
+      // A loading group can hide Close, then shrink enough for both to fit.
+      // Undo only the necessary part of our own reveal, with the confirmation's
+      // 6px focus ring clear. An owner scroll or viewport change cancels this.
+      if (by === 0 && recoverClose && previous && bounds.height < previous.height && closeBounds) {
+        const upward = Math.max(0, Math.ceil(ceiling - closeBounds.top));
+        if (upward <= scrollTop - originScroll && bounds.bottom + upward + 6 <= bottom) by = -upward;
+      }
       if (initialReveal) group.focus({ preventScroll: true });
       initialReveal = false;
       const movement = scrollTop + by - window.scrollY;
       if (movement) window.scrollBy({ top: movement, behavior: "instant" });
+      previous = { height: bounds.height, width: bounds.width, scroll: window.scrollY, ceiling, bottom };
     };
     const schedule = () => {
       cancelAnimationFrame(frame);
@@ -443,8 +461,15 @@ export function JumpOutcomeButton({
     // their actions clear without taking focus back from the owner's control.
     const sizes = new ResizeObserver(schedule);
     sizes.observe(group);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onResize);
     schedule();
-    return () => { cancelAnimationFrame(frame); sizes.disconnect(); };
+    return () => {
+      cancelAnimationFrame(frame);
+      sizes.disconnect();
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onResize);
+    };
   }, [reviewOutcome, showDecisions, feedbackTarget]);
 
   const submit = async (completionOnly = false) => {
