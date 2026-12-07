@@ -407,15 +407,19 @@ export function JumpOutcomeButton({
       // own focus/scroll target because the opener can be up in the header.
       if (group.closest(".follow-up-review-sheet")?.matches(":modal")) return;
       group.focus({ preventScroll: true });
-      // Reveal the start of a long confirmation, not its bottom: scrolling an
-      // already visible start can push Close behind the app's fixed header.
+      // Reveal the start of a long confirmation and keep it below the header.
+      // With bottom navigation, also clear the end using only the needed scroll.
       const header = document.querySelector<HTMLElement>(".mobile-app-header");
       const ceiling = header?.checkVisibility() ? header.getBoundingClientRect().bottom : 0;
       const navigation = document.querySelector<HTMLElement>(".mobile-nav");
-      const bottom = navigation?.checkVisibility() ? Math.min(window.innerHeight, navigation.getBoundingClientRect().top) : window.innerHeight;
-      const top = group.getBoundingClientRect().top;
+      const navigationVisible = navigation?.checkVisibility();
+      const bottom = navigationVisible ? Math.min(window.innerHeight, navigation.getBoundingClientRect().top) : window.innerHeight;
+      const bounds = group.getBoundingClientRect();
+      const top = bounds.top;
       if (top < ceiling + 8 || top >= bottom - 24) {
         window.scrollBy({ top: top - ceiling - 8, behavior: "instant" });
+      } else if (navigationVisible && bounds.bottom > bottom) {
+        window.scrollBy({ top: Math.min(Math.ceil(bounds.bottom - bottom), top - ceiling - 8), behavior: "instant" });
       }
     });
     return () => cancelAnimationFrame(frame);

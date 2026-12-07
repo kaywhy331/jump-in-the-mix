@@ -92,6 +92,63 @@ async function open(page: Page) {
   return review;
 }
 
+async function dockedConfirmationClearance(group: Locator) {
+  if (await group.evaluate(el => el.closest("dialog")!.matches(":modal"))) return;
+  const measure = () => group.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    const header = document.querySelector<HTMLElement>(".mobile-app-header");
+    const navigation = document.querySelector<HTMLElement>(".mobile-nav");
+    const ceiling = header?.checkVisibility() ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
+    const navigationVisible = Boolean(navigation?.checkVisibility());
+    const floor = navigationVisible ? Math.min(innerHeight, navigation!.getBoundingClientRect().top) : innerHeight;
+    return {
+      headerClearance: rect.top - ceiling,
+      visibleHeight: Math.min(rect.bottom, floor) - Math.max(rect.top, ceiling),
+      navigationClearance: navigationVisible ? floor - rect.bottom : null,
+    };
+  });
+  await expect.poll(async () => (await measure()).headerClearance, "Docked confirmation clears the visible app header").toBeGreaterThanOrEqual(0);
+  await expect.poll(async () => (await measure()).visibleHeight, "At least 24 CSS pixels of confirmation remain between header and navigation or viewport bottom").toBeGreaterThanOrEqual(24);
+  if ((await measure()).navigationClearance !== null) {
+    await expect.poll(async () => (await measure()).navigationClearance, "Docked confirmation bottom clears the visible bottom navigation").toBeGreaterThanOrEqual(0);
+  }
+}
+
+for (const theme of ["light", "dark"] as const) for (const scale of [100, 200]) {
+  for (const [width, height] of [[768, 1024], [834, 1147], [900, 900], [901, 900]]) {
+    for (const longName of [false, true]) test(`Skip Beat navigation clearance ${theme} ${scale}% ${width}x${height}${longName ? " long name" : ""}`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+      await page.addInitScript(theme => localStorage.setItem("jitm-appearance", theme), theme);
+      await page.route("**/api/mix-workflow?*", route => route.fulfill({ json: { decisions: [{ id: "synthetic-rule", name: "Visit result", choices: ["Interested", "Later"] }] } }));
+      const review = await open(page);
+      expect(await review.evaluate(dialog => dialog.matches(":modal"))).toBe(false);
+      expect((await boxes(review)).fontSize).toBe(scale * 16 / 100);
+      if (width <= 900) await expect(page.locator(".mobile-nav")).toBeVisible();
+      else await expect(page.locator(".mobile-nav")).toBeHidden();
+      const skip = review.getByRole("button", { name: "Skip Beat", exact: true });
+      // Activate by pointer without manually centering or revealing the confirmation.
+      await skip.click();
+      const group = review.getByRole("group", { name: "Record journey outcome" });
+      await expect(group.getByRole("combobox")).toBeVisible();
+      await expect(group).toBeFocused();
+      await confirmationInView(group);
+      await page.screenshot({ path: info.outputPath("Skip-Beat-confirmation.png") });
+      await info.attach("confirmation-clearance", { body: JSON.stringify(await group.evaluate(el => ({
+        confirmation: el.getBoundingClientRect().toJSON(),
+        header: document.querySelector(".mobile-app-header")?.getBoundingClientRect().toJSON(),
+        navigation: document.querySelector(".mobile-nav")?.getBoundingClientRect().toJSON(),
+        viewport: { width: innerWidth, height: innerHeight },
+        fontSize: getComputedStyle(document.documentElement).fontSize,
+      }))), contentType: "application/json" });
+      await dockedConfirmationClearance(group);
+      await group.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(skip).toBeFocused();
+      await expect(group).toHaveCount(0);
+    });
+  }
+}
+
 for (const theme of ["light", "dark"] as const) test(`UXA-01 four phone outcomes ${theme}`, async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: theme });
@@ -290,6 +347,7 @@ for (const theme of ["light", "dark"] as const) for (const scale of [1, 2]) test
     await expect(group.getByRole("button", { name: "Save outcome", exact: true })).toBeDisabled();
     await expect(group.getByRole("button", { name: "Record follow-up only" })).toBeVisible();
     await confirmationInView(group);
+    await dockedConfirmationClearance(group);
     stable(initial, await boxes(review));
     const block = await group.evaluate(el => { const r=el.getBoundingClientRect(), bar=el.closest(".review-action-bar")!.getBoundingClientRect(), header=el.closest(".sheet-panel")!.querySelector(".sheet-header")!; return { top:r.top, width:r.width, barWidth:bar.width, ceiling:getComputedStyle(header).position==="sticky"?header.getBoundingClientRect().bottom:0 }; });
     expect(block.top).toBeGreaterThanOrEqual(block.ceiling); expect(block.top).toBeLessThan(height); expect(block.width).toBeCloseTo(block.barWidth,0);
@@ -322,6 +380,7 @@ for (const theme of ["light", "dark"] as const) for (const scale of [1, 2]) test
       if (await fresh.evaluate(dialog => dialog.matches(":modal"))) await expect(fresh.getByRole("button", { name: "Skip Beat", exact: true })).toBeFocused();
       else await expect(confirmation).toBeFocused();
       await confirmationInView(confirmation);
+      await dockedConfirmationClearance(confirmation);
       const top=await confirmation.evaluate(el=>el.getBoundingClientRect().top);
       expect(top).toBeGreaterThanOrEqual(0); expect(top).toBeLessThan(height);
       stable(before, await boxes(fresh));
