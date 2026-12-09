@@ -22,7 +22,7 @@ export const RELATIONSHIP_MIXES: ReadyMadePlan[] = [
   ]),
   relationshipMix("stay_in_the_mix", "Stay in the Mix", "Make space for three thoughtful check-ins over three months, at your own pace.", [
     { name: "A little hello", channel: "SMS", dayOffset: 0, sendTimeMinutes: 600, body: "Hi {{First Name}}, you crossed my mind today. How have you been? {{SMS Signature}}" },
-    { name: "A personal catch-up", channel: "PHONE_CALL", dayOffset: 30, sendTimeMinutes: 660, script: "• Ask what’s new.\n• Listen for what matters right now.\n• Agree on a good time to check in again." },
+    { name: "A personal catch-up", channel: "PHONE_CALL", dayOffset: 30, sendTimeMinutes: 660, script: "Say hello and check it's a good time to talk\nHi, I’m calling to catch up after our last conversation.\nWhat is new with you, and what matters most at the moment?\nIs there anything you’d like to talk through or any way I can help?\nThanks for making time; I’ll check what would suit you for our next catch-up.\nAgree the next step before you hang up" },
     { name: "Keep the door open", channel: "EMAIL", dayOffset: 90, sendTimeMinutes: 600, subject: "A quick hello", body: "Hi {{First Name}},\n\nI wanted to check in and see how things are going. Anything new you’re excited about, or anything I can help with? I’d love to hear from you whenever you have a moment.\n\n{{Email Signature}}" }
   ]),
   relationshipMix("back_in_rhythm", "Back in Rhythm", "Reconnect after a quiet stretch without an awkward pitch or pressure to reply.", [
@@ -31,7 +31,7 @@ export const RELATIONSHIP_MIXES: ReadyMadePlan[] = [
   ]),
   relationshipMix("hand_off", "The Hand-Off", "Ask before making an introduction, then check that the connection was useful.", [
     { name: "Ask before introducing", channel: "SMS", dayOffset: 0, sendTimeMinutes: 600, body: "Hi {{First Name}}, I have someone in mind you might enjoy meeting. Would you be open to an introduction? {{SMS Signature}}" },
-    { name: "Follow through on the introduction", channel: "PHONE_CALL", dayOffset: 3, sendTimeMinutes: 660, script: "• Confirm both people want the introduction.\n• Share why the connection might help.\n• Agree on the best way to connect." },
+    { name: "Follow through on the introduction", channel: "PHONE_CALL", dayOffset: 3, sendTimeMinutes: 660, script: "Say hello and check it's a good time to talk\nHi, I’m calling about the introduction we discussed.\nWould you still welcome the connection, and what would make it useful?\nWhat would you be comfortable having me share, and how would you like to connect?\nI’ll check that both of you want the introduction before sharing any details.\nAgree the next step before you hang up" },
     { name: "Check how it went", channel: "SMS", dayOffset: 10, sendTimeMinutes: 600, body: "Hi {{First Name}}, did you get a chance to connect after the introduction? Happy to help if you need anything. {{SMS Signature}}" }
   ]),
   relationshipMix("worth_sharing", "Something Worth Sharing", "Offer a useful resource without making an ask. Add your resource before sending.", [
@@ -39,6 +39,6 @@ export const RELATIONSHIP_MIXES: ReadyMadePlan[] = [
   ]),
   relationshipMix("next_verse", "The Next Verse", "Recognize a milestone and stay interested in what comes next.", [
     { name: "Celebrate the milestone", channel: "SMS", dayOffset: 0, sendTimeMinutes: 600, body: "Hi {{First Name}}, congratulations on your milestone! How are you feeling about what comes next? {{SMS Signature}}" },
-    { name: "See how things are settling in", channel: "PHONE_CALL", dayOffset: 14, sendTimeMinutes: 660, script: "• Ask how the next chapter is going.\n• Listen for a win or a challenge.\n• Offer one useful way to help." }
+    { name: "See how things are settling in", channel: "PHONE_CALL", dayOffset: 14, sendTimeMinutes: 660, script: "Say hello and check it's a good time to talk\nHi, I’m calling to hear how things are settling in after your milestone.\nWhat has been going well in this next chapter?\nIs there a challenge you’d like to talk through or something I could help with?\nThanks for catching up; I’ll follow your lead on what would be useful next.\nAgree the next step before you hang up" }
   ])
 ];
