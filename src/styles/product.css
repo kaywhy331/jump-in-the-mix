@@ -237,8 +237,8 @@
   /* Outside selection mode the row has two children for its two columns; the selection control
      only appears in selection mode, and the actions collapse to the single menu trigger. */
   .contact-select-row:not(.selection-mode) .contact-select-control { display: none; }
-  .contact-row .table-actions { grid-column: auto; width: 44px; display: block; }
-  .contact-row .table-actions > .button { display: none; }
+  .contact-select-row .table-actions { grid-column: auto; width: 44px; display: block; }
+  .contact-select-row .table-actions > .button { display: none; }
   .contact-row-menu > summary { width: 44px !important; height: 44px; padding: 0; color: transparent; font-size: 0 !important; }
   .contact-row-menu > summary::after { content: "⋯"; color: var(--ink); font-size: 1.25rem; line-height: 1; }
   .contact-mobile-meta { display: block; color: var(--muted); }

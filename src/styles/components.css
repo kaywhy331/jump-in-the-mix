@@ -352,8 +352,8 @@
   .contact-relationship-state { display: block; }
   .contact-relationship-state small { display: none; }
   .contact-relationship-state strong { color: var(--muted); font-size: .78rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .contact-row .table-actions { width: 44px; display: block; }
-  .contact-row .table-actions > .button { display: none; }
+  .contact-select-row .table-actions { width: 44px; display: block; }
+  .contact-select-row .table-actions > .button { display: none; }
   .contact-row-menu > summary { width: 44px !important; height: 44px; padding: 0; font-size: 0; }
   .contact-row-menu > summary::after { content: "⋯"; font-size: 1.25rem; }
   .contact-select-control { min-width: 44px; min-height: 44px; }
@@ -387,6 +387,16 @@
   .quick-add-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .quick-add-grid a { min-height: 72px; display: grid; justify-items: center; padding: 8px 4px; text-align: center; }
   .quick-add-grid small { display: none; }
+}
+/* Archived contacts have no row menu and no profile link, so up to the rail each row keeps its Restore
+   button beside the person, at the phone button size. */
+@media (width < 901px) {
+  .archived-contacts-page .contact-row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .archived-contacts-page .contact-main > div:last-child { min-width: 0; overflow-wrap: anywhere; }
+  .archived-contacts-page .contact-row .table-actions { width: auto; display: flex; }
+  .archived-contacts-page .contact-row .table-actions > .button { min-height: 48px; }
+  /* Keep the focus ring inside the clipped page, including the 4px high-contrast outline. */
+  .archived-contacts-page .contact-row .table-actions > .button:focus-visible { outline-offset: -4px; }
 }
 /* Keep private account content covered during cross-tab/session checks. */
 .browser-account-gate { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; margin: 0; width: 100%; height: 100%; max-width: none; max-height: none; border: 0; padding: 24px; overflow: auto; color: var(--ink); background: var(--surface-soft); }
