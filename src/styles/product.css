@@ -10,6 +10,12 @@
 .sheet-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .sheet-actions.vertical, .sheet-link-list { display: grid; gap: 8px; }
 .sheet-actions.vertical > *, .sheet-actions.vertical form, .sheet-actions.vertical .button, .sheet-link-list .button { width: 100%; }
+/* Keep room for focus rings without taking width away from the chip row. */
+.today-filter-presets { display: flex; gap: var(--space-2); min-width: 0; margin-inline: calc(-1 * var(--space-2)); overflow-x: auto; padding: var(--space-2); scroll-padding-inline: var(--space-2); }
+.today-filter-presets .button { flex: 0 0 auto; min-height: 44px; padding-inline: var(--space-1); border-radius: 999px; font-size: .8125rem; white-space: nowrap; }
+.today-snooze-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; }
+.today-snooze-presets > form { display: flex; min-width: 0; }
+.sheet-actions.today-snooze-presets > form > .button { width: 100%; min-width: 0; min-height: 44px; white-space: normal; overflow-wrap: anywhere; }
 .sheet-link-list { padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 .bulk-contact-bar > .button, .bulk-selection-count .text-button { min-width: 44px; min-height: 44px; }
 .mix-filter-row { display: flex; align-items: center; gap: 8px; margin-bottom: var(--space-4); }
