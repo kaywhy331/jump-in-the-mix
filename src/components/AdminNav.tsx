@@ -38,7 +38,8 @@ export function AdminNav({ permissions, tabs = false }: { permissions: AdminPerm
   if (tabs) {
     if (!selected || selected.items.length < 2) return null;
     return <div>{overflowing && <p className="admin-tabs-hint">{selected.label}: scroll for more pages →</p>}<nav ref={tabsRef} className="admin-content-tabs admin-area-tabs" aria-label={`${selected.label} pages`}>
-      {selected.items.map(item => <Link prefetch={false} key={item.href} href={item.href} aria-current={active?.href === item.href ? "page" : undefined}>{item.label}</Link>)}
+      {selected.items.map(item => <Link prefetch={false} key={item.href} href={item.href} aria-current={active?.href === item.href ? "page" : undefined}
+        onFocus={event => event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" })}>{item.label}</Link>)}
     </nav></div>;
   }
   return <nav ref={sidebarRef} className="admin-sidebar" aria-label="Administration" data-open={open}>
