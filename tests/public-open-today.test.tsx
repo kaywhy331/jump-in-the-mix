@@ -30,6 +30,11 @@ import { PublicLanding } from "../src/components/PublicLanding";
 import { OpenAppLink, PublicBrowserSession, PublicSessionContent, useSignedInBrowser } from "../src/components/OpenAppLink";
 const header = await vi.importActual<typeof import("../src/components/PublicHeader")>("../src/components/PublicHeader");
 const footer = await vi.importActual<typeof import("../src/components/PublicFooter")>("../src/components/PublicFooter");
+// The base header is a client component; render it through React so the same
+// signed-out preservation probe can run against both implementations.
+const renderHeader = async () => renderToStaticMarkup(header.PublicHeader.constructor.name === "AsyncFunction"
+  ? await header.PublicHeader({})
+  : createElement(header.PublicHeader, {}));
 const member = () => ({ authUser: { id: "sample-owner" }, user: { id: "sample-owner", emailVerifiedAt: new Date("2026-01-01"), memberships: [{ workspaceId: "sample-workspace" }] }, impersonation: null });
 beforeEach(() => {
   mocks.session.mockReset(); mocks.env.requireEmailVerification = true;
@@ -60,7 +65,7 @@ describe("the public initial state uses the existing session and workspace polic
   it("keeps public pages available when the session lookup fails", async () => {
     mocks.session.mockRejectedValue(new Error("Synthetic unavailable database"));
     expect(await getPublicSignedInBrowser()).toBe(false);
-    expect(renderToStaticMarkup(await header.PublicHeader({}))).toContain("Join the waitlist");
+    expect(await renderHeader()).toContain("Join the waitlist");
   });
 });
 
@@ -110,7 +115,7 @@ describe("browser revalidation starts with the server answer", () => {
 describe("public actions are correct in the initial HTML", () => {
   for (const signedIn of [false, true]) it(`renders ${signedIn ? "member" : "visitor"} actions before effects`, async () => {
     mocks.session.mockResolvedValue(signedIn ? member() : null);
-    const headerHtml = renderToStaticMarkup(await header.PublicHeader({}));
+    const headerHtml = await renderHeader();
     const landingHtml = renderToStaticMarkup(await PublicLanding({}));
     const footerHtml = renderToStaticMarkup(await footer.PublicFooter());
     if (signedIn) {
