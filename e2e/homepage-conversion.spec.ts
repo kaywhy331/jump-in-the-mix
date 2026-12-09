@@ -138,8 +138,10 @@ test("the public header says Open Today to a signed-in visitor and Sign in to ev
     await expect(signIn).toHaveAttribute("href", "/login");
     await context.addCookies([{ name: "jitm_session", value: token, url: process.env.APP_URL ?? process.env.PLAYWRIGHT_BASE_URL!, httpOnly: true, sameSite: "Lax" }]);
     await page.goto("/");
-    await expect(signIn).toHaveText("Open Today");
-    await expect(signIn).toHaveAttribute("href", "/jumps");
+    await expect(signIn).toHaveCount(0);
+    const openToday = page.locator(".public-site-nav > .button.primary");
+    await expect(openToday).toHaveText("Open Today");
+    await expect(openToday).toHaveAttribute("href", "/jumps");
   } finally {
     await prisma.workspace.deleteMany({ where: { ownerId: user.id } });
     await prisma.user.deleteMany({ where: { id: user.id } });

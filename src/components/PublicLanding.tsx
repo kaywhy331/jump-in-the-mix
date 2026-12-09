@@ -5,7 +5,8 @@ import { ProductDemo } from "@/components/ProductDemo";
 import { MixesFor } from "@/components/MixesFor";
 import { ProfessionMarks } from "@/components/ProfessionMarks";
 import { ProductShots } from "@/components/ProductShots";
-import { PublicHeader } from "@/components/PublicHeader";
+import { PublicHeader, getPublicSignedInBrowser } from "@/components/PublicHeader";
+import { PublicBrowserSession, PublicSessionContent } from "@/components/OpenAppLink";
 import { PublicFooter } from "@/components/PublicFooter";
 import { KeepHyphens } from "@/components/KeepHyphens";
 import { StructuredData } from "@/components/StructuredData";
@@ -13,10 +14,12 @@ import { PRODUCT_DEFINITION, publicStructuredData } from "@/lib/public-seo";
 
 import type { Persona } from "@/lib/persona-mixes";
 import { WaitlistLink } from "@/components/WaitlistLink";
+import { INVITATIONS_PATH } from "@/lib/invitation-labels";
 
 // One page composition keeps the homepage and profession routes in step.
-export function PublicLanding({ persona }: { persona?: Pick<Persona, "id" | "headline" | "supporting" | "demoCta" | "boundary" | "templates"> }) {
-  return <div className="public-page homepage" key={persona?.id ?? "home"}>
+export async function PublicLanding({ persona }: { persona?: Pick<Persona, "id" | "headline" | "supporting" | "demoCta" | "boundary" | "templates"> }) {
+  const signedIn = await getPublicSignedInBrowser();
+  return <PublicBrowserSession initialSignedIn={signedIn} key={persona?.id ?? "home"}><div className="public-page homepage">
     <a className="public-skip-link" href="#main-content">Skip to content</a>
     <PublicHeader scenarioId={persona?.id} />
     <main id="main-content" tabIndex={-1}>
@@ -25,7 +28,7 @@ export function PublicLanding({ persona }: { persona?: Pick<Persona, "id" | "hea
           <h1 id="hero-title">{persona ? <KeepHyphens>{persona.headline}</KeepHyphens> : <>You meant to follow up. <em>Then work happened.</em></>}</h1>
           <p>{persona?.supporting ?? "A client follow-up app for independent professionals. Put the next check-in on a simple plan, with a message ready to make your own. You choose the timing. You review, edit, and send."}</p>
           <p className="hero-vocabulary">A Mix is a reusable follow-up plan. Each Beat is one planned text, email or call in a Mix. Today is your daily list of follow-ups and other items that need you.</p>
-          <div className="hero-actions"><a className="button primary" href="#sample" data-demo-trigger>{persona?.demoCta ?? "Try the demo"}</a><WaitlistLink className="button" scenarioId={persona?.id}>Join the waitlist</WaitlistLink></div>
+          <div className="hero-actions"><PublicSessionContent signedIn={<><Link className="button primary" href="/jumps">Open Today</Link><a className="button" href="#sample" data-demo-trigger>Try the demo</a></>} signedOut={<><a className="button primary" href="#sample" data-demo-trigger>{persona?.demoCta ?? "Try the demo"}</a><WaitlistLink className="button" scenarioId={persona?.id}>Join the waitlist</WaitlistLink></>} /></div>
           <DemoNote />
         </div>
         <ProductDemo scenarioId={persona?.id} />
@@ -49,9 +52,9 @@ export function PublicLanding({ persona }: { persona?: Pick<Persona, "id" | "hea
           <p className="public-definition-links">{persona?.templates.map(template => <Link key={template.href} href={template.href}>{template.label}</Link>)}<Link href="/follow-up-templates">Client follow-up templates</Link><Link href="/faq">Questions before you jump in</Link></p>
       </section>
       <ProfessionMarks />
-      <section id="waitlist" className="section" aria-labelledby="waitlist-title"><div className="section-heading"><h2 id="waitlist-title" className="speech-bubble speech-bubble--brand"><KeepHyphens>Ready to put one follow-up in the mix?</KeepHyphens></h2><p>Join the waitlist and we’ll email you an invitation as space opens. We invite people in small groups, so we can’t promise a date. A member can also invite you directly. Accounts are free, with no card to enter. Until then, try a three-Beat Mix with a fictional contact: text today, email tomorrow, and a call in one week.</p></div><WaitlistForm scenarioId={persona?.id} /></section>
+      <PublicSessionContent signedIn={<section className="section"><p><Link href={INVITATIONS_PATH}>Invite people</Link> to Jump in the Mix.</p></section>} signedOut={<section id="waitlist" className="section" aria-labelledby="waitlist-title"><div className="section-heading"><h2 id="waitlist-title" className="speech-bubble speech-bubble--brand"><KeepHyphens>Ready to put one follow-up in the mix?</KeepHyphens></h2><p>Join the waitlist and we’ll email you an invitation as space opens. We invite people in small groups, so we can’t promise a date. A member can also invite you directly. Accounts are free, with no card to enter. Until then, try a three-Beat Mix with a fictional contact: text today, email tomorrow, and a call in one week.</p></div><WaitlistForm scenarioId={persona?.id} /></section>} />
     </main>
     <PublicFooter />
     {!persona && <StructuredData data={publicStructuredData()} />}
-  </div>;
+  </div></PublicBrowserSession>;
 }
