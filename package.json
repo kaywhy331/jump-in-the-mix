@@ -105,7 +105,7 @@
     "@lhci/cli": "0.15.1",
     "@playwright/test": "1.58.0",
     "@prisma/prisma-schema-wasm": "7.10.0-1.6d040c802892de6d56c7e0061b7a10b3e6a0c7a0",
-    "@types/node": "24.10.1",
+    "@types/node": "26.6.11",
     "@types/pg": "8.15.6",
     "@types/qrcode": "1.5.6",
     "@types/react": "19.2.2",
