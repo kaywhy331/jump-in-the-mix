@@ -13,7 +13,7 @@ vi.mock("@/lib/env", () => ({ env: mocks.env }));
 vi.mock("next/link", () => ({ default: ({ children, ...props }: { children: ReactNode }) => createElement("a", props, children) }));
 vi.mock("@/components/Logo", () => ({ Logo: () => null }));
 vi.mock("@/components/Appearance", () => ({ AppearanceControl: () => null }));
-vi.mock("@/components/WaitlistForm", () => ({ WaitlistForm: () => createElement("form", { className: "waitlist-form" }) }));
+vi.mock("@/components/WaitlistForm", () => ({ WaitlistForm: () => createElement("form", { className: "form-stack" }) }));
 vi.mock("@/components/ProductDemo", () => ({ ProductDemo: () => null }));
 vi.mock("@/components/MixesFor", () => ({ MixesFor: () => null }));
 vi.mock("@/components/ProfessionMarks", () => ({ ProfessionMarks: () => null }));
@@ -125,13 +125,13 @@ describe("public actions are correct in the initial HTML", () => {
       expect(landingHtml).toContain('class="button primary" href="/jumps">Open Today');
       expect(landingHtml).toContain('class="button" href="#sample" data-demo-trigger="true">Try the demo');
       expect(landingHtml).toContain('href="/mixes/system">Invite people');
-      expect(landingHtml).not.toContain('class="waitlist-form"');
+      expect(landingHtml).not.toContain('class="form-stack"');
       expect(footerHtml).toContain('href="/jumps">Open Today');
     } else {
       expect(headerHtml).toContain('class="public-sign-in" href="/login">Sign in');
       expect(headerHtml).toContain('class="public-join-short" aria-hidden="true">Join');
       expect(landingHtml).toContain('class="button primary" href="#sample" data-demo-trigger="true">Try the demo');
-      expect(landingHtml).toContain('class="waitlist-form"');
+      expect(landingHtml).toContain('class="form-stack"');
       expect(footerHtml).toContain('href="/login">Sign in');
     }
   });

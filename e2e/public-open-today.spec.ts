@@ -40,7 +40,7 @@ async function actions(page: Page, signedIn: boolean, landing = true) {
       await expect(page.locator(".hero-actions > .primary")).toHaveAttribute("href", "/jumps");
       await expect(page.locator('.hero-actions > a[href="#sample"]')).toHaveText("Try the demo");
       await expect(page.locator('.hero-actions > a[href="#sample"]')).not.toHaveClass(/primary/);
-      await expect(page.locator(".waitlist-form")).toHaveCount(0);
+      await expect(page.locator("#waitlist form")).toHaveCount(0);
       await expect(page.getByRole("link", { name: "Invite people", exact: true })).toHaveAttribute("href", "/mixes/system");
     }
   } else {
@@ -50,7 +50,7 @@ async function actions(page: Page, signedIn: boolean, landing = true) {
     if (landing) {
       await expect(page.locator(".hero-actions > .primary")).toHaveAttribute("href", "#sample");
       await expect(page.locator('.hero-actions > a[href^="/waitlist"]')).toHaveText("Join the waitlist");
-      await expect(page.locator(".waitlist-form")).toBeVisible();
+      await expect(page.locator("#waitlist form")).toBeVisible();
     }
   }
 }
@@ -102,7 +102,7 @@ for (const theme of ["light", "dark"] as const) {
         expect(response!.headers()["cache-control"]).toMatch(/private|no-store/);
         const initial = await page.evaluate(source => {
           const document = new DOMParser().parseFromString(source, "text/html");
-          return { header: document.querySelector(".public-site-nav")!.textContent, hero: document.querySelector(".hero-actions")!.textContent, form: Boolean(document.querySelector(".waitlist-form")), footer: document.querySelector('.public-footer [aria-label="Footer navigation"]')!.textContent };
+          return { header: document.querySelector(".public-site-nav")!.textContent, hero: document.querySelector(".hero-actions")!.textContent, form: Boolean(document.querySelector("#waitlist form")), footer: document.querySelector('.public-footer [aria-label="Footer navigation"]')!.textContent };
         }, html);
         expect(initial.header).toContain(signedIn ? "Open Today" : "Sign in");
         expect(initial.hero).toBe(signedIn ? "Open TodayTry the demo" : "Try the demoJoin the waitlist");
