@@ -10,7 +10,7 @@ test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 }
 test.setTimeout(120_000);
 
 // The phone and both ends of the tablet range below the rail, where the Contacts list hides its row buttons too.
-const widths = [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 900, height: 1024 }];
+const widths = [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 800, height: 1024 }, { width: 900, height: 1024 }];
 
 const token = randomUUID();
 const archivedName = "Rowan Ellery";
@@ -64,7 +64,7 @@ test("a phone owner restores an archived contact from Archived contacts", async 
 
   const row = page.locator(".contact-row").filter({ has: page.getByRole("heading", { name: archivedName, exact: true }) });
   await expect(row).toHaveCount(1);
-  const restore = row.getByRole("button", { name: "Restore…", exact: true });
+  const restore = row.getByRole("button", { name: `Restore ${archivedName}…`, exact: true });
   const details = row.locator(".contact-main > div").last();
   // A whole 44px target, inside its row and the screen, clear of the person's details (JITM-10 §2.1).
   for (const viewport of widths) {
@@ -112,5 +112,56 @@ test("Contacts list rows keep their phone layout: the row opens the person and s
     await expect(row.locator(".table-actions > .button"), `Add note at ${viewport.width}px`).toBeHidden();
     await expect(row.locator(".button").filter({ visible: true }), `Row buttons at ${viewport.width}px`).toHaveCount(0);
     await expect(row.getByRole("button").filter({ visible: true })).toHaveCount(0);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await row.getByRole("link", { name: keptName, exact: true }).tap();
+  await expect(page).toHaveURL(new RegExp(`/contacts/${keptId}$`));
+  await expect(page.getByRole("heading", { level: 1, name: keptName, exact: true })).toBeVisible();
+});
+
+test("Restore keyboard focus stays inside the clipped page on narrow screens", async ({ page }, testInfo) => {
+  await prisma.contact.update({ where: { id: archivedId }, data: { archivedAt: new Date() } });
+  await open(page, "/contacts/archived");
+  const restore = page.locator(".contact-row").filter({ has: page.getByRole("heading", { name: archivedName, exact: true }) }).getByRole("button", { name: /^Restore/ });
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate(theme => document.documentElement.dataset.theme = theme, theme);
+    for (const textSize of [100, 200]) {
+      await page.evaluate(size => document.documentElement.style.fontSize = `${size}%`, textSize);
+      for (const width of [320, 390, 430, 600]) {
+        await page.setViewportSize({ width, height: 844 });
+        await expect(restore).toBeVisible();
+        // Tab establishes keyboard modality; focusing the row control then exposes its real focus-visible ring.
+        await page.keyboard.press("Tab");
+        await restore.focus();
+        await restore.scrollIntoViewIfNeeded();
+        await expect(restore).toBeFocused();
+        const ring = await restore.evaluate(element => {
+          const style = getComputedStyle(element);
+          const button = element.getBoundingClientRect();
+          const container = element.closest(".page")!;
+          const page = container.getBoundingClientRect();
+          const extent = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+          return {
+            visible: element.matches(":focus-visible"),
+            outlineStyle: style.outlineStyle,
+            outlineWidth: parseFloat(style.outlineWidth),
+            overflowX: getComputedStyle(container).overflowX,
+            left: button.left - extent, right: button.right + extent,
+            top: button.top - extent, bottom: button.bottom + extent,
+            pageLeft: page.left, pageRight: page.right, pageTop: page.top, pageBottom: page.bottom
+          };
+        });
+        const context = `${width}px, ${theme}, ${textSize}% text`;
+        expect(ring.visible, context).toBe(true);
+        expect(ring.outlineStyle, context).toBe("solid");
+        expect(ring.outlineWidth, context).toBeGreaterThanOrEqual(3);
+        expect(ring.overflowX, context).toBe("clip");
+        expect.soft(ring.left, context).toBeGreaterThanOrEqual(ring.pageLeft);
+        expect.soft(ring.right, context).toBeLessThanOrEqual(ring.pageRight);
+        expect.soft(ring.top, context).toBeGreaterThanOrEqual(ring.pageTop);
+        expect.soft(ring.bottom, context).toBeLessThanOrEqual(ring.pageBottom);
+        await page.screenshot({ path: testInfo.outputPath(`restore-focus-${width}-${theme}-${textSize}.png`) });
+      }
+    }
   }
 });

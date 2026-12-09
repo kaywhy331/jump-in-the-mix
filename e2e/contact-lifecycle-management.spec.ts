@@ -55,7 +55,7 @@ test("Contact state, archive restoration, and duplicate review are operable", as
     await page.goto(`/contacts/archived?q=${encodeURIComponent(`Archived ${suffix}`)}`);
     await expect(page.getByText(`Archived ${suffix}`, { exact: true })).toBeVisible();
     // Restore asks first, naming the person.
-    await page.locator(".contact-row").filter({ hasText: `Archived ${suffix}` }).getByRole("button", { name: "Restore…", exact: true }).click();
+    await page.locator(".contact-row").filter({ hasText: `Archived ${suffix}` }).getByRole("button", { name: `Restore Archived ${suffix}…`, exact: true }).click();
     await Promise.all([
       page.waitForURL(/restored=1/),
       page.getByRole("dialog", { name: `Restore Archived ${suffix}?` }).getByRole("button", { name: "Restore contact", exact: true }).click()
