@@ -60,7 +60,7 @@ import { sendsByItself } from "@/lib/automatic-delivery";
 import { hasRecordedOutcome, invitationsLeft } from "@/lib/invitation-allowance";
 import { INVITATION_PROMPT_COOKIE, invitationPromptDismissed } from "@/lib/invitation-labels";
 import { browserScope } from "@/lib/browser-scope";
-import { phoneRegionOrDefault } from "@/lib/phone-number";
+import { phoneDisplay, phoneRegionOrDefault } from "@/lib/phone-number";
 import { matchedMegaMix, megaMixById } from "@/lib/mega-mixes";
 import { storedMarketingScenario } from "@/lib/marketing-scenarios";
 
@@ -215,7 +215,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     return skipped ? { skipped, plan: (await planLimits(workspace.id)).plan } : null;
   };
   const planLimitNotice = await readPlanLimitNotice().catch(() => null);
-  const [drafts, failedDeliveryRows, owner, automation, quietDays, nextActions, mixCounts] = await Promise.all([
+  const [drafts, failedDeliveryRows, owner, automation, quietDays, nextActions, mixCounts, reviewMixes] = await Promise.all([
     readJumpDrafts(workspace.id, pendingIds),
     readFailedDeliveries(),
     prisma.user.findUnique({ where: { id: workspace.ownerId }, select: { name: true, email: true } }),
@@ -226,7 +226,12 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       overdueOnly: priority === "overdue", from: range === "week" || range === "month" ? startToday : undefined,
       before: priority === "overdue" ? startToday : range === "due" ? endToday : range === "week" ? endWeek : range === "month" ? endMonth : undefined }),
     // People with no Mix have nothing to remind the owner about them (JITM-09 §2.77); a failed count only hides the line.
-    contactMixCounts(workspace.id).catch(() => null)
+    contactMixCounts(workspace.id).catch(() => null),
+    // Count the Mix's configured steps, not the contact's bounded pending-date preview.
+    prisma.mix.findMany({ where: { workspaceId: workspace.id, id: { in: [...new Set(followUps.map(item => item.mixId))] } }, select: {
+      id: true, steps: { where: { OR: [{ isActive: true }, { id: { in: followUps.map(item => item.mixStepId) } }] },
+        orderBy: [{ sortOrder: "asc" }, { id: "asc" }], select: { id: true, isActive: true } }
+    } })
   ]);
   const filteredNextActions = nextActionsInView(nextActions);
   const workflowAttention = nextActionAttention(filteredNextActions,
@@ -361,6 +366,9 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const renderCard = (followUp: (typeof ordered)[number], others: typeof needsAttention = [], later: string[] = [], otherPages: typeof elsewhere = [], leads = true) => {
     const snapshot = (followUp.renderedSnapshot ?? {}) as Snapshot;
     const { email, phone, dialTarget, planChannel, isPending, planTemplate, automaticForPlan, prepared, usable, recommended, active, followUpChannel } = variantsOf(followUp);
+    const displayPhone = phone ? phoneDisplay(phone, phoneRegion) : null;
+    const mixSteps = reviewMixes.find(mix => mix.id === followUp.mixId)?.steps.filter(step => step.isActive || step.id === followUp.mixStepId) ?? [];
+    const stepNumber = mixSteps.findIndex(step => step.id === followUp.mixStepId) + 1;
     // The small preview never connects separate runs of a reusable Mix. Keep the
     // selected Beat visible even when it falls beyond the contact's preview limit.
     const reviewBeats = [followUp, ...followUp.contact.jumps.filter(beat => beat.id !== followUp.id && sameContactSequence(followUp, beat))]
@@ -428,6 +436,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       channel={followUpChannel}
       email={email ?? null}
       phone={phone}
+      displayPhone={displayPhone}
       phoneDialTarget={dialTarget}
       initialSubject={preparedSubject}
       initialContent={content}
@@ -474,7 +483,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           </div>
 
           <div className="jump-primary-action">
-            {isPending && <TodayReviewSheet className="follow-up-review-sheet" initiallyOpen={params.jump === followUp.id} desktopInitiallyOpen={isNext} trigger={<button className="button primary jump-channel-action" type="button" data-review-trigger aria-label={`Review ${directCall ? "call" : "message"} for ${followUp.contact.displayName}${dueWhen}`}><AppIcon name={directCall ? "phone" : followUpChannel === "EMAIL" ? "email" : "message"} /><span>Review</span></button>} title={followUp.contact.displayName} accessibleTitle={`Follow up with ${followUp.contact.displayName}`} description={followUp.contact.journey?.stage.name ?? "Follow-up"} leading={<span className="review-person-avatar" aria-hidden="true">{followUp.contact.displayName.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join("")}</span>}><div className="review-workspace"><div className="review-composer"><div className="review-mix-heading"><div><p className="review-mix-name">{mixShown ? followUp.mix.name : reason ?? "Follow-up"}</p>{mixShown && reason && <p className="review-reason">{reason}</p>}</div><small className={followUp.scheduledAt < startToday ? "review-due-late" : "muted-copy"}>{dueLabel}</small></div><AlsoDueNote className="review-also-due" items={[...others, ...otherPages].map(other => ({ jumpId: other.id, label: alsoDueLabel(other) }))} />{followUp.scheduledAt < endToday && <ContactedToday className="review-also-due" jumpIds={otherIds} at={contactedAt.has(followUp.contactId) ? timeToday(contactedAt.get(followUp.contactId)!) : null} />}<ol className="review-beat-rhythm" aria-label="Follow-up dates in this Mix">{reviewBeats.map(beat => <li key={beat.id} aria-current={beat.id === followUp.id ? "step" : undefined}><TodayLink href={`/jumps?jump=${encodeURIComponent(beat.id)}&range=all`} title={beat.reason}><i aria-hidden="true" /><time dateTime={beat.scheduledAt.toISOString()}>{formatDate(beat.scheduledAt, displayPreferences, { year: undefined })}</time></TodayLink></li>)}</ol>{editableAction}</div><aside className="review-person-context" aria-label={`About ${followUp.contact.displayName}`}><h3>Reach {followUp.contact.displayName}</h3>{phone && <p>{phone}</p>}{email && <p>{email}</p>}{followUp.contact.publicNotes && <><h3>Contact notes</h3><p className="conversation-note">{followUp.contact.publicNotes}</p></>}<Link className="inline-action" href={`/contacts/${followUp.contactId}`}>Open contact<AppIcon name="chevronRight" className="inline-action-icon" /></Link></aside></div></TodayReviewSheet>}
+            {isPending && <TodayReviewSheet className="follow-up-review-sheet" initiallyOpen={params.jump === followUp.id} desktopInitiallyOpen={isNext} trigger={<button className="button primary jump-channel-action" type="button" data-review-trigger aria-label={`Review ${directCall ? "call" : "message"} for ${followUp.contact.displayName}${dueWhen}`}><AppIcon name={directCall ? "phone" : followUpChannel === "EMAIL" ? "email" : "message"} /><span>Review</span></button>} title={followUp.contact.displayName} titleHref={`/contacts/${followUp.contactId}`} accessibleTitle={`Follow up with ${followUp.contact.displayName}`} description={followUp.contact.journey?.stage.name ?? "Follow-up"} leading={<span className="review-person-avatar" aria-hidden="true">{followUp.contact.displayName.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join("")}</span>}><div className="review-workspace"><div className="review-composer"><div className="review-mix-heading"><div><p className="review-metadata"><span className="review-mix-name">{mixShown ? followUp.mix.name : reason ?? "Follow-up"}</span>{followUp.mix.source !== "ONE_TIME" && stepNumber > 0 && <>, step {stepNumber} of {mixSteps.length}</>}, <span className={followUp.scheduledAt < startToday ? "review-due-late" : "muted-copy"}>{followUp.scheduledAt < startToday ? overdueWords(followUp.scheduledAt).replace("overdue", "late") : dueLabel}</span></p>{mixShown && reason && <p className="review-reason">{reason}</p>}</div></div><AlsoDueNote className="review-also-due" items={[...others, ...otherPages].map(other => ({ jumpId: other.id, label: alsoDueLabel(other) }))} />{followUp.scheduledAt < endToday && <ContactedToday className="review-also-due" jumpIds={otherIds} at={contactedAt.has(followUp.contactId) ? timeToday(contactedAt.get(followUp.contactId)!) : null} />}{reviewBeats.length > 1 && <ol className="review-beat-rhythm" aria-label="Follow-up dates in this Mix">{reviewBeats.map(beat => <li key={beat.id} aria-current={beat.id === followUp.id ? "step" : undefined}><TodayLink href={`/jumps?jump=${encodeURIComponent(beat.id)}&range=all`} title={beat.reason}><i aria-hidden="true" /><time dateTime={beat.scheduledAt.toISOString()}>{formatDate(beat.scheduledAt, displayPreferences, { year: undefined })}</time></TodayLink></li>)}</ol>}{editableAction}</div><aside className="review-person-context" aria-label={`About ${followUp.contact.displayName}`}><h3>Reach {followUp.contact.displayName}</h3>{displayPhone && <p>{displayPhone}</p>}{email && <p>{email}</p>}{followUp.contact.publicNotes && <><h3>Contact notes</h3><p className="conversation-note">{followUp.contact.publicNotes}</p></>}<Link className="inline-action" href={`/contacts/${followUp.contactId}`}>Open contact<AppIcon name="chevronRight" className="inline-action-icon" /></Link></aside></div></TodayReviewSheet>}
             <div className="jump-completion-actions">
               {!isPending && (followUp.completionMethod?.startsWith("automatic:")
                 ? <span className="jump-done-note" data-sent-automatically><AppIcon name="check" />Sent automatically</span>

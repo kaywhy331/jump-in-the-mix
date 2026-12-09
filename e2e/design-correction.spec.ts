@@ -70,6 +70,64 @@ test("portrait tablet keeps the draft beside the queue and phone reflow retains 
   await expect(page.getByRole("heading", { name: "Overdue", exact: true })).toBeVisible();
 });
 
+test("review header keeps one metadata line, hides one date and uses readable equal channel tabs", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/jumps?jump=${jumpId}&range=all`);
+  const panel = page.locator(".follow-up-review-sheet[open]");
+  await expect(panel).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  if (process.env.REVIEW_HEADER_CAPTURE) await page.screenshot({ path: `${process.env.REVIEW_HEADER_CAPTURE}/review-390-${testInfo.project.name}.png`, scale: "css" });
+  await expect.soft(panel.locator(".review-metadata")).toHaveText("Stay in touch, step 1 of 1, 1 day late");
+  await expect.soft(panel.getByRole("list", { name: "Follow-up dates in this Mix" })).toHaveCount(0);
+  await expect.soft(panel.locator(".review-send-hint")).not.toContainText("+15550100200");
+  const tabs = panel.locator(".follow-up-channel-choice .when-chip");
+  const sizes = await tabs.evaluateAll(nodes => nodes.map(node => ({
+    height: node.getBoundingClientRect().height,
+    fonts: [node, ...node.querySelectorAll("span, small")].map(text => parseFloat(getComputedStyle(text).fontSize))
+  })));
+  expect.soft(new Set(sizes.map(size => size.height)).size).toBe(1);
+  expect.soft(sizes.every(size => size.height >= 44 && size.fonts.every(font => font >= 13))).toBe(true);
+  await tabs.filter({ hasText: "Call" }).click();
+  await expect.soft(panel.locator(".review-send-hint")).toContainText("Opens your phone app.");
+  await expect.soft(panel.locator(".review-send-hint")).not.toContainText("send");
+  await tabs.filter({ hasText: "Text" }).click();
+  // Wait for the saved choice and refreshed editor, not only the optimistic tab state,
+  // before another test reuses this follow-up.
+  await expect(panel.getByRole("textbox", { name: "Your message", exact: true })).toBeVisible();
+  // The primary Text family is stored as null (return to the Mix's channel).
+  await expect.poll(async () => (await prisma.jump.findUniqueOrThrow({ where: { id: jumpId } })).selectedFamily).toBeNull();
+});
+
+test("review header fits phones and the desktop pane in both themes", async ({ page }, testInfo) => {
+  await page.goto(`/jumps?jump=${jumpId}&range=all`);
+  const panel = page.locator(".follow-up-review-sheet[open]");
+  await expect(panel).toBeVisible();
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    for (const width of [320, 360, 390, 430, 767, 768, 900, 901, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate(() => document.fonts.ready);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+      const measurements = await panel.locator(".when-chip").evaluateAll(tabs => tabs.map(tab => ({
+        height: tab.getBoundingClientRect().height,
+        font: parseFloat(getComputedStyle(tab).fontSize),
+        fits: tab.scrollWidth <= tab.clientWidth + 1
+      })));
+      expect(new Set(measurements.map(item => item.height)).size).toBe(1);
+      expect(measurements.every(item => item.height >= 44 && item.font >= 13 && item.fits)).toBe(true);
+      await expect(panel.locator(".sheet-heading-link")).toBeVisible();
+      const path = testInfo.outputPath(`review-${width}-${colorScheme}.png`);
+      await page.screenshot({ path, scale: "css" });
+      if (width === 390) await testInfo.attach(`Review at 390px, ${colorScheme}`, { path, contentType: "image/png" });
+    }
+  }
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  const heights = await panel.locator(".when-chip").evaluateAll(tabs => tabs.map(tab => tab.getBoundingClientRect().height));
+  expect(new Set(heights).size).toBe(1);
+});
+
 test("Today shows horizontal Beats from the selected occurrence and one continuous draft surface", async ({ page }) => {
   const focus = await prisma.jump.findUniqueOrThrow({ where: { id: jumpId } });
   const base = focus.scheduledAt;
@@ -88,6 +146,7 @@ test("Today shows horizontal Beats from the selected occurrence and one continuo
     await page.goto(`/jumps?jump=${jumpId}&range=all`);
     const panel = page.locator(".follow-up-review-sheet[open]");
     const beats = panel.getByRole("list", { name: "Follow-up dates in this Mix" }).getByRole("link");
+    await expect(panel.locator(".review-metadata")).toContainText("step 1 of 2");
     await expect(beats).toHaveCount(2);
     await expect(beats.nth(1)).toHaveAttribute("href", new RegExp(`jump=${ids[0]}`));
     for (const width of [1920, 834, 390]) {
@@ -101,6 +160,7 @@ test("Today shows horizontal Beats from the selected occurrence and one continuo
     await beats.nth(1).focus();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(new RegExp(`jump=${ids[0]}`));
+    await expect(panel.locator(".review-metadata")).toContainText("step 2 of 2");
   } finally {
     await prisma.jump.deleteMany({ where: { id: { in: ids } } });
     await prisma.mixStep.delete({ where: { id: step.id } });

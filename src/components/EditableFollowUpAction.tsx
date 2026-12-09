@@ -96,6 +96,7 @@ export function EditableFollowUpAction({
   channel,
   email,
   phone,
+  displayPhone = phone,
   phoneDialTarget = null,
   initialSubject,
   initialContent,
@@ -119,6 +120,8 @@ export function EditableFollowUpAction({
   channel: string;
   email: string | null;
   phone: string | null;
+  /** Formatted on the server; never used as a handoff target or saved recipient. */
+  displayPhone?: string | null;
   /** The E.164 number for `phone`, computed on the server from its stored key; null when it has none. */
   phoneDialTarget?: string | null;
   initialSubject?: string | null;
@@ -369,6 +372,7 @@ export function EditableFollowUpAction({
 
   const url = useMemo(() => followUpHandoffUrl(channel, email, phone, phoneDialTarget, subject, content), [channel, content, email, phone, phoneDialTarget, subject]);
   const needsEmail = channel === "EMAIL";
+  const isCall = channel === "PHONE_CALL" || channel === "VOICEMAIL";
   const methodLabel = needsEmail ? "email" : "phone";
   const longSms = channel === "SMS" && content.length > 900;
   const copyContent = [subject, content].filter(Boolean).join("\n\n");
@@ -441,7 +445,7 @@ export function EditableFollowUpAction({
                 ? <p className="muted-copy" data-follow-up-held="saving">Saving your edit… it holds automatic sending once saved.</p>
                 : automaticLine)}
       </div>}
-      <p className="review-send-hint">{url ? `To ${channel === "EMAIL" ? email : phone}. ` : ""}Open your app to send, then record what happened.</p>
+      {(!isCall || url) && <p className="review-send-hint">{url ? `To ${channel === "EMAIL" ? email : displayPhone}. ` : ""}{isCall ? "Opens your phone app." : "Open your app to send, then record what happened."}</p>}
       <div className="review-action-bar">
       {family !== "CALL" && copiedContent === copyContent && <p className="review-copy-question" role="status">Did you send the message to {contactName}?</p>}
       <div className="editable-follow-up-actions">

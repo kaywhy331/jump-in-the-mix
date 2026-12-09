@@ -415,12 +415,14 @@ test("a row says the reason, then the Mix, on one line; a one-time follow-up nev
   // The review gives the reason under the Mix name; a one-time follow-up's review leads with its reason.
   await lead.getByRole("button", { name: "Review message for Gwen Group: Text, 1 day overdue", exact: true }).click();
   await expect(openReview(page).locator(".review-mix-name")).toHaveText("Estimate follow-up");
+  await expect(openReview(page).locator(".review-metadata")).toHaveText("Estimate follow-up, step 1 of 3, 1 day late");
   await expect(openReview(page).locator(".review-reason")).toHaveText("Referral follow-up");
   await page.keyboard.press("Escape");
   await expect(card(page, id.gwenText).locator(".follow-up-review-sheet[open]")).toHaveCount(0);
   await card(page, id.una).getByRole("button", { name: "Review message for Una Once", exact: true }).click();
   const unaReview = card(page, id.una).locator(".follow-up-review-sheet[open]");
   await expect(unaReview.locator(".review-mix-name")).toHaveText("Bring the paint samples");
+  await expect(unaReview.locator(".review-metadata")).not.toContainText("step");
   await expect(unaReview.locator(".review-reason")).toHaveCount(0);
 });
 

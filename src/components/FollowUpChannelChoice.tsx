@@ -10,7 +10,7 @@ export type ChannelChoiceOption = { family: PreparationFamily; label: string; ic
 /**
  * The compact choice between a follow-up's text, email and call versions. Every option stays
  * visible; one the person can't receive is greyed out with the reason in plain text, and the
- * version Today opens on carries a "Recommended" tag. Choosing records the family for this follow-up and re-reads the card;
+ * version Today opens on carries a dot labelled "Recommended". Choosing records the family for this follow-up and re-reads the card;
  * it schedules nothing and sends nothing. Wording the owner has typed into the current variant
  * is flushed by its editor as the card re-renders, so switching never loses an edit.
  */
@@ -58,7 +58,7 @@ export function FollowUpChannelChoice({ jumpId, contactName, options, selected, 
         {options.map((option) => (
           <div key={option.family} className="channel-choice-option">
           <button type="button" className="when-chip" aria-pressed={option.family === current} disabled={busy || Boolean(option.unavailable)} aria-describedby={option.unavailable ? `${jumpId}-channel-${option.family}-missing` : undefined} onClick={() => { void choose(option.family); }}>
-            <AppIcon name={option.icon} /><span>{option.label}</span>{option.recommended && <small className="channel-recommended">Recommended</small>}
+            <AppIcon name={option.icon} /><span>{option.label}</span>{option.recommended && <span className="channel-recommended" title="Recommended"><span className="sr-only">Recommended</span></span>}
           </button>
           {option.unavailable && <small id={`${jumpId}-channel-${option.family}-missing`} className="muted-copy">{option.unavailable}.{missingMethodHref && option.unavailable.startsWith("Needs") && <> <a className="inline-action" href={missingMethodHref}>Add {option.family === "EMAIL" ? "email" : "phone"}</a></>}</small>}
           </div>

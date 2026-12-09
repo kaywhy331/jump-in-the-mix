@@ -1,8 +1,36 @@
 import { describe, expect, it } from "vitest";
-import { automaticSendingLine, followUpHandoffUrl } from "@/components/EditableFollowUpAction";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { automaticSendingLine, EditableFollowUpAction, followUpHandoffUrl } from "@/components/EditableFollowUpAction";
 
 const body = "Hi Alex, your estimate is ready.";
 const encoded = encodeURIComponent(body);
+
+describe("review recipient and handoff hint", () => {
+  const render = (channel: string, phone: string | null = "5552345678") => renderToStaticMarkup(createElement(EditableFollowUpAction, {
+    jumpId: "sample-follow-up", contactId: "sample-contact", contactName: "Alex", channel,
+    email: "alex@example.com", phone, displayPhone: phone ? "(555) 234-5678" : null,
+    phoneDialTarget: phone ? "+15552345678" : null, initialContent: body,
+    family: channel === "EMAIL" ? "EMAIL" : channel === "SMS" ? "TEXT" : "CALL",
+    template: null, values: {}, draft: null, stepVersionId: "sample-step", contextVersions: {}
+  }));
+
+  it.each(["PHONE_CALL", "VOICEMAIL"])("shows the formatted number for %s while preserving the dial target", channel => {
+    const html = render(channel);
+    expect(html).toContain('<p class="review-send-hint">To (555) 234-5678. Opens your phone app.</p>');
+    expect(html).toContain('href="tel:+15552345678"');
+    expect(html).not.toContain("Open your app to send");
+  });
+
+  it("keeps message sending instructions and uses the email address for email", () => {
+    expect(render("SMS")).toContain("To (555) 234-5678. Open your app to send, then record what happened.");
+    expect(render("EMAIL")).toContain("To alex@example.com. Open your app to send, then record what happened.");
+  });
+
+  it("does not promise to open a phone app without a callable number", () => {
+    expect(render("PHONE_CALL", null)).not.toContain("review-send-hint");
+  });
+});
 
 describe("followUpHandoffUrl", () => {
   // The dial target is computed on the server from the stored canonical key (phone-number.ts), so

@@ -81,8 +81,15 @@
 .draft-status-warning { color: var(--warning); font-weight: 600; }
 .draft-status-warning .text-button { font-size: inherit; }
 
-/* Channel choice: every version visible; the default carries a Recommended tag, unavailable ones are greyed. */
-.follow-up-channel-choice .when-chip { position: relative; flex-wrap: wrap; }
-.channel-recommended { flex-basis: 100%; margin-top: -2px; color: var(--violet-text); font-size: .6875rem; font-weight: 700; line-height: 1.1; text-transform: none; }
+/* Channel choice: shared rows keep every tab equally tall, including at enlarged text sizes. */
+.follow-up-channel-choice .when-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.follow-up-channel-choice .channel-choice-option { grid-row: span 2; grid-template-rows: subgrid; }
+.follow-up-channel-choice .when-chip { position: relative; flex-wrap: wrap; min-height: 44px; padding-inline: 4px; gap: 4px; font-size: .8125rem; }
+.channel-recommended { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--violet-text); }
 .follow-up-channel-choice .when-chip:disabled { opacity: .45; cursor: not-allowed; }
 .channel-missing { margin: 6px 0 0; font-size: .8125rem; }
+
+.sheet-heading-link { display: flex; align-items: center; flex: 1; min-width: 0; min-height: 44px; gap: 12px; color: inherit; text-decoration: none; }
+.sheet-heading-link > svg { width: 18px; height: 18px; flex: 0 0 18px; }
+.review-mix-heading .review-metadata { margin: 0; font-size: .8125rem; line-height: 1.5; }
+.review-metadata .review-mix-name { font-size: inherit; }

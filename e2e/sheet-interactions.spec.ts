@@ -47,6 +47,22 @@ async function closeSheet(page: Page) {
 }
 async function audit(page: Page) { expect((await axeInPage(page).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]); }
 
+test("phone review header opens the contact from its avatar and name", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const contact = await prisma.contact.findFirstOrThrow({ where: { workspaceId, displayName: "Sheet person 2" } });
+  for (const target of [".review-person-avatar", "h2"]) {
+    await page.goto("/jumps"); await ready(page);
+    await page.getByRole("button", { name: "Review message for Sheet person 2", exact: true }).click();
+    const review = page.getByRole("dialog", { name: "Follow up with Sheet person 2", exact: true });
+    const link = review.locator(".sheet-header").getByRole("link", { name: "Open contact for Sheet person 2", exact: true });
+    await expect(link).toHaveAttribute("href", `/contacts/${contact.id}`);
+    await expect(review.getByRole("heading", { level: 2 })).toBeFocused();
+    await link.locator(target).click();
+    await expect(page).toHaveURL(new RegExp(`/contacts/${contact.id}$`));
+    await expect(page.getByRole("heading", { name: "Sheet person 2", exact: true })).toBeVisible();
+  }
+});
+
 test("message drafts, snooze fields, nested confirmation and focus survive closing and reopening", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/jumps"); await ready(page);
   const review = page.getByRole("button", { name: "Review message for Sheet person 2", exact: true });

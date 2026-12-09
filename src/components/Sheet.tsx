@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { AppIcon } from "@/components/AppIcon";
 import { DOCKED_REVIEW_MEDIA, openSheet } from "@/lib/sheet-layout";
@@ -12,6 +13,7 @@ export function Sheet({
   accessibleTitle,
   description,
   leading,
+  titleHref,
   children,
   className = "",
   initiallyOpen = false,
@@ -22,6 +24,8 @@ export function Sheet({
   accessibleTitle?: string;
   description?: string;
   leading?: ReactNode;
+  /** Makes the avatar and heading a single contact-navigation target. */
+  titleHref?: string;
   children: ReactNode;
   className?: string;
   initiallyOpen?: boolean;
@@ -102,6 +106,13 @@ export function Sheet({
     if (dialogRef.current?.open || (docked && document.querySelector(".follow-up-review-sheet[open]"))) return;
     triggerRef.current?.querySelector<HTMLElement>("button, a, [tabindex]")?.focus();
   };
+  const heading = <>
+    {leading}
+    <div className="sheet-heading-copy">
+      <h2 id={titleId} ref={titleRef} tabIndex={-1}>{title}</h2>
+      {description && <p id={descriptionId}>{description}</p>}
+    </div>
+  </>;
 
   return (
     <>
@@ -125,11 +136,7 @@ export function Sheet({
       >
         <div className="sheet-panel">
           <header className="sheet-header">
-            {leading}
-            <div className="sheet-heading-copy">
-              <h2 id={titleId} ref={titleRef} tabIndex={-1}>{title}</h2>
-              {description && <p id={descriptionId}>{description}</p>}
-            </div>
+            {titleHref ? <Link className="sheet-heading-link" href={titleHref} aria-label={`Open contact for ${title}`} onNavigate={close}>{heading}<AppIcon name="chevronRight" /></Link> : heading}
             <button className="icon-button" type="button" onClick={close} aria-label={`Close ${accessibleTitle ?? title}`}><AppIcon name="close" /></button>
           </header>
           {/* Today shows follow-up confirmations here, each with its Undo, while this review is open (D70). */}
