@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   contactFindFirst: vi.fn(),
   memberships: vi.fn(),
   jobCreate: vi.fn(),
+  transaction: vi.fn(),
   tx: {
     $queryRaw: vi.fn(),
     contact: { update: vi.fn(), findFirst: vi.fn() },
@@ -37,7 +38,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: {
   job: { create: mocks.jobCreate },
   // No preference row: the workspace reads phone numbers as North American (US).
   workspacePreference: { findUnique: async () => null },
-  $transaction: (fn: (tx: typeof mocks.tx) => unknown) => fn(mocks.tx)
+  $transaction: mocks.transaction
 } }));
 import { createContactAction, saveContactFormAction, updateContactAction } from "@/lib/contact-actions";
 import { STALE_CONTACT_SAVE, contactRevision } from "@/lib/contact-revision";
@@ -65,6 +66,7 @@ const owner = { authUser: { id: "owner" } };
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.transaction.mockImplementation((fn: (tx: typeof mocks.tx) => unknown) => fn(mocks.tx));
   mocks.auth.mockResolvedValue({ session: owner, user: { id: "owner" }, workspace: { id: "workspace" }, impersonation: null });
   mocks.memberships.mockResolvedValue([]);
   mocks.emailConflict.mockResolvedValue(null);
@@ -76,7 +78,7 @@ beforeEach(() => {
 
 describe("contact form duplicate check", () => {
   it("names an archived owner of the phone and links to Archived contacts filtered by the typed value", async () => {
-    mocks.phoneConflict.mockResolvedValue({ contact: { displayName: "Bob Smith", archivedAt: new Date("2025-01-01T00:00:00Z") } });
+    mocks.phoneConflict.mockResolvedValue({ contact: { id: "archived_bob", displayName: "Bob Smith", archivedAt: new Date("2025-01-01T00:00:00Z") } });
     const result = await saveContactFormAction({}, form({ firstName: "Bob", phoneValue: "+1 (555) 234-5678", phoneLabel: "Mobile" }));
     expect(result).toEqual({
       error: "That phone already belongs to Bob Smith (archived). Restore them from Archived contacts or use another number.",
@@ -86,27 +88,37 @@ describe("contact form duplicate check", () => {
     // Both keys: the canonical one and the format-based one a row saved before the key change holds.
     expect(mocks.phoneConflict).toHaveBeenCalledWith({
       where: { normalized: { in: ["+15552345678"] }, contact: { workspaceId: "workspace" } },
-      select: { contact: { select: { displayName: true, archivedAt: true } } }
+      select: { contact: { select: { id: true, displayName: true, archivedAt: true } } }
     });
     expect(JSON.stringify(mocks.phoneConflict.mock.calls[0][0].where)).not.toContain("archivedAt");
   });
 
-  it("names an active owner of the email and points at Find duplicates", async () => {
-    mocks.emailConflict.mockResolvedValue({ contact: { displayName: "Dana Reyes", archivedAt: null } });
-    const result = await saveContactFormAction({}, form({ firstName: "Dana", emailValue: "dana@example.com" }));
-    expect(result).toEqual({
-      error: "That email already belongs to Dana Reyes. Use Find duplicates if these are the same person.",
-      errorLink: { href: "/contacts/duplicates", label: "Find duplicates" },
-      field: "emailValue:0"
-    });
-    expect(mocks.emailConflict).toHaveBeenCalledWith({
-      where: { normalized: "dana@example.com", contact: { workspaceId: "workspace" } },
-      select: { contact: { select: { displayName: true, archivedAt: true } } }
-    });
+  it.each([
+    { kind: "email", value: "dana@example.com", id: "existing_email", normalized: "dana@example.com" },
+    { kind: "phone", value: "+1 (555) 234-5678", id: "existing_phone", normalized: { in: ["+15552345678"] } }
+  ] as const)("links a duplicate $kind to its existing contact without saving", async ({ kind, value, id, normalized }) => {
+    const conflict = kind === "email" ? mocks.emailConflict : mocks.phoneConflict;
+    conflict.mockResolvedValue({ contact: { id, displayName: "Dana Reyes", archivedAt: null } });
+    // Both creating and editing must link to the match, never the submitted contact id.
+    for (const contactId of ["", "contact_1"]) {
+      const result = await saveContactFormAction({}, form({ contactId, firstName: "Dana", [`${kind}Value`]: value, workspaceId: "untrusted_workspace" }));
+      expect(result.errorLink).toEqual({ href: `/contacts/${id}`, label: "Open contact" });
+      expect(result).toEqual({
+        error: `That ${kind} already belongs to Dana Reyes. Open their contact to review it.`,
+        errorLink: { href: `/contacts/${id}`, label: "Open contact" },
+        field: `${kind}Value:0`
+      });
+      expect(conflict).toHaveBeenLastCalledWith({
+        where: { normalized, ...(contactId ? { contactId: { not: contactId } } : {}), contact: { workspaceId: "workspace" } },
+        select: { contact: { select: { id: true, displayName: true, archivedAt: true } } }
+      });
+    }
+    expect(mocks.transaction).not.toHaveBeenCalled();
+    expect(mocks.jobCreate).not.toHaveBeenCalled();
   });
 
   it("excludes the contact being edited and keeps the archived wording on edits too", async () => {
-    mocks.phoneConflict.mockResolvedValue({ contact: { displayName: "Old Bob", archivedAt: new Date("2025-01-01T00:00:00Z") } });
+    mocks.phoneConflict.mockResolvedValue({ contact: { id: "archived_bob", displayName: "Old Bob", archivedAt: new Date("2025-01-01T00:00:00Z") } });
     const result = await saveContactFormAction({}, form({ contactId: "contact_1", firstName: "Bob", phoneValue: "(555) 234-5678" }));
     expect(result.error).toBe("That phone already belongs to Old Bob (archived). Restore them from Archived contacts or use another number.");
     expect(result.errorLink).toEqual({ href: "/contacts/archived?q=(555)%20234-5678", label: "Open Archived contacts" });
@@ -137,9 +149,9 @@ describe("contact form field errors", () => {
   });
 
   it("names the row whose phone belongs to someone else, whatever punctuation was typed", async () => {
-    mocks.phoneConflict.mockImplementation(async ({ where }: { where: { normalized: { in: string[] } } }) => where.normalized.in.includes("5552345678") ? { contact: { displayName: "Dana Reyes", archivedAt: null } } : null);
+    mocks.phoneConflict.mockImplementation(async ({ where }: { where: { normalized: { in: string[] } } }) => where.normalized.in.includes("5552345678") ? { contact: { id: "existing_phone", displayName: "Dana Reyes", archivedAt: null } } : null);
     const result = await saveContactFormAction({}, form({ firstName: "Bob", phoneValue: ["(555) 111-2222", "555.234.5678"] }));
-    expect(result).toMatchObject({ error: "That phone already belongs to Dana Reyes. Use Find duplicates if these are the same person.", field: "phoneValue:1" });
+    expect(result).toMatchObject({ error: "That phone already belongs to Dana Reyes. Open their contact to review it.", errorLink: { href: "/contacts/existing_phone", label: "Open contact" }, field: "phoneValue:1" });
   });
 });
 
