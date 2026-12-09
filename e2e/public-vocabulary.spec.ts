@@ -16,7 +16,7 @@ const widths = [320, 375, 390, 599, 600, 601, 760, 761, 767, 768, 834, 900, 901,
 test.use({ screenshot: "off", video: "off", trace: "off" });
 
 for (const theme of themes) {
-  test(`public headers keep returning-member access and waitlist in ${theme}`, async ({ page, context }, testInfo) => {
+  test(`public headers offer the next action for each session state in ${theme}`, async ({ page, context }, testInfo) => {
     const database = new URL(process.env.DATABASE_URL ?? "");
     expect(["localhost", "127.0.0.1"]).toContain(database.hostname);
     expect(database.pathname).toMatch(/^\/jitm_design_/);
@@ -35,7 +35,10 @@ for (const theme of themes) {
           await test.step(`${route} ${signedIn ? "signed in" : "signed out"} ${width}`, async () => {
             await page.goto(route);
             const header = page.locator(".public-header");
-            await expect(header.getByRole("link", { name: "Join the waitlist", exact: true })).toBeVisible();
+            if (signedIn) {
+              await expect(header.getByRole("link", { name: "Join the waitlist", exact: true })).toHaveCount(0);
+              await expect(header.locator(".public-site-nav > .button.primary")).toHaveText("Open Today");
+            } else await expect(header.getByRole("link", { name: "Join the waitlist", exact: true })).toBeVisible();
             const menu = header.locator(".public-mobile-menu > summary");
             // Use the native summary's keyboard path in desktop and touch Chromium.
             if (width === 375) { await menu.focus(); await page.keyboard.press("Enter"); }
