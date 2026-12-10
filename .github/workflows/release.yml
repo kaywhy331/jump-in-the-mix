@@ -106,7 +106,7 @@ jobs:
           git merge-base --is-ancestor "$CANDIDATE_SHA" "$APPROVED_MAIN_SHA"
           git merge-base --is-ancestor "$APPROVED_MAIN_SHA" FETCH_HEAD
           test "$CANDIDATE_SHA" = "$(jq -r '.candidate.candidate_sha' <<< "$APPROVAL")"
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -446,7 +446,7 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       - name: Bind approval and refuse unresolved operations
@@ -509,7 +509,7 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       - name: WF-06 steps 12-14 - Annotated tag, record branch and owner summary
