@@ -59,8 +59,66 @@ Redeploy `dcdd9697` to web, then the worker, verify and record. No data needs re
 
 ## Follow-ups
 
-- An account name longer than about 25 characters runs past the edge of the desktop sidebar instead of ending in dots. The same before this release.
-- Known LOW items listed in PR #256: a held form gives no reason; two switches in Personal preferences; the forms that aren't held, of which Merge duplicates is covered by the wording of JITM-08 §2.24; the Tab order in the phone review.
-- PRs #244 and #241 are about the Snooze and Skip Beat buttons that PR #256 replaced with Later. They need a decision to close.
+- Closed by the follow-up release below: the long account name in the desktop sidebar, the two switches in Personal preferences, Merge duplicates and contact preferences.
+- Closed on Kevin's word the same day: PRs #244 and #241, about the Snooze and Skip Beat buttons that PR #256 replaced with Later. Their branches are kept.
+- Still open, LOW: a held form gives no reason; the Tab order in the phone review.
 - The release smoke has now failed twice on the New contacts wording (also on November 5). The next release should start from this release's script.
 - Carried forward: the committed release script (D18), a restore rehearsal, and the external uptime monitor.
+
+# Follow-up release — December 14, 2026
+
+Live since 2026-12-14T18:12:06Z (UTC). A patch release that closes the small items the first release left open (PR #258). It is code-only: no migration, no dependency change and no configuration change. Rollback: redeploy `1a7ef5fcacf75cf436c63f9bdaebe7eac0b81d1f`, web first and then the worker.
+
+| Item | Evidence |
+| --- | --- |
+| Previous production | `1a7ef5fcacf75cf436c63f9bdaebe7eac0b81d1f`, `prod-2026-12-14-1a7ef5f` |
+| Application | `1cd857dba80be7ee92b8fa56727962c02306fcd0`, the merge of PR #258; `prod-2026-12-14-1cd857d` |
+| Migration | None; 79 migrations, checksums match |
+| Fresh encrypted backup | `crn-dah1j5ht0dsc73e709ig-1797271419`, stored 2026-12-14T18:04:36Z, three objects |
+| Worker | `dep-dcg2vlsipgvc739l0gig`, live 2026-12-14T18:06:43Z |
+| Web | `dep-dcg31gvf3r2c7393jt5g`, live 2026-12-14T18:12:06Z, build `pcIxasNZB2-SWD82hf6Gy` |
+| Final check | PASS at 2026-12-14T18:31:59Z |
+
+## What changed
+
+Nine files, one of them the record of the first release.
+
+- **First setup step:** a name typed, or a saved person chosen, before the page's code arrives stays.
+- **Contact preferences and Merge duplicates** wait for their own code, like the other forms. An early preference could look saved and not be.
+- **Personal preferences:** the switches for the Quick Add key and for swiping wait the same way.
+- **Desktop sidebar:** a long account name ends in dots.
+- **Standard:** JITM-08 §2.24, version 4.1.0.
+
+Kevin asked for it on 2026-12-14: "Yes, please wrap up what needs to be wrapped up properly to fully implement the needed updates for jump in the mix." The feature map (JITM-01 §2.22) is unchanged.
+
+## Verification
+
+- VERIFIED-CI on `1cd857db`: CI 49349579625, Security 49349579399, Docker build 49349579360 and the post-merge audit, 19 of 19 checks green. Browser suite on the production build in both projects: 2,015 passed the first time and 1 on a retry.
+- First failure, recorded: on `7c55ad6e`, `ui-ux-readiness:174` failed in both projects. It counted the profile's own preferences form, which now waits too. The test was fixed in `58283c3c`.
+- Intermittent: `quiet-days:118` needed a retry on `58283c3c` and `1cd857db`, and `today-momentum:128` on `58283c3c`. The same two tests needed retries in hosted runs from December 3 and 4 on, before this change.
+- **Deviation from WF-06 step 3.** Tier 3 asks for a local production build (JITM-12 §2.11). GitHub's hosted production builds stood in for it, for the candidate and for `1a7ef5fc` (CI 49319415193, 2,008 passed). Nothing fails only on the candidate.
+- **WF-05:** Approve at `58283c3c`, whose tree is identical to the merge, with no open finding. The first round, at `e3747810`, asked for changes; all four were made.
+
+## Release steps
+
+1. Preflight at 18:03:38Z, backup, worker with its queue probe, web: passed.
+2. Postflight: passed. 30 public checks, 9 files and 24 assets match.
+3. Live smoke, first attempt (18:14:29Z to 18:16:18Z): 12 checks passed, then the script failed on its own selector for the new preference check. The synthetic rows were removed.
+4. Live smoke, second attempt (18:18:04Z to 18:31:52Z): all 21 checks passed, no page error, synthetic rows removed. New: a contact preference is saved by the choice itself; both switches keep their choice after a reload; the 34-character account name ends in dots 23px inside the sidebar.
+5. The page check that the first release lacked, on the live site: 31 public pages signed out and 47 signed-in pages, each at 26 sizes with a mouse and 5 with touch, in both themes. No sideways scroll, no control outside the page, no axe violation. It marked two things, both under Follow-ups. The signed-in pictures at 390px in light and 1440px in dark were looked at.
+6. Final check: passed. Record counts equal the baseline; no synthetic rows, probe jobs, failed jobs or rate-limit blocks; health 200 nine times; both services on `1cd857db` with auto-deploy off.
+
+## Rollback
+
+Redeploy `1a7ef5fc` to web, then the worker, verify and record. No data needs reversing. Not used.
+
+## Owner steps and NOT RUN
+
+- Owner: tell testers to reload the app.
+- NOT RUN: a local tier 3 run; a practice run of the live check; the early name and the early saved person on the live site (covered by the hosted tests); the staff pages at these sizes; real phones, Android keyboards and screen readers; Firefox and Safari.
+
+## Follow-ups
+
+- **Main heading:** `/templates/journeys` has no `h1` at any width. An open Mix and its editor have none below 1200px. The same before both releases.
+- **Touch screens wider than 900px:** some compact buttons are 36px high, where JITM-10 §2.1 asks for 44px: the More options button on Today, Map options on Journey, Share, Edit and Preview on a Mix, and the email and phone buttons on Edit contact.
+- The next release should start from this release's scripts.
