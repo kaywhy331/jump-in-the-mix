@@ -86,6 +86,9 @@ export function OnboardingForm({ userName, industry, timezone, today, locale, sc
   useEffect(() => { setStandalone(window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true); }, []);
   const [contactId, setContactId] = useState("");
   const [personName, setPersonName] = useState("");
+  // This is the first field a new person meets: a name typed before the page's code arrived stays.
+  const nameRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (nameRef.current?.value) setPersonName(nameRef.current.value); }, []);
   const [businessName, setBusinessName] = useState(company ?? "");
   const [signature, setSignature] = useState(smsSignature ?? userName);
   const [followUpDate, setFollowUpDate] = useState(today);
@@ -135,7 +138,7 @@ export function OnboardingForm({ userName, industry, timezone, today, locale, sc
         <legend tabIndex={-1}>{STEPS[0]}</legend>
         {contacts.length > 0 && <label className="field"><span>Choose a saved person</span><select name="contactId" value={contactId} onChange={event => setContactId(event.target.value)}><option value="">Add someone new</option>{contacts.map(contact => <option key={contact.id} value={contact.id}>{contact.displayName}</option>)}</select></label>}
         {!contactId && <div className="form-grid onboarding-pair">
-          <div className="field full"><label htmlFor="contactName">Name</label><input id="contactName" name="contactName" autoComplete="name" placeholder="Jordan Lee" required enterKeyHint="next" value={personName} onChange={event => setPersonName(event.target.value)} /></div>
+          <div className="field full"><label htmlFor="contactName">Name</label><input ref={nameRef} id="contactName" name="contactName" autoComplete="name" placeholder="Jordan Lee" required enterKeyHint="next" value={personName} onChange={event => setPersonName(event.target.value)} /></div>
           <div className="field"><label htmlFor="contactPhone">Mobile phone <small>optional</small></label><input id="contactPhone" name="contactPhone" inputMode="tel" autoComplete="tel" placeholder="(555) 555-0123" enterKeyHint="next" aria-describedby="contact-methods-help" /></div>
           <div className="field"><label htmlFor="contactEmail">Email <small>optional</small></label><input id="contactEmail" name="contactEmail" type="email" inputMode="email" autoComplete="email" enterKeyHint="next" aria-describedby="contact-methods-help" /></div>
           <small id="contact-methods-help">{contactMethodsHint(firstChannel)}</small>

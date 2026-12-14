@@ -64,6 +64,24 @@ test.afterEach(async () => {
   expect(errors).toEqual([]);
 });
 
+test.describe("on a slow connection", () => {
+  // The service worker would serve the code itself.
+  test.use({ serviceWorkers: "block" });
+  test("a name typed before the page's code arrives stays", async ({ page }) => {
+    await account(page);
+    let release = () => {};
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**/_next/static/**/*.js*", async route => { await held; await route.continue(); });
+    await page.goto("/onboarding", { waitUntil: "commit" });
+    const name = page.getByLabel("Name", { exact: true });
+    await name.fill("Riley Example");
+    release();
+    await setupStep(page, "Your business");
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(name).toHaveValue("Riley Example");
+  });
+});
+
 test("a real estate start offers the Real estate Mega-Mix as the optional next step", async ({ page }) => {
   await account(page);
   await prepareFirstFollowUp(page, { businessType: "Real estate" });

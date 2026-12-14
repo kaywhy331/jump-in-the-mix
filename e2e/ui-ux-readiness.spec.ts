@@ -68,13 +68,15 @@ test("contact navigation asks before discarding edits", async ({ page }) => {
 // before it would be lost, or saved as the old value. The service worker is off, because it would serve the code itself.
 test.describe("with the form's own code held back", () => {
   test.use({ serviceWorkers: "block" });
+  /** Words found only in the code of the forms below. */
+  const formCode = ["Leave without saving your changes?", "Try this rule with fictional Alex", "duplicate-merge-form", "contact-relationship-chips"];
   /** Opens the page and runs `meanwhile` while the form's code is on its way, then lets the code through. */
   async function beforeItsCode(page: Page, path: string, meanwhile: () => Promise<unknown>) {
     let release = () => {}, holding = 0;
     const held = new Promise<void>(resolve => { release = resolve; });
     await page.route("**/_next/static/**/*.js*", async route => {
       const response = await route.fetch(), body = await response.text();
-      if (body.includes("Leave without saving your changes?") || body.includes("Try this rule with fictional Alex")) { holding++; await held; }
+      if (formCode.some(words => body.includes(words))) { holding++; await held; }
       await route.fulfill({ response, body });
     });
     await page.goto(path, { waitUntil: "commit" });
@@ -90,7 +92,8 @@ test.describe("with the form's own code held back", () => {
     try {
     for (const [path, name] of [
       ["/settings/business/services", null], ["/settings/business/signatures", "emailSignature"], ["/settings/new-contacts", null], ["/account/preferences/scheduling?journeySetup=1", null],
-      ["/mixes/new?custom=1", "name"], ["/mixes/mega?new=1", "name"], [`/contacts/${contactId}/edit`, "firstName"], ["/settings/journey", "eventType"]
+      ["/mixes/new?custom=1", "name"], ["/mixes/mega?new=1", "name"], [`/contacts/${contactId}/edit`, "firstName"], ["/settings/journey", "eventType"],
+      ["/contacts/duplicates", "survivorContactId"], [`/contacts/${contactId}`, "priority"]
     ] as const) await test.step(path, async () => {
       const field = page.locator("main form:has([data-form-hold])").locator(name ? `[name="${name}"]` : "input:visible, select:visible").first();
       let before = "";
@@ -221,4 +224,37 @@ test("the second duplicate can be chosen as survivor", async ({ page }) => {
   await page.waitForURL(new RegExp(`/contacts/${second}`));
   expect((await prisma.contact.findUniqueOrThrow({ where: { id: second! } })).archivedAt).toBeNull();
   expect((await prisma.contact.findUniqueOrThrow({ where: { id: first! } })).archivedAt).not.toBeNull();
+});
+
+test("the two switches kept in this browser wait for the page's code, and then keep their choice", async ({ page }) => {
+  const html = await (await page.request.get("/account/preferences")).text();
+  const waiting = [...html.matchAll(/<label[^>]*class="checkbox-row"[^>]*>/g)].filter(([tag]) => tag.includes("inert"));
+  expect(waiting, "both come waiting from the server").toHaveLength(2);
+  await page.goto("/account/preferences");
+  for (const name of ["Quick Add keyboard shortcut (N)", "Swipe between sections"]) {
+    const control = page.getByRole("switch", { name, exact: true });
+    await expect(control).toBeChecked();
+    await page.locator("label").filter({ has: control }).click();
+    await expect(control).not.toBeChecked();
+    await page.reload();
+    await expect(control).toBeVisible();
+    await expect(control).not.toBeChecked();
+    await page.locator("label").filter({ has: control }).click();
+    await expect(control).toBeChecked();
+  }
+});
+
+test("a long account name ends in dots inside the desktop sidebar", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/more");
+  const trigger = page.locator(".sidebar-account-trigger");
+  await expect(trigger).toBeVisible();
+  const size = await trigger.evaluate(element => {
+    const name = element.querySelector("span")!; name.textContent = "Alexandria Montgomery-Featherstonehaugh";
+    const box = element.getBoundingClientRect(), rail = element.closest(".sidebar")!.getBoundingClientRect();
+    return { left: box.left - rail.left, right: rail.right - box.right, cut: name.scrollWidth > name.clientWidth, dots: getComputedStyle(name).textOverflow };
+  });
+  expect(size.left).toBeGreaterThan(8);
+  expect(size.right).toBeGreaterThan(8);
+  expect(size).toMatchObject({ cut: true, dots: "ellipsis" });
 });
