@@ -220,6 +220,16 @@ test("Choose another file and Back return focus to the first heading", async ({ 
   }
 });
 
+test("on a short screen the import buttons scroll with the form (JITM-07 §2.26)", async ({ page }) => {
+  await openWizard(page);
+  await chooseByKeyboard(page, nameOnly);
+  const actions = page.locator(".import-stage-actions");
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(actions).toHaveCSS("position", "static");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(actions).toHaveCSS("position", "sticky");
+});
+
 test("a rejected file moves focus to the error, and the corrected file moves it to the next heading", async ({ page }) => {
   await openWizard(page);
   await chooseByKeyboard(page, { name: "synthetic.png", mimeType: "image/png", buffer: png });

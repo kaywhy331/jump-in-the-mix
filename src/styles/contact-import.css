@@ -87,3 +87,6 @@
   .import-summary-grid { grid-template-columns: repeat(2, 1fr); }
   .import-result-list > div { grid-template-columns: 1fr; }
 }
+
+/* A short screen keeps its height for the form, so the buttons scroll with it (JITM-07 §2.26). */
+@media (max-height: 480px) { .import-stage-actions { position: static; } }

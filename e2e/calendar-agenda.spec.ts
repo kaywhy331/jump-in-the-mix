@@ -85,6 +85,14 @@ test("agenda is the default with events, New event has history, and Cancel and f
   }
 });
 
+test("Calendar stays centered beside the rail on a very wide screen (JITM-07 §2.28)", async ({ page }) => {
+  await page.setViewportSize({ width: 3110, height: 1147 });
+  await page.goto("/calendar?date=2027-10-15"); await ready(page);
+  const gaps = await page.locator(".calendar-page").evaluate(element => { const own = element.getBoundingClientRect(), main = element.closest("main")!.getBoundingClientRect(); return [own.left - main.left, main.right - own.right]; });
+  expect(gaps[0]).toBeGreaterThan(200);
+  expect(Math.abs(gaps[0] - gaps[1])).toBeLessThanOrEqual(2);
+});
+
 test("an empty agenda stays deliberate, and the requested form keeps entries through an availability failure", async ({ page }) => {
   await page.goto("/calendar?date=2027-10-17&edit=missing-event"); await ready(page);
   await expect(page.locator(".calendar-editor-panel")).not.toBeVisible();

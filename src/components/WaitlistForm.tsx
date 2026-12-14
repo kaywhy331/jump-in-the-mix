@@ -21,6 +21,8 @@ export function WaitlistSteps({ done = 0 }: { done?: number }) {
     <li key={step} data-done={index < done || undefined} aria-current={done > 0 && index === done ? "step" : undefined}><span className="waitlist-step-mark" aria-hidden="true">{index < done ? <AppIcon name="check" /> : index + 1}</span><span>{index < done && <span className="sr-only">Done: </span>}{step}</span></li>)}</ol>;
 }
 
+const SENT_HEADING = "Check your inbox";
+
 /**
  * The waitlist request. Once it is sent, the whole form becomes "Check your inbox": what was sent, where, and one button
  * that opens that inbox (JITM-08 §2.39). `children` is what the page shows before that, and `headingLevel` fits its outline.
@@ -50,9 +52,16 @@ export function WaitlistForm({ scenarioId, headingLevel: Heading = "h3", childre
   const sent = state.status === "submitted" && editing !== state;
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (sent) { heading.current?.scrollIntoView({ block: "nearest" }); heading.current?.focus({ preventScroll: true }); } }, [sent]);
+  // On the waitlist's own page this heading is the H1, so the tab takes its name too (JITM-10 §2.22).
+  useEffect(() => {
+    if (!sent || Heading !== "h1") return;
+    const before = document.title;
+    document.title = before.replace(/^.*(?= \| )/, SENT_HEADING);
+    return () => { document.title = before; };
+  }, [sent, Heading]);
   return <>
     {sent && <div className="waitlist-sent">
-      <Heading ref={heading} tabIndex={-1}>Check your inbox</Heading>
+      <Heading ref={heading} tabIndex={-1}>{SENT_HEADING}</Heading>
       <div aria-live="polite">{overLimit
         ? <p role="alert" className="inline-form-error">No new email was sent. This address has reached today’s limit of {WAITLIST_EMAIL_REQUESTS_PER_DAY} confirmation emails. Check your spam folder, or request another tomorrow.</p>
         : <p>If <strong>{state.email}</strong> needs confirmation, we’ve sent a link. If you’re already confirmed or invited, your place is unchanged.</p>}</div>

@@ -7,14 +7,20 @@ import { getAdmissionPolicy } from "@/lib/admission";
 import { verifiedErrorMessage } from "@/lib/form-errors";
 import { PublicTrustLinks } from "@/components/PublicTrustLinks";
 
-export const metadata: Metadata = { title: "Join the waitlist" };
+type SearchParams = { error?: string; sig?: string; submitted?: string; confirmed?: string; scenario?: string };
 
-export default async function WaitlistPage({ searchParams }: { searchParams: Promise<{ error?: string; sig?: string; submitted?: string; confirmed?: string; scenario?: string }> }) {
+/** The heading names the state. It is also the document title (JITM-10 §2.22). */
+const pageName = (params: SearchParams) => params.confirmed ? "You’re on the waitlist" : params.submitted ? "Check your inbox" : "Join the waitlist";
+export async function generateMetadata({ searchParams }: { searchParams: Promise<SearchParams> }): Promise<Metadata> {
+  return { title: pageName(await searchParams) };
+}
+
+export default async function WaitlistPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
   const { collectionPaused } = await getAdmissionPolicy();
   const error = verifiedErrorMessage(params);
   const intro = <>
-    <div><h1>{params.confirmed ? "You’re on the waitlist" : params.submitted ? "Check your inbox" : "Join the waitlist"}</h1>
+    <div><h1>{pageName(params)}</h1>
     {!params.confirmed && <p>Request access with your email. Accounts are free, with no card to enter.</p>}</div>
     <WaitlistSteps done={params.confirmed ? 2 : params.submitted ? 1 : 0} />
     {error && <Notice type="error">{error}</Notice>}

@@ -48,6 +48,8 @@
 .contact-missing-method { position: relative; z-index: 1; font-weight: 600; color: var(--violet-text); }
 /* While selecting, it's plain text, not the link to edit the person (D90), so it reads like the rest of the line. */
 span.contact-missing-method { font-weight: inherit; color: inherit; }
+/* A 24px tap target (JITM-10 §2.1) that takes no extra room in the row; it grows away from the name above it. */
+a.contact-missing-method { padding-block-end: 6px; margin-block-end: -6px; }
 .contact-row-summary > :is(.contact-no-mix, .contact-no-mix-needed) { flex-shrink: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .contact-row-summary > .contact-no-mix { color: var(--text-3); }
 .contact-row-next { font-weight: 600; }

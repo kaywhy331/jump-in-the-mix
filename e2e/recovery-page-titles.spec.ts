@@ -38,6 +38,9 @@ const states = [
   { name: "reset-missing", path: "/reset-password", heading: "This reset link is incomplete", recovery: "/forgot-password" },
   { name: "reset-blank", path: "/reset-password?token=%20%20", heading: "This reset link is incomplete", recovery: "/forgot-password" },
   { name: "reset-valid", path: `/reset-password?token=${tokens.reset}`, heading: "Choose a new password" },
+  { name: "forgot", path: "/forgot-password", heading: "Reset your password" },
+  { name: "joined", path: "/waitlist?submitted=1", heading: "Check your inbox" },
+  { name: "confirmed", path: "/waitlist?confirmed=1", heading: "You’re on the waitlist" },
   { name: "waitlist-missing", path: "/waitlist/confirm", heading: "This confirmation link is incomplete", recovery: "/waitlist" },
   { name: "waitlist-blank", path: "/waitlist/confirm?token=%20%20", heading: "This confirmation link is incomplete", recovery: "/waitlist" },
   { name: "waitlist-valid", path: `/waitlist/confirm?token=${tokens.waitlist}`, heading: "Confirm your email" },
@@ -62,7 +65,7 @@ for (const state of states) {
         await expect(page.locator("form")).toHaveCount(0);
       }
       if (state.name.endsWith("valid")) await expect(page.locator("form")).toBeVisible();
-      if (!state.name.startsWith("reset")) await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
+      if (/^(waitlist|review)/.test(state.name)) await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
       if (state.name.startsWith("waitlist")) await expect(page.locator('meta[name="referrer"]')).toHaveAttribute("content", "no-referrer");
       expect((await axeInPage(page).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations).toEqual([]);
       if (process.env.RECOVERY_SCREENSHOTS === "1") await page.screenshot({ path: testInfo.outputPath(`${state.name}-${theme}.png`), fullPage: true });

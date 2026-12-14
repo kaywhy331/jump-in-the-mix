@@ -189,6 +189,15 @@ test("browser Undo recovers a lost response and keeps its completed result on re
   await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(0);
 });
 
+test("a device clock that runs fast still offers Undo, and the offer ends with the server's ten seconds", async ({ page }) => {
+  await page.addInitScript(() => { const now = Date.now.bind(Date); Date.now = () => now() + 60_000; });
+  await completeInBrowser(page);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "1 new person archived. Updates stay." })).toBeVisible();
+  // Everyone this import added is archived now, so nothing is left to view.
+  await expect(page.getByRole("link", { name: "View imported Contacts" })).toHaveCount(0);
+});
+
 for (const theme of ["light", "dark"] as const) {
   test(`notice is readable, focused and expires without losing focus in ${theme}`, async ({ page }, testInfo) => {
     await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });

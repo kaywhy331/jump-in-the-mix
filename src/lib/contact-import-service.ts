@@ -776,7 +776,7 @@ function archivedCount(value: Prisma.JsonValue | null | undefined): number | nul
   return typeof value.archivedCount === "number" ? value.archivedCount : null;
 }
 
-/** Reopening results never restarts the ten seconds measured from server completion. */
+/** Reopening results never restarts the ten seconds measured from server completion. `remainingMs` is that time by the server's clock. */
 export async function contactImportUndoState(workspaceId: string, actorUserId: string, batchId: string) {
   const batch = await prisma.contactImportBatch.findFirst({
     where: { id: batchId, workspaceId, actorUserId, workspace: { ownerId: actorUserId, owner: { suspendedAt: null } } },
@@ -786,7 +786,8 @@ export async function contactImportUndoState(workspaceId: string, actorUserId: s
   const receipt = await prisma.idempotencyKey.findUnique({
     where: { workspaceId_key: { workspaceId, key: `contact-import-undo:${batchId}` } }, select: { response: true }
   });
-  return { expiresAt: new Date(batch.completedAt.getTime() + IMPORT_UNDO_MS).toISOString(), archivedCount: archivedCount(receipt?.response) };
+  const expiresAt = batch.completedAt.getTime() + IMPORT_UNDO_MS;
+  return { expiresAt: new Date(expiresAt).toISOString(), remainingMs: Math.max(0, expiresAt - Date.now()), archivedCount: archivedCount(receipt?.response) };
 }
 
 export async function undoContactImport(input: { workspaceId: string; actorUserId: string; batchId: string }): Promise<{ archivedCount: number }> {

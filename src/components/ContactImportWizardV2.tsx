@@ -60,8 +60,12 @@ type ImportBatch = {
   createdAt: string;
   startedAt: string | null;
   completedAt: string | null;
-  undo?: { expiresAt: string; archivedCount: number | null } | null;
+  /** `until` is this device's own time for the end of Undo, set when the answer arrives (`withUndoEnd`). */
+  undo?: { expiresAt: string; remainingMs: number; until?: number; archivedCount: number | null } | null;
 };
+
+/** The server says how long is left, so a wrong clock on this device neither hides Undo nor keeps it too long. */
+const withUndoEnd = (batch: ImportBatch): ImportBatch => batch.undo ? { ...batch, undo: { ...batch.undo, until: Date.now() + batch.undo.remainingMs } } : batch;
 
 type Stage = "CHOOSE" | "REVIEW" | "RESULTS";
 
@@ -250,7 +254,7 @@ export function ContactImportWizardV2({
       const response = await fetch("/api/contacts/import", { cache: "no-store" });
       const payload = await response.json() as { batches?: ImportBatch[] };
       if (!response.ok) throw new Error("Recent imports are unavailable. Reload to try again.");
-      const batches = payload.batches ?? [];
+      const batches = (payload.batches ?? []).map(withUndoEnd);
       setRecentBatches(batches);
       const active = batches.find((item) => !terminal(item.status));
       if (active && !batch) { setBatch(active); setStage("RESULTS"); }
@@ -264,8 +268,7 @@ export function ContactImportWizardV2({
   }, [batch?.id]);
 
   useEffect(() => {
-    const remaining = batch?.undo && batch.undo.archivedCount === null
-      ? Date.parse(batch.undo.expiresAt) - Date.now() : 0;
+    const remaining = batch?.undo && batch.undo.archivedCount === null ? (batch.undo.until ?? 0) - Date.now() : 0;
     setUndoAvailable(remaining > 0);
     if (remaining <= 0) return;
     const timer = setTimeout(() => {
@@ -320,7 +323,7 @@ export function ContactImportWizardV2({
         const payload = await response.json() as { batch?: ImportBatch };
         if (!response.ok || !payload.batch) throw new Error("Status unavailable");
         if (!alive) return;
-        setLastChecked(new Date().toISOString()); setBatch(payload.batch); setPollError(null);
+        setLastChecked(new Date().toISOString()); setBatch(withUndoEnd(payload.batch)); setPollError(null);
         if (terminal(payload.batch.status)) void loadRecent();
         else timer = setTimeout(check, 1500);
       } catch {
@@ -426,7 +429,7 @@ export function ContactImportWizardV2({
         mixId: mixChoice || null
       });
       setImportId(nextImportId);
-      setBatch(response.batch);
+      setBatch(withUndoEnd(response.batch));
       setStage("RESULTS");
       requestFocus("heading");
       void loadRecent();
@@ -571,7 +574,7 @@ export function ContactImportWizardV2({
           {batch.failedCount > 0 && <div className="import-error-actions"><button className="button" type="button" onClick={downloadErrors}>Download error CSV</button>{table && terminal(batch.status) && <button className="button" type="button" disabled={busy || undoBusy} onClick={() => void queueImport(true)}>Retry failed rows</button>}</div>}
           {!table && batch.failedCount > 0 && <p className="notice info">To retry after reopening this page, download the error CSV, use its row numbers to make a file containing only failed rows from your original file, then choose Import another file. Review the duplicate decisions before importing again.</p>}
           <div className="import-result-list">{batch.results.filter((result) => result.status === "FAILED").slice(0, 20).map((result) => <div key={result.rowId}><strong>Row {result.sourceRow}</strong><span>{result.message}</span></div>)}</div>
-          <div className="import-stage-actions import-results-actions">{(!terminal(batch.status) || batch.createdCount + batch.mergedCount + batch.replacedCount > 0) && <Link className="button primary" href={`/contacts?importBatch=${encodeURIComponent(batch.id)}`}>View imported Contacts</Link>}{!terminal(batch.status) && <button className="button danger" type="button" disabled={busy} onClick={() => void cancelBatch()}>{busy ? "Canceling…" : "Cancel import"}</button>}<button className="text-button" type="button" disabled={undoBusy} onClick={reset}>Import another file</button></div>
+          <div className="import-stage-actions import-results-actions">{(!terminal(batch.status) || (batch.undo?.archivedCount ? 0 : batch.createdCount) + batch.mergedCount + batch.replacedCount > 0) && <Link className="button primary" href={`/contacts?importBatch=${encodeURIComponent(batch.id)}`}>View imported Contacts</Link>}{!terminal(batch.status) && <button className="button danger" type="button" disabled={busy} onClick={() => void cancelBatch()}>{busy ? "Canceling…" : "Cancel import"}</button>}<button className="text-button" type="button" disabled={undoBusy} onClick={reset}>Import another file</button></div>
         </section>
       )}
 
