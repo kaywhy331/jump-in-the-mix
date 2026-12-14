@@ -211,10 +211,10 @@ The checks of the staff pages (UXD-01, job_6e19f0701510), server replies and wri
 - UXD-01's populated and role-variant re-check — UXR-01 (job_471c4c2d6330), on UXS-08's staff fixture.
 - F-03 and D-06's "Choose a person" — UXS-19 (job_6f68e442c4b2).
 - F-04, F-09 — UXS-17 (job_41374ba72308).
-- F-05, F-08 — UXS-18 (job_314157a7fa44); the cap is JITM-08 §2.50.
+- F-05 — UXS-18 (job_314157a7fa44). F-08 is built (PR #211); the cap is JITM-08 §2.50.
 - F-06, F-11, F-12 — UXS-10 (job_304c2f7d28fb).
 - F-10 — UXB-03 (job_a2a12aba8e5a) for route saves (§2.23); the Start case is UXS-19.
-- F-13 — UXS-21 (job_3e760bd7c8be); the rule is JITM-08 §2.5.
+- F-13 — built (PRs #221 and #240); the rule is JITM-08 §2.5.
 - D-01, D-02, D-04, D-08a and UXD-04's second account check on every load — UXS-16 (job_655fc9ad7a97).
 - D-03, D-07, D-10 — UXS-11 (job_5405d704c9a1).
 - D-05, D-06, D-11 — UXS-20 (job_8fae8e321ef3); D-06 is against §2.1 since 3.0.0.

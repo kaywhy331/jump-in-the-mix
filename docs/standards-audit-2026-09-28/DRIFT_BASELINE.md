@@ -535,7 +535,7 @@ VERIFIED-DOC against the [81-finding record](../design/UX_AUDIT_2026-11-08.md); 
 | V-02 | from 2,200 px Contacts and Mixes center the main column while the details column pins far right: 500-600 px gaps at 3,110; `/contacts` | UXC-01 (job_1d216b599b31) | Open; not a canonical reference. |
 | V-03 | Calendar connection fields 1,057 px wide at 1,440, 1,537 at 1,920 and 1,622 at 3,110; Add a new person Name 810 px; the message box 990 px; `/calendar` | UXC-02 (job_1412bc339852) | Open; not a canonical reference. |
 | V-04 | Calendar reserves an empty 280 px contact column from 1,700 px; `/calendar` | UXC-01 (job_1d216b599b31) | Open; not a canonical reference. |
-| V-05 | 844x390 sideways phone gets the tablet header plus bottom nav, 132 px (34% of the height); on Add contact about 175 px is left for the form; Today's two review columns get 258 px each. JITM-07 §2.26 already says bars scroll on heights of 480 px or less; `/contacts/new` | UXC-03 (job_04680345bf95) | Open; not a canonical reference. |
+| V-05 | 844x390 sideways phone gets the tablet header plus bottom nav, 132 px (34% of the height); on Add contact about 175 px is left for the form; Today's two review columns get 258 px each. JITM-07 §2.26 already says bars scroll on heights of 480 px or less; `/contacts/new` | UXC-03 (job_04680345bf95) | Built (PR #220): bars scroll at 480px high and below. |
 | V-06 | media queries pair "max-width 900" with "min-width 901" (also 1279/1280 and 767/768). At 110% zoom or display scaling, a 900.9 px window matches neither, and the full menu shows on a 900 px screen; `app shell` | UXC-04 (job_7d38cfe7c13b) | Open; not a canonical reference. |
 | V-07 | long lines: Help 102-136 characters from 900 px, Calendar helper 104-113, home intro 92-101 at 767-901, legal 98 from 834; `/help` | UXB-01 (job_fe7761baec35) | Open; not a canonical reference. |
 | V-08 | The home headline grows from 60px to 76px in a fixed 651px column and jumps from 66px to 46px across intermediate widths; `/` | UXA-06 (job_e5a211855a70) | Open; not a canonical reference. |
@@ -555,14 +555,14 @@ VERIFIED-DOC against the checks' Hub FINDINGS notes: UXD-01 staff pages (job_6e1
 | S-04 | no staff loading or error state | UXS-03 (job_0815f6b617fa) | Resolved in code: d8efa56. |
 | S-05 | blank, focusable empty "Results" regions | UXS-05 (job_ee7eb81cb76d) | Open; not a canonical reference. |
 | S-06 | staff text at 120–184 characters per line | UXS-06 (job_009e3d04c0f5) | Open; not a canonical reference. |
-| S-07 | sticky readiness and save bars trap fields at 480px high or less | UXS-07 (job_b0f758ee7c62) | Open; not a canonical reference. |
+| S-07 | sticky readiness and save bars trap fields at 480px high or less | UXS-07 (job_b0f758ee7c62) | Built for the library editor (PR #215). |
 | S-08 | the sticky sidebar sits below the fold on short screens | UXS-07 (job_b0f758ee7c62) | Open; not a canonical reference. |
 | S-09 | staff targets below the floor | UXS-06 (job_009e3d04c0f5) | Open; not a canonical reference. |
 | S-10 | staff links that look like body text | UXS-06 (job_009e3d04c0f5) | Open; not a canonical reference. |
 | S-11 | "Customers" and "Users", "Library" and "Ready-made" for the same things | UXS-04 (job_78676c8fd98d) | Open. "Customers" per JITM-09 §2.66; Q4 "Library". |
 | S-12 | tab strips that scroll can't be reached by keyboard | UXS-05 (job_ee7eb81cb76d) | Open; not a canonical reference. |
 | S-13 | the reports table squeezed into a side column | UXS-06 (job_009e3d04c0f5) | Open; not a canonical reference. |
-| S-14 | tiny staff header text | UXS-06 (job_009e3d04c0f5) | Open; against JITM-10 §2.2, which covers staff screens since 3.0.0. |
+| S-14 | tiny staff header text | UXS-06 (job_009e3d04c0f5) | Built (PR #216). |
 | S-15 | a heading skip from H2 to H4 | UXS-07 (job_b0f758ee7c62) | Open; not a canonical reference. |
 | UXD-01 slice 7 | no populated or non-OWNER staff lists to check | UXS-08 (job_c6ee1eac1302), then UXR-01 (job_471c4c2d6330) | Fixture landed: c037e97, repair 720c210. The populated and role-variant re-check is open. |
 | F-01 | a calendar connect or import error reloads the page and clears the entries; `/calendar` | UXS-01 (job_cf5fa4323d4e) | Resolved in code: 6b93a29. |
@@ -575,17 +575,17 @@ VERIFIED-DOC against the checks' Hub FINDINGS notes: UXD-01 staff pages (job_6e1
 | F-08 | no name length cap; a long name pushes Calendar and Today sideways | UXS-18 (job_314157a7fa44) | Built (PR #211). Rule: JITM-08 §2.50 (Q6, 120 characters). |
 | F-09 | forms outside UXA-16's list use browser tooltips | UXS-17 (job_41374ba72308) | Open; not a canonical reference. |
 | F-10 | focus falls to the body after a save redirect | UXB-03 (job_a2a12aba8e5a); the Start case UXS-19 | Open. Rule: JITM-10 §2.23 (Q2). |
-| F-11 | contact import's steps drop focus | UXS-10 (job_304c2f7d28fb) | Open; not a canonical reference. |
+| F-11 | contact import's steps drop focus | UXS-10 (job_304c2f7d28fb) | Built (PR #207; proof in #231). |
 | F-12 | contact import's limit messages | UXS-10 (job_304c2f7d28fb) | Open; not a canonical reference. |
 | F-13 | no Undo after a contact import or a Journey Start | UXS-21 (job_3e760bd7c8be) | Built (PRs #221 and #240). Rule: JITM-08 §2.5 (Q1). |
 | F-14 | "Calendar updated." doesn't say what happened; `/calendar` | UXS-01 (job_cf5fa4323d4e) | Resolved in code: 6b93a29. |
 | D-01 | a save after a session expiry redirects to sign-in and loses the draft | UXS-16 (job_655fc9ad7a97) | Open; not a canonical reference. |
 | D-02 | the account shield drops focus to the body | UXS-16 (job_655fc9ad7a97) | Open; not a canonical reference. |
-| D-03 | forced colours hide selected states | UXS-11 (job_5405d704c9a1) | Open; not a canonical reference. |
+| D-03 | forced colours hide selected states | UXS-11 (job_5405d704c9a1) | Built (PR #206). |
 | D-04 | the shield's wording and tab title | UXS-16 (job_655fc9ad7a97) | Open; not a canonical reference. |
 | D-05 | phone and tablet targets under 44px | UXS-20 (job_8fae8e321ef3) | Open; not a canonical reference. |
-| D-06 | touch screens wider than 900px keep compact controls; "Choose a person" is 102×20 on `/journey` | UXS-20 (job_8fae8e321ef3); "Choose a person" UXS-19 (job_6f68e442c4b2) | Open. Rule: JITM-10 §2.1 (Q3). |
-| D-07 | forced colours hide the theme switch's knob | UXS-11 (job_5405d704c9a1) | Open; not a canonical reference. |
+| D-06 | touch screens wider than 900px keep compact controls; "Choose a person" is 102×20 on `/journey` | UXS-20 (job_8fae8e321ef3); "Choose a person" UXS-19 (job_6f68e442c4b2) | "Choose a person" is built (PR #214); the rest is open. Rule: JITM-10 §2.1 (Q3). |
+| D-07 | forced colours hide the theme switch's knob | UXS-11 (job_5405d704c9a1) | Built (PR #206). |
 | D-08a | in the installed app, FormGuard intercepts the shield's own sign-in link | UXS-16 (job_655fc9ad7a97) | Open; not a canonical reference. |
 | D-08b | a typed draft is lost across a same-account sign-in after an expiry | none | Kevin's question Q7. Until he answers, JITM-08 §2.30 stands and nothing is built. |
 | D-09 | a tapped control keeps its hover look on touch | UXB-03 (job_a2a12aba8e5a) | Open; not a canonical reference. |
@@ -599,3 +599,13 @@ VERIFIED-DOC against the checks' Hub FINDINGS notes: UXD-01 staff pages (job_6e1
 | UXD-04 gaps | no rule for app LCP behind a gate card; Total Blocking Time misses blocking before first paint | UXS-22 (job_89d89a7de724) | Resolved in the standards: JITM-10 §2.25, JITM-12 §2.27. |
 
 Not findings: UXD-04's prefetches during the account check are INFERRED and unmeasured, for a re-measure after UXB-08. The checks' NOT RUN items (real devices and assistive technology, production app traces, INP, and providers that need credentials) stay open; real devices belong to JITM-06's device task (job_86de6e1746d9).
+
+## Nine laws release check, 2026-12-13
+
+Found by the page check for PR #256 and the same on main before it. No task is filed yet.
+
+| Id | Drift | Task | Status |
+|---|---|---|---|
+| N-01 | with a Mix open below 1200px the page has no H1: the "Mixes" heading is hidden with its list and the Mix name is an H2; `/mixes` (checked at 390 and 1100px; the other Mix library pages share this header) | none | Open; not a canonical reference. Rule: JITM-10 §2.22. |
+| N-02 | staff pages use 11 to 12.8px text, have 36px buttons from 761 to 900px, and scroll 5px sideways at 390px with 200% text | none | Open; not a canonical reference. Rules: JITM-10 §2.2, §2.8, §2.21. |
+| N-03 | a new event starts on the device's tomorrow, which can be the account's today when the two time zones differ; `/calendar` | none | Open; not a canonical reference. |
