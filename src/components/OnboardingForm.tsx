@@ -22,7 +22,7 @@ import type { JourneySetupValues } from "@/lib/journey-preferences";
 import { marketingScenario } from "@/lib/marketing-scenarios";
 import { splitContactName } from "@/lib/quick-add-capture";
 
-type ContactOption = { id: string; displayName: string; firstName: string | null; lastName: string | null };
+type ContactOption = { id: string; displayName: string; firstName: string | null; lastName: string | null; hasPhone: boolean; hasEmail: boolean };
 
 /** Enter in a field moves to the next one: only Start starts the follow-up (JITM-09 §2.11). Enter that confirms IME text
  * is left alone; Safari sends it after composition ends, with keyCode 229. */
@@ -47,10 +47,26 @@ export function OnboardingForm({ userName, industry, timezone, today, locale, sc
   const [step, setStep] = useState(0);
   const steps = useRef<HTMLDivElement>(null), moved = useRef(false);
   const goTo = (next: number) => { moved.current = true; setStep(next); };
+  const [phone, setPhone] = useState(""), [email, setEmail] = useState("");
+  const [missing, setMissing] = useState({ phone: false, email: false });
+  const phoneRef = useRef<HTMLInputElement>(null), emailRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (phoneRef.current?.value) setPhone(phoneRef.current.value);
+    if (emailRef.current?.value) setEmail(emailRef.current.value);
+  }, []);
   const continueSetup = () => {
     const fields = steps.current?.querySelectorAll<HTMLInputElement | HTMLSelectElement>(`[data-onboarding-step="${step}"] :is(input, select, textarea)`) ?? [];
     const wrong = [...fields].find(field => field.willValidate && !field.validity.valid);
-    if (wrong) wrong.reportValidity(); else goTo(step + 1);
+    if (wrong) { wrong.reportValidity(); return; }
+    // Read the live fields so autofill and input before hydration count too.
+    if (step === 0 && !contactId) {
+      const number = phoneRef.current?.value ?? "";
+      const address = emailRef.current?.value ?? "";
+      setPhone(number);
+      setEmail(address);
+      setMissing({ phone: !number.trim(), email: !address.trim() });
+    }
+    goTo(step + 1);
   };
   useEffect(() => {
     if (!moved.current) return;
@@ -105,6 +121,10 @@ export function OnboardingForm({ userName, industry, timezone, today, locale, sc
   const saved = contactId ? contacts.find(contact => contact.id === contactId) : undefined;
   const { firstName, lastName } = saved ? { firstName: saved.firstName ?? "", lastName: saved.lastName ?? "" } : splitContactName(personName);
   const choices = [...(scenario ? [{ value: "suggested", label: `${scenario.starterTitle}, from the example you tried` }] : []), ...reasons.map(reason => ({ value: reason, label: reason }))];
+  const needsEmail = firstChannel === "EMAIL";
+  const needsMethod = firstChannel && (saved
+    ? !(needsEmail ? saved.hasEmail : saved.hasPhone)
+    : needsEmail ? missing.email : missing.phone);
   const [noting, setNoting] = useState(false);
   const [signing, setSigning] = useState(false);
   const noteRef = useRef<HTMLTextAreaElement>(null), signatureRef = useRef<HTMLInputElement>(null);
@@ -139,8 +159,8 @@ export function OnboardingForm({ userName, industry, timezone, today, locale, sc
         {contacts.length > 0 && <label className="field"><span>Choose a saved person</span><select ref={savedRef} name="contactId" value={contactId} onChange={event => setContactId(event.target.value)}><option value="">Add someone new</option>{contacts.map(contact => <option key={contact.id} value={contact.id}>{contact.displayName}</option>)}</select></label>}
         {!contactId && <div className="form-grid onboarding-pair">
           <div className="field full"><label htmlFor="contactName">Name</label><input ref={nameRef} id="contactName" name="contactName" autoComplete="name" placeholder="Jordan Lee" required enterKeyHint="next" value={personName} onChange={event => setPersonName(event.target.value)} /></div>
-          <div className="field"><label htmlFor="contactPhone">Mobile phone <small>optional</small></label><input id="contactPhone" name="contactPhone" inputMode="tel" autoComplete="tel" placeholder="(555) 555-0123" enterKeyHint="next" aria-describedby="contact-methods-help" /></div>
-          <div className="field"><label htmlFor="contactEmail">Email <small>optional</small></label><input id="contactEmail" name="contactEmail" type="email" inputMode="email" autoComplete="email" enterKeyHint="next" aria-describedby="contact-methods-help" /></div>
+          <div className="field"><label htmlFor="contactPhone">Mobile phone <small>optional</small></label><input ref={phoneRef} value={phone} onChange={event => setPhone(event.target.value)} id="contactPhone" name="contactPhone" inputMode="tel" autoComplete="tel" placeholder="(555) 555-0123" enterKeyHint="next" aria-describedby="contact-methods-help" /></div>
+          <div className="field"><label htmlFor="contactEmail">Email <small>optional</small></label><input ref={emailRef} value={email} onChange={event => setEmail(event.target.value)} id="contactEmail" name="contactEmail" type={step === 0 ? "email" : "text"} inputMode="email" autoComplete="email" enterKeyHint="next" aria-describedby="contact-methods-help" /></div>
           <small id="contact-methods-help">{contactMethodsHint(firstChannel)}</small>
         </div>}
         <details className="onboarding-import">
@@ -170,6 +190,16 @@ export function OnboardingForm({ userName, industry, timezone, today, locale, sc
           <div className="field"><label htmlFor="followUpDate">Follow up on</label><LocalDateInput id="followUpDate" name="followUpDate" initialValue={today} timezone={selectedTimezone} onValueChange={setFollowUpDate} /></div>
           <div className="field onboarding-timezone"><TimezonePicker defaultValue={timezone} onChange={setSelectedTimezone} confirmDetection={timezone === "UTC"} label="Your timezone" /></div>
         </div>
+        {step === 2 && needsMethod && (saved
+          ? <p className="muted-copy">This person needs {needsEmail ? "an email address" : "a phone number"} for the first follow-up. You can add it in Today after saving.</p>
+          : <label className="field" key={needsEmail ? "email" : "phone"}>
+            <span>{needsEmail ? "Email for this follow-up" : "Phone for this follow-up"} <small>optional</small></span>
+            {/* Keep a single named field per destination. Back and a changed reason retain the latest edit. */}
+            <input type={needsEmail ? "email" : "tel"} autoComplete={needsEmail ? "email" : "tel"}
+              value={needsEmail ? email : phone}
+              onChange={event => (needsEmail ? setEmail : setPhone)(event.target.value)} />
+            <small>Leave this blank to save the plan and add it in Today.</small>
+          </label>)}
       {/* The preview loads while the first two steps are answered, so the last step opens with it. */}
       <StarterPreview reason={selected === "suggested" ? scenario?.reason ?? reasons[0] : selected} businessType={businessType} scenarioId={selected === "suggested" ? scenario?.id : undefined} details={{ firstName, lastName, company: businessName, smsSignature: signature, ownerName: userName }} firstDate={followUpDate} timezone={selectedTimezone} locale={locale} onAvailable={onPreviewAvailable} onFirstChannel={onFirstChannel}>{signatureControl}</StarterPreview>
       </fieldset>

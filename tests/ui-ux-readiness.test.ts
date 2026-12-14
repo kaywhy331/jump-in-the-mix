@@ -28,6 +28,13 @@ describe("selected public example survives invitation onboarding", () => {
       const plan = starterPlanForMarketingScenario(choice)!;
       expect(plan.title).toContain(mix.label);
       expect(plan.steps[0].name).toBe(mix.steps[0].title);
+      expect(plan.steps).toHaveLength(1);
+      const step = plan.steps[0];
+      expect(step.channel).toBe(mix.steps[0].channel === "email" ? "EMAIL" : "SMS");
+      expect(step.body).toContain("{{First Name}}");
+      expect(step.body).toContain(step.channel === "EMAIL" ? "{{Email Signature}}" : "{{SMS Signature}}");
+      expect(step.body).toContain("?");
+      expect([step.body, step.subject].join(" ")).not.toMatch(/in your inbox|two options|in the fall|as (you suggested|promised)|on Thursday|on Saturday|your planning cycle|talking today|I’ll reach out|I’ve selected|{{Your Name}}/i);
     }
   });
   it("rejects unknown and prototype-property choices", () => {
