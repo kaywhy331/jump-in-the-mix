@@ -52,6 +52,7 @@ export function ProductDemo({ scenarioId, heading = "Try a 3-step Mix" }: { scen
   const initial: Practice = { drafts: demoDrafts(example), beat: 0, view: "edit", done: [] };
   const practice = practices[key] ?? initial;
   const beat = DEMO_BEATS[practice.beat];
+  const activeMessage = practice.drafts[practice.beat].message;
   const contact = demoContact(example);
   const update = (patch: Partial<Practice>) => setPractices(current => ({ ...current, [key]: { ...(current[key] ?? initial), ...patch } }));
   const edit = (patch: Partial<Practice["drafts"][number]>) => update({ drafts: practice.drafts.map((value, index) => index === practice.beat ? { ...value, ...patch } : value) });
@@ -114,11 +115,13 @@ export function ProductDemo({ scenarioId, heading = "Try a 3-step Mix" }: { scen
   const undo = () => { focusStep.current = true; update({ view: "edit", done: practice.done.filter(index => index !== practice.beat) }); };
 
   return <section className={`product-demo ${styles.demo}`} id="sample" aria-label={heading} data-marketing-scenario={selection} aria-busy={!ready}>
-    <header className={styles.header}><h2><KeepHyphens>{heading}</KeepHyphens></h2><p>Fictional contact. This page sends nothing and schedules nothing. Edits stay in this tab and clear on refresh.</p></header>
+    <header className={styles.header}><h2><KeepHyphens>{heading}</KeepHyphens></h2>
+      <div className={styles.person}><span className={styles.avatar} aria-hidden="true">{contact.initials}</span><div><strong>{example.person}</strong><p>{example.context}</p></div></div>
+      <p>Fictional contact. This page sends nothing and schedules nothing. Edits clear on refresh.</p>
+    </header>
     <label className={`field ${styles.situation}`}><span>Situation</span><select value={example.id} disabled={!ready} onChange={event => { focusStep.current = true; setSelected(event.target.value); }}>{choices.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
     <div className={styles.workspace}>
       <div className={styles.today}><span><AppIcon name="today" />Today</span><span>{practice.done.includes(0) ? "Today’s Beat done" : "1 Beat due"}</span></div>
-      <div className={styles.person}><span className={styles.avatar} aria-hidden="true">{contact.initials}</span><div><strong>{example.person}</strong><p>{example.context}</p></div></div>
       <div className={styles.mix}><AppIcon name="mixes" /><span>3 Beats in one reusable follow-up plan</span></div>
       <ol className={styles.rhythm} aria-label="Mix schedule">
         {DEMO_BEATS.map((item, index) => <li key={item.channel}><button type="button" disabled={!ready} aria-current={practice.beat === index ? "step" : undefined} onClick={() => go(practice.done.includes(index) ? "recorded" : "edit", index)} data-demo-beat={item.channel} data-due-day={item.day}>
@@ -144,7 +147,6 @@ export function ProductDemo({ scenarioId, heading = "Try a 3-step Mix" }: { scen
             ? <a className={`button primary ${styles.primary}`} href={nativeUrl} data-demo-native={beat.channel} onClick={handOff}><AppIcon name={beat.icon} />{beat.action}</a>
             : <button className={`button primary ${styles.primary}`} type="button" disabled><AppIcon name={beat.icon} />{beat.action}</button>}
           {!recorded && <p className={styles.hint}>{desktop && beat.channel !== "email" ? "Shows a code to scan with your phone." : beat.channel === "phone" ? "Opens your calling app, ready to dial. Your notes stay here." : `Opens your ${beat.channel === "text" ? "messages" : "email"} app with this draft.`}</p>}
-          {active && !recorded && nativeUrl && beat.channel !== "phone" && <CopyExample key={draft.message} message={draft.message} />}
           {active && scanning && nativeUrl && beat.channel !== "email" && <DemoPhoneQr channel={beat.channel} person={example.person} phone={contact.phone} code={demoQrPayload(beat.channel, draft.message, contact) ?? nativeUrl}
             onDone={() => { setScanning(false); go("returned"); }} onClose={() => setScanning(false)} />}
         </div>;
@@ -166,7 +168,11 @@ export function ProductDemo({ scenarioId, heading = "Try a 3-step Mix" }: { scen
       </div>}
       </div>
     </div>
-    <button className={`text-button ${styles.reset}`} type="button" disabled={!ready} onClick={() => { setPractices(current => ({ ...current, [key]: initial })); requestAnimationFrame(() => field.current?.focus()); }}>Reset example</button>
+    <div className={styles.tools}>
+      {ready && practice.view === "edit" && beat.channel !== "phone" && !practice.done.includes(practice.beat) && activeMessage.trim() &&
+        <CopyExample key={`${key}:${practice.beat}:${activeMessage}`} message={activeMessage} />}
+      <button className={`text-button ${styles.reset}`} type="button" disabled={!ready} onClick={() => { setPractices(current => ({ ...current, [key]: initial })); requestAnimationFrame(() => field.current?.focus()); }}>Reset example</button>
+    </div>
     <noscript><p>This example needs JavaScript to edit and try. The Mix is text today, email tomorrow, and a call in one week. Opening a draft in your own text, email or phone app also needs JavaScript. You can still <Link href="/waitlist">join the waitlist</Link>.</p></noscript>
   </section>;
 }
