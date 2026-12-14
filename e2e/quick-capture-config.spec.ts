@@ -51,7 +51,7 @@ for (const theme of ["light", "dark"]) for (const width of [390, 834, 1440]) {
     await expect(dialog.getByRole("button", { name: "Save all 4" })).toBeEnabled();
     expect(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
     // A control that was just pressed eases back to its full colour first.
-    await page.evaluate(() => Promise.all(document.getAnimations().filter(animation => "transitionProperty" in animation).map(animation => animation.finished.catch(() => undefined))));
+    await page.evaluate(() => Promise.all(document.getAnimations().filter(animation => "transitionProperty" in animation && animation.playState === "running").map(animation => Promise.race([animation.finished.catch(() => undefined), new Promise<void>(resolve => setTimeout(resolve, 500))]))));
     const violations = (await new AxeBuilder({ page }).include(".quick-add-dialog").withTags(["wcag2a", "wcag2aa"]).analyze()).violations;
     expect(violations).toEqual([]);
     await dialog.evaluate(node => { node.scrollTop = 0; });

@@ -55,7 +55,12 @@ test("invalid contact details retain the entire draft and can be corrected", asy
 
 test("contact navigation asks before discarding edits", async ({ page }) => {
   await page.goto(`/contacts/${contactId}/edit`);
-  await page.getByLabel("First name", { exact: true }).fill("Keep my edit");
+  // The form counts changes from the moment its guard starts, so type again until it says it has seen one.
+  const field = page.getByLabel("First name", { exact: true });
+  await expect(async () => {
+    await field.fill(name); await field.fill("Keep my edit");
+    await expect(page.locator(".form-guard-status").filter({ hasText: "Unsaved changes." })).toBeVisible({ timeout: 1000 });
+  }).toPass();
   page.once("dialog", dialog => dialog.dismiss());
   await page.locator("[data-back-link]:visible").filter({ hasText: name }).first().click();
   await expect(page.getByLabel("First name", { exact: true })).toHaveValue("Keep my edit");
