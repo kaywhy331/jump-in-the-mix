@@ -54,6 +54,6 @@ export function SupportReportFields({ disabled = false }: { disabled?: boolean }
       <div><strong>{saved.title}</strong><p>{saved.body}</p></div>
     </details>}
     <SupportContext disabled={disabled} onDiagnosticsChange={setDiagnosticsJson} />
-    <div className="form-actions"><FormSubmitButton disabled={disabled} label={category === "FEATURE_REQUEST" ? "Send feedback" : "Send request"} pendingLabel="Sending…" /></div>
+    <div className="save-bar"><FormSubmitButton disabled={disabled} label={category === "FEATURE_REQUEST" ? "Send feedback" : "Send request"} pendingLabel="Sending…" /></div>
   </>;
 }

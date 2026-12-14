@@ -4,6 +4,7 @@ import { captureFormFailure, recoverableFormAction, withViewerError, type ErrorV
 import { redirect } from "next/navigation";
 import { requireWorkspace } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { savedServices } from "@/lib/business-profile";
 
 function records(formData: FormData, key: string, maximum: number): { name: string; value: string }[] {
   try {
@@ -40,15 +41,17 @@ function optionalHttpsUrl(formData: FormData, key: string, label: string, viewer
 export async function updateWorkspaceProfileAction(formData: FormData): Promise<void> {
   const { workspace, user, session, impersonation } = await requireWorkspace();
   const section = value(formData, "settingsSection", 40) || "all";
-  const editsBusiness = section === "business" || section === "profile" || section === "all";
-  const editsMessaging = section === "business" || section === "messaging" || section === "all";
+  // Each screen of My business posts only its own fields; the rest of the profile stays as saved.
+  const whole = section === "business" || section === "profile" || section === "all";
+  const editsBusiness = whole || section === "details";
+  const editsServices = whole || section === "services";
+  const editsMessaging = section === "business" || section === "messaging" || section === "signatures" || section === "all";
   if (impersonation) { captureFormFailure("Administrator support sessions are view-only."); redirect(withViewerError(BUSINESS_SETTINGS, "Administrator support sessions are view-only.", session)); }
-  const legacyProducts = [workspace.profile?.product1, workspace.profile?.product2, workspace.profile?.product3, workspace.profile?.product4, workspace.profile?.product5].flatMap((item, index) => item ? [{ name: `Product or service ${index + 1}`, value: item }] : []);
   const legacyDetails = [workspace.profile?.myCustom1, workspace.profile?.myCustom2, workspace.profile?.myCustom3].flatMap((item, index) => item ? [{ name: `Sender detail ${index + 1}`, value: item }] : []);
-  const productRecords = editsBusiness ? records(formData, "products", section === "business" ? 5 : 20) : (workspace.profile?.products as { name: string; value: string }[] | null) ?? legacyProducts;
+  const productRecords = editsServices ? records(formData, "products", section === "business" || section === "services" ? 5 : 20) : savedServices(workspace.profile);
   const senderDetails = section === "profile" || section === "all" ? records(formData, "senderDetails", 20) : (workspace.profile?.senderDetails as { name: string; value: string }[] | null) ?? legacyDetails;
   const company = editsBusiness ? value(formData, "company", 200) : workspace.profile?.company ?? null;
-  if (section === "business" && !company) { captureFormFailure("Enter your business name."); redirect(withViewerError(BUSINESS_SETTINGS, "Enter your business name.", session)); }
+  if ((section === "business" || section === "details") && !company) { captureFormFailure("Enter your business name."); redirect(withViewerError(BUSINESS_SETTINGS, "Enter your business name.", session)); }
   const workspaceData = {
     company: company || null,
     industry: editsBusiness ? value(formData, "industry", 160) || null : workspace.profile?.industry ?? null,
@@ -78,7 +81,7 @@ export async function updateWorkspaceProfileAction(formData: FormData): Promise<
     create: { workspaceId: workspace.id, ...workspaceData, onboardingDone: true },
     update: workspaceData
   });
-  redirect(`${BUSINESS_SETTINGS}?saved=1`);
+  redirect(`${BUSINESS_SETTINGS}?saved=${section === "details" || section === "services" || section === "signatures" ? section : "1"}`);
 }
 
 export async function updateWorkspaceProfileFormAction(_previous: FormResult, data: FormData): Promise<FormResult> { return recoverableFormAction(() => updateWorkspaceProfileAction(data)); }

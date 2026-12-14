@@ -81,7 +81,7 @@ export function SupportFaq() {
       </div>
       {!filtering && results.length > INITIAL_FAQ_COUNT && (
         <div className="form-actions">
-          <button className="button" type="button" aria-expanded={showAll} aria-controls="support-faq-list" onClick={() => setShowAll(!showAll)}>{showAll ? "Show fewer" : "View all"}</button>
+          <button className="text-button" type="button" aria-expanded={showAll} aria-controls="support-faq-list" onClick={() => setShowAll(!showAll)}>{showAll ? "Show fewer" : "View all"}</button>
         </div>
       )}
     </section>
