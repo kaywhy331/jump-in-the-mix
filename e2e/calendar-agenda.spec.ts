@@ -87,6 +87,22 @@ test("agenda is the default with events, New event has history, and Cancel and f
   }
 });
 
+test.describe("Calendar in a different device timezone", () => {
+  test.use({ timezoneId: "America/Los_Angeles" });
+  test("Today and Tomorrow follow the event timezone across midnight", async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2027-10-15T01:00:00Z"));
+    await page.goto("/calendar?date=2027-10-15");
+    await ready(page);
+    await page.getByRole("link", { name: "New event", exact: true }).click();
+    const date = page.locator(".calendar-entry-form .when-trigger.date");
+    await expect(date).toContainText("Today, Oct 15");
+    await date.click();
+    const picker = page.getByRole("dialog", { name: "Starts", exact: true });
+    await picker.getByRole("button", { name: "Tomorrow", exact: true }).click();
+    await expect(date).toContainText("Tomorrow, Oct 16");
+  });
+});
+
 test("Calendar stays centered beside the rail on a very wide screen (JITM-07 §2.28)", async ({ page }) => {
   await page.setViewportSize({ width: 3110, height: 1147 });
   await page.goto("/calendar?date=2027-10-15"); await ready(page);

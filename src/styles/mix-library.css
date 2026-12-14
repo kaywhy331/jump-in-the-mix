@@ -132,7 +132,7 @@
 @media (min-width: 2200px) {
   .mix-workspace-page .mix-editor-workspace { width: min(100%, 1096px); justify-self: center; padding-inline: 48px; }
 }
-@media (max-width: 1199px) {
+@media (width < 1200px) {
   /* Nothing is open while the list fills the screen, so no row is marked. */
   .mix-library-shell[data-mobile-pane=library] .mix-library-item[aria-current=page] { border-radius: 0; background: var(--page); }
   .mix-library-shell[data-mobile-pane=library] .mix-edit-columns,

@@ -14,6 +14,8 @@ export function MixLibraryShell({ children, selectedMixId, explicitSelection, ba
   useEffect(() => { setPane(explicitSelection ? "beats" : "library"); }, [selectedMixId, explicitSelection]);
   return <div className="mix-library-shell" data-mobile-pane={pane} onClick={event => { const target = event.target as Element; if (target.closest("a.mix-library-item")) setPane("beats"); else if (target.closest("[data-open-pane=details]")) flushSync(() => setPane("details")); }}>
     <nav className="mix-phone-panes" aria-label="Mix workspace panels">
+      {/* The directory and its title are hidden precisely when the phone pane controls are shown. */}
+      <h1 className="sr-only">Mixes</h1>
       {back}
       <button className={back ? undefined : "mix-pane-back"} type="button" aria-pressed={pane === "library"} onClick={() => setPane("library")}><AppIcon name={back ? "mixes" : "arrowLeft"} />{back ? "List" : "Mixes"}</button>
       <button type="button" aria-pressed={pane === "beats"} disabled={!selectedMixId} onClick={() => setPane("beats")}><AppIcon name="message" />Beats</button>

@@ -71,12 +71,16 @@ test("Mix library reflows across phone, tablet and desktop in both themes", asyn
     await page.setViewportSize({ width, height: 1100 }); await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     if (width < 1200) await openMixPane(page, "Beats");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mixes");
     await expect(page.getByRole("region", { name: "Beat preview", exact: true })).toBeVisible();
     if ([320, 834, 1440, 1920, 3840].includes(width)) { const scan = await axeInPage(page).include(".mix-workspace-page").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze(); expect(scan.violations).toEqual([]); }
     if (process.env.CONNECTION_ARTIFACTS && [320, 390, 834, 1440, 1920, 3840].includes(width)) await page.screenshot({ path: `${process.env.CONNECTION_ARTIFACTS}/mix-library-${width}-${theme}.png`, fullPage: true });
     if (width < 1200) {
       await openMixPane(page, "Details"); await expect(page.getByRole("complementary", { name: "People and Journey connections" })).toBeVisible();
-      await openMixPane(page, "Mixes"); if (process.env.CONNECTION_ARTIFACTS && [390, 834].includes(width)) await page.screenshot({ path: `${process.env.CONNECTION_ARTIFACTS}/mix-directory-${width}-${theme}.png`, fullPage: true }); const row = page.locator(".mix-library-item").first(); await row.click(); await expect(page.getByRole("region", { name: "Beat preview", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mixes");
+      await openMixPane(page, "Mixes");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mixes");
+      if (process.env.CONNECTION_ARTIFACTS && [390, 834].includes(width)) await page.screenshot({ path: `${process.env.CONNECTION_ARTIFACTS}/mix-directory-${width}-${theme}.png`, fullPage: true }); const row = page.locator(".mix-library-item").first(); await row.click(); await expect(page.getByRole("region", { name: "Beat preview", exact: true })).toBeVisible();
     }
   }
 });
