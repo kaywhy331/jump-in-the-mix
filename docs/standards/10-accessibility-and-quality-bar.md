@@ -2,9 +2,9 @@
 id: JITM-10
 title: Accessibility and quality bar
 status: active
-version: 3.0.0
+version: 3.0.1
 owner: Kevin
-last_reviewed: 2026-11-20
+last_reviewed: 2026-12-13
 applies_to: [ui, accessibility, performance, app, public-pages, staff, release-qualification]
 supersedes: [docs/design/DESIGN_GUIDELINES.md]
 sources:
@@ -73,7 +73,7 @@ Neighboring topics have their own homes:
 
 Hairlines (`--line`, `--track`, `--border`) are exempt only when they do not identify a control. Input outlines use `--field-border` (3.34:1 or more). [SOURCE docs/UI_UX_DEEP_GAP_AUDIT_2026-09-23.md:147-150] [SHIPPED 9439fd6 src/styles/design-tokens.css:11,83] [SOURCE docs/beta-audit-2026-09-26/lanes/08-design-a11y-copy.md:242]
 
-**2.6** White text sits only on `--violet` (or its alias `--brand`), which gives 5.55:1 in both themes. Badges and chips MUST NOT put white text on `--violet-mark` or `--late`, whose dark values fall below 4.5:1. The numbered Mix badges are the reference. [SHIPPED 9439fd6 src/components/WorkflowJourney.module.css:229-230] [SHIPPED 9439fd6 src/styles/mega-mixes.css:3,46] [SOURCE docs/audit-2026-09-24/design-a11y-responsive.md:116]
+**2.6** White text sits only on `--violet` (or, on public pages, its alias `--brand`; in the signed-in app `--brand` is ink and pairs with `--on-brand`, JITM-06 §2.10), which gives 5.55:1 in both themes. Badges and chips MUST NOT put white text on `--violet-mark` or `--late`, whose dark values fall below 4.5:1. The numbered Mix badges are the reference. [SHIPPED 9439fd6 src/components/WorkflowJourney.module.css:229-230] [SHIPPED 9439fd6 src/styles/mega-mixes.css:3,46] [SOURCE docs/audit-2026-09-24/design-a11y-responsive.md:116]
 
 **2.7** Color is never the only signal. Selection, state, direction and status also show text, shape, weight or an icon:
 - the active phone tab has a tinted pill and a heavier label;
@@ -193,9 +193,10 @@ Open or partially resolved finding IDs and owners (details and landed evidence: 
 - **Physical devices and assistive technology:** every row in the device matrix is NOT RUN, including VoiceOver, TalkBack, operating-system text at 200% and Firefox zoom (`docs/MANUAL_DEVICE_QUALIFICATION.md:73`; `docs/BETA_READINESS_AUDIT_2026-09-26.md:372`).
 - **Journey people rows:** since 2026-09-28, stage, status, reason and due time sit in a `title` tooltip (`src/components/WorkflowPeople.tsx:32`). Touch and keyboard users reach them only by selecting the person. Kevin decided the hover is not enough (§2.17, D26); making the details reachable by tap and keyboard is backlog B-05.
 - **Text floor coverage:** the floor test runs only on phone widths and on 13 routes (`e2e/visual-fitment.spec.ts:176-199`). Journey, Calendar and Marketplace are not covered, against §2.21 (D82). Journey still sets 11–12px labels (`src/components/WorkflowJourney.module.css:53-55,227-230`), and the "Recommended" tag inside a button is 11px (`src/styles/phone-icons.css:83`).
-- **Contrast:** the active Beat number puts white on `--violet-mark` (`src/components/WorkflowJourney.module.css:228`), 3.80:1 in dark by token computation. Disabled Journey connections draw at 65% opacity (`:4`), measured at 2.63:1 in light on 2026-09-24 (`docs/audit-2026-09-24/design-a11y-responsive.md:264`).
+- **Contrast:** the active Beat number's 3.80:1 in dark is fixed: since 2026-12-13 it pairs `--on-brand` with `--brand` (`src/components/WorkflowJourney.module.css:249`). Disabled Journey connections draw at 65% opacity (`:4`), measured at 2.63:1 in light on 2026-09-24 (`docs/audit-2026-09-24/design-a11y-responsive.md:264`).
 - **Floors at f23db11 (UX audit 2026-10-08):** the Calendar agenda's times, Mix names and weekday labels are 12px (125 elements under 13px on the phone page; `src/styles/design-workspaces.css:340,345-346`; VIS-02); the rail's "Signed in as" and invitation hint, profile labels and Mix outline details are under 13px (ACC-01); phone controls such as "View upcoming follow-ups" (16px tall), "View journey" (24px) and appointment titles (20px) are under 44px (ACC-02); the staff phone shell has 72×17 header links and 9–12px text (`src/styles/admin-density.css:164,167,267`; ACC-07). All are against §2.1 and §2.2.
 - **Inline links:** E-01 scope resolved in code on main by 3d79992 (implementation d2f567e); the old universal no-underline baseline is historical. Recheck new routes and false-link lines under §2.8; A-26 remains open.
+- **Plain links in sentences:** some links inside sentences still have no class, so they carry neither the link color nor an underline (§2.8). Examples at cd168aaf: "Return to setup" on Today, "Sending to customers" in Notifications, "Go to Mixes" on a contact and "Open setup" on Import. New and changed links use `.text-link` or `.inline-action`.
 - **Focus not obscured:** from 768 to 900px the sticky app header has no matching top scroll padding (`src/styles/auth.css:68`), and the contact import action bar sits above the phone scroll padding (`src/styles/contact-import.css:17`).
 - **Lighthouse** covers 6 of the 15 indexed public pages and no signed-in page; production's largest contentful paint measured 2.43–2.64 s against the 2.5 s budget on 2026-09-26 (`docs/BETA_READINESS_AUDIT_2026-09-26.md:320-323`).
 
@@ -236,3 +237,4 @@ The checks of the staff pages (UXD-01, job_6e19f0701510), server replies and wri
 - 2.2.0 — 2026-11-09 — Base ef7a02c7b86d29d9c3ed5cab4928758166e24740. Add §2.22–§2.25 for titles, route focus, phone input floor and app LCP; clarify existing link/skip/canvas rules and record landed link/input evidence.
 - 2.3.0 — 2026-11-11 — Base b9bfd1d64674f4a70a017b058fe7ceb1ba42ba39. New §2.26: every touch gesture has a visible equivalent, commits on release, keeps route focus and works under reduced motion, from Kevin's 2026-11-08 approval of the native navigation spec ("Approve the swipe spec, go with section swipe", D130). §6 points the motion-token note to JITM-06 §2.39.
 - 3.0.0 — 2026-11-20 — Base a7b8316. §2.1 changes meaning: "desktop" is a fine pointer wider than 900px, so owner controls are 44px at every width under a coarse pointer (Q3). §2.2 changes meaning: the 13px floor covers staff screens (UXD-01 S-14). §2.23: a save that stays on its page focuses its confirmation notice (Q2). §2.25: app LCP is the content reveal when a gate card paints first, and blocking time counts from navigation start (UXD-04). §6 lists each open UXD finding with its owner. Agent defaults under JITM-15 §2.12, recorded in `docs/UXD_FOLLOWUP_STANDARDS_DECISION_2026-11-20.md`.
+- 3.0.1 — 2026-12-13 — Base cd168aaf. §2.6: `--brand` is the violet alias on public pages only, after JITM-06 §2.10 (D132). Clarification.

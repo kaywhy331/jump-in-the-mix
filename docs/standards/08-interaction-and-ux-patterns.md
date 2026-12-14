@@ -2,9 +2,9 @@
 id: JITM-08
 title: Interaction and UX patterns
 status: active
-version: 3.2.1
+version: 4.0.0
 owner: Kevin
-last_reviewed: 2026-12-03
+last_reviewed: 2026-12-13
 applies_to: [ui, interaction, forms, dialogs, app, public-pages, staff]
 supersedes: [docs/design/DESIGN_GUIDELINES.md]
 sources:
@@ -49,11 +49,11 @@ Neighboring topics have their own homes:
 
 ### Review, handoff, outcome, undo
 
-**2.1** Acting on a follow-up is one pattern everywhere: review the prepared wording, hand off to the owner's own app, record the outcome, then confirm with Undo. The review shows, in order: the person; the Mix and its timing; the wording; the channel choice with where it goes; the handoff with Copy beside it and the outcome controls; then save status and Discard edits. [SOURCE docs/design/DESIGN_GUIDELINES.md:24,45] [SHIPPED 9439fd6 src/components/EditableFollowUpAction.tsx:416-470] [SOURCE docs/design/jump-in-the-mix-designs/screens/Review.html:21 (review sheet)]
+**2.1** Acting on a follow-up is one pattern everywhere: review the prepared wording, hand off to the owner's own app, record the outcome, then confirm with Undo. The review shows, in order: the person; the Mix and its timing; the wording; the choice between the channels this person can be reached on, with where it goes (one channel alone shows no choice); [OWNER 2026-12-13 D132] the handoff with Copy beside it and the outcome controls; then save status and Discard edits. [SOURCE docs/design/DESIGN_GUIDELINES.md:24,45] [SHIPPED 9439fd6 src/components/EditableFollowUpAction.tsx:416-470] [SOURCE docs/design/jump-in-the-mix-designs/screens/Review.html:21 (review sheet)]
 
 **2.2** Opening a messaging app is a handoff, not delivery. The product MUST NOT mark a follow-up sent when an app opens. When the owner returns, the return tray asks what happened, says that opening an app does not send, and lets them record it later. [SHIPPED 9439fd6 src/components/JumpWorkflow.tsx:468-478] [SOURCE docs/design/DESIGN_GUIDELINES.md:24]
 
-**2.3** The review keeps the available channels, Copy, Mark sent, Snooze and Skip visible. On a phone, a short message shows the handoff and the outcomes together without scrolling. Errors, missing methods, automatic-delivery holds and draft conflicts stay visible. [SOURCE docs/design/DESIGN_GUIDELINES.md:24,45] [SHIPPED 9439fd6 e2e/design-correction.spec.ts:229]
+**2.3** The review keeps the channels the person can be reached on, Copy and Mark sent visible. The card's menu and the review offer the same short set for "not now": tomorrow, another day, and Skip. Snooze lengths beyond these are under More. [OWNER 2026-12-13 D132] On a phone, a short message shows the handoff and the outcomes together without scrolling. Errors, missing methods, automatic-delivery holds and draft conflicts stay visible. [SOURCE docs/design/DESIGN_GUIDELINES.md:24,45] [SHIPPED 9439fd6 e2e/design-correction.spec.ts:229]
 
 **2.4** After an outcome, a status confirmation says what happened and when the next follow-up is due, and offers Undo for 10 seconds before it leaves. On Today it stays on screen while the next review opens (§2.36). It is placed per JITM-07 §2.9 and never covers the last row. Which outcomes a card offers, and Reopen from Done, are JITM-09 §2. [SHIPPED 9439fd6 src/components/JumpWorkflow.tsx:214,240-256] [SHIPPED 9439fd6 src/styles/design-workspaces.css:256-259] An Undo or a Reopen that finds the follow-up already reopened elsewhere counts as reopened, and the confirmation leaves. [SHIPPED 4d5c307 src/components/JumpWorkflow.tsx:192-208,248-249] Reopen then says "Already reopened." [OWNER 2026-10-13 D115] [SHIPPED 4d5c307 src/components/JumpWorkflow.tsx:121-123]
 
@@ -103,7 +103,7 @@ Neighboring topics have their own homes:
 
 **2.19** Every `<details>` uses the shared pattern: no native marker; a trailing chevron that turns when open, unless the summary draws its own chevron or overflow icon; a 44px target; a label with secondary hints (sizes: JITM-06 §3); an inset focus ring. Per-item actions use the 44px round "•••" menu. [SHIPPED 9439fd6 src/styles/disclosures.css:5-45] [OWNER 2026-09-23 O2]
 
-**2.20** Boxed disclosures stay boxed: the Today briefing, Calendar connections, settings records and onboarding. Flatten one only for a workflow reason Kevin accepts. [OWNER 2026-09-28 D9]
+**2.20** Boxed disclosures stay boxed: the Today briefing, Calendar connections and settings records. Flatten one only for a workflow reason Kevin accepts. [OWNER 2026-09-28 D9] Setup is no longer a page of boxes but three short steps (JITM-09 §2.20). [OWNER 2026-12-13 D132]
 
 **2.21** Use a disclosure for optional or long-form content (answers, advanced fields, extra event details). On phones, secondary sections and a long table of contents SHOULD start collapsed with a clear summary or Show more control; keep the current work and deep-linked target visible (§2.40). [PROPOSED] [SOURCE docs/design/UX_AUDIT_2026-11-08.md:96] [PROPOSED] [SOURCE docs/design/UX_AUDIT_2026-11-08.md:45] Menus and phone tasks use the shared sheet. [SOURCE docs/CANONICAL_PRODUCT_DECISIONS.md:119]
 
@@ -111,13 +111,13 @@ Neighboring topics have their own homes:
 
 ### Forms and saving
 
-**2.23** Editors for Mixes, contacts and events MUST save explicitly. A page uses one shared SaveBar after the fields it saves, or per-section saves with a visible unsaved marker for each changed section. Reuse the shared component where a bar fits; it stays sticky only where §2.26 and JITM-07 §2.26 allow. Cancel and Save SHOULD sit side by side on phones. Automatic saving remains for drafts and single preferences, with a visible Saving/Saved state and no invisible submit button in the keyboard path. [PROPOSED] [SOURCE docs/design/UX_AUDIT_2026-11-08.md:67] [PROPOSED] [SOURCE docs/design/UX_AUDIT_2026-11-08.md:57] [SHIPPED 338ae42 src/components/SaveBar.tsx]
+**2.23** Editors for Mixes, contacts and events MUST save explicitly. A page uses one shared SaveBar after the fields it saves, or per-section saves with a visible unsaved marker for each changed section. Reuse the shared component where a bar fits; it stays sticky only where §2.26 and JITM-07 §2.26 allow. At 900px and below Save alone fills the bar, 48px tall and at full width, and Cancel is a text link at the end of the form; from 901px both share one bar. [OWNER 2026-12-13 D132] Automatic saving remains for drafts and single preferences, with a visible Saving/Saved state and no invisible submit button in the keyboard path. [PROPOSED] [SOURCE docs/design/UX_AUDIT_2026-11-08.md:67] [PROPOSED] [SOURCE docs/design/UX_AUDIT_2026-11-08.md:57] [SHIPPED 338ae42 src/components/SaveBar.tsx]
 
 **2.24** A failed or unconfirmed save keeps every entered value, even after repeated failures. Focus moves to a visible error that says the entries are kept; password fields are cleared. An expired session stops retrying and keeps the wording. [SHIPPED 9439fd6 src/components/ActionForm.tsx:9-27] [SHIPPED 9439fd6 src/lib/unconfirmed-save.ts:2] [SOURCE docs/UI_UX_DEEP_GAP_AUDIT_2026-09-23.md:128,145]
 
 **2.25** While a save is in flight, the submitted fields are locked. A retry reuses the same request identity, so it never duplicates. A conflicting save keeps the local draft on screen and offers a choice, never a silent replacement. [SOURCE docs/design/SAVE_RECOVERY_RELEASE_2026-09-20.md:6-8] [SHIPPED 9439fd6 src/components/QuickAdd.tsx:105-135]
 
-**2.26** Form grids shrink around their contents and action rows wrap. Sticky save bars MUST NOT cover fields: at 900px and below, Calendar and Mix save areas scroll with the form. [SHIPPED 9439fd6 src/styles/design-details.css:162,279-281,294] [SOURCE docs/design/DESIGN_GUIDELINES.md:58] [SOURCE docs/ADMIN_DENSITY_2026-09-17.md:45]
+**2.26** Form grids shrink around their contents and action rows wrap. Sticky save bars MUST NOT cover the field in use: a focused field that the bar or the navigation would hide scrolls into the clear. The Calendar and Mix editors keep the same sticky Save as every other form. [OWNER 2026-12-13 D132] [SHIPPED 9439fd6 src/styles/design-details.css:162,279-281,294] [SOURCE docs/design/DESIGN_GUIDELINES.md:58] [SOURCE docs/ADMIN_DENSITY_2026-09-17.md:45]
 
 **2.27** A form MUST state its actual required/optional convention once and mark optional fields consistently beside their labels. An either-or group MUST name its minimum requirement instead of claiming every field is required; enforce the same constraint before submit and on the server (§2.37). Add-another controls MUST sit beside the collection they extend. [PROPOSED] [SOURCE docs/design/UX_AUDIT_2026-11-08.md:62]
 
@@ -125,7 +125,7 @@ Neighboring topics have their own homes:
 
 ### Filters
 
-**2.29** Today and Contacts search and filters apply at once. The Mixes, Ready-made and Marketplace filter sheets keep an explicit "Apply filters" button, and each sheet says so. Presets MUST explain what they include and filters MUST offer Reset; Today/Contacts search SHOULD be inline. Saved contact views live inside Filter for every result size, keep the chosen sort, and ask before deletion. [PROPOSED] [SOURCE docs/design/UX_AUDIT_2026-11-08.md:56] [OWNER 2026-09-28 D9] [SHIPPED 9439fd6 src/app/(app)/mixes/page.tsx:64-67] [SOURCE docs/design/DESIGN_GUIDELINES.md:49] [SOURCE docs/UI_UX_WORKFLOW_AND_ICON_IMPLEMENTATION_2026-09-22.md:39]
+**2.29** Today and Contacts search and filters apply at once. The Mixes, Ready-made and Marketplace filter sheets keep an explicit "Apply filters" button, and each sheet says so. Presets MUST explain what they include and filters MUST offer Reset; Today/Contacts search SHOULD be inline. Saved contact views live inside Filter for every result size, keep the chosen sort, and ask before deletion. On phones Favorites, the Marketplace's sections and its listing types are choices in Filter, not rows of tabs. [OWNER 2026-12-13 D132] [PROPOSED] [SOURCE docs/design/UX_AUDIT_2026-11-08.md:56] [OWNER 2026-09-28 D9] [SHIPPED 9439fd6 src/app/(app)/mixes/page.tsx:64-67] [SOURCE docs/design/DESIGN_GUIDELINES.md:49] [SOURCE docs/UI_UX_WORKFLOW_AND_ICON_IMPLEMENTATION_2026-09-22.md:39]
 
 ### Drafts and recovery
 
@@ -145,7 +145,7 @@ An untouched form never warns. A form counts as changed only once the person act
 **2.32** Every list and page MUST handle empty, loading and failed states, with these distinctions:
 - empty: use EmptyState with one next useful business action; hide search when no items exist to search;
 - filtered-empty: name the query/filter and offer Clear; keep a deliberate selection/empty prompt in the detail pane rather than a blank region;
-- loading: retain the layout and a headed status region while navigation remains usable; skeleton rows MAY preserve space;
+- loading: retain the layout and a headed status region while navigation remains usable; grey placeholder rows (`PageSkeleton`) stand in for the content within 400ms, under the real page title, and never a blank screen or a bare spinner; [OWNER 2026-12-13 D132]
 - failed: identify the failure and offer retry and help, with state-aware recovery under §2.39.
 
 Words follow JITM-04; the complete states verification pass is JITM-12 §2.26. [PROPOSED] [SOURCE docs/design/UX_AUDIT_2026-11-08.md:74] [PROPOSED] [SOURCE docs/design/UX_AUDIT_2026-11-08.md:75] [PROPOSED] [SOURCE docs/design/UX_AUDIT_2026-11-08.md:73]
@@ -209,6 +209,14 @@ Kevin, 2026-11-08: "I also would like to incorporate swipe to slide functionalit
 **2.48** A gesture follows the finger 1:1 and settles or springs back with the motion tokens (JITM-06 §2.39); a new touch can catch a settling surface. A gesture is a shortcut: its visible control always stays (JITM-10 §2.26). [OWNER 2026-11-08 D130]
 
 **2.49** Section swipe can be turned off. Personal preferences, in the Appearance group, has a switch, "Swipe between sections", next to the Quick Add shortcut switch. It is on by default on touch devices, is remembered for the browser like §2.34's switch, and removes only section swipe. [OWNER 2026-11-08 D130] [PROPOSED]
+
+**2.51** A flow ends on a result: the last screen names what the person got, with the facts (who, what, when), before it offers at most one next step. `ResultCard` draws it for a plan made in setup, the day's follow-ups done, a saved contact, a Quick Add receipt, a Mix made from a ready-made one and a finished pipeline. It MUST state only what was saved. [OWNER 2026-12-13 D132] [SOURCE docs/design/NINE_LAWS_AUDIT_2026-12-13.md:21]
+
+**2.52** A short flow of steps shows one `ProgressBar`, with a named part for each step. Steps already done are filled when the flow opens, such as the account in setup, and the step in progress MAY show as partly filled. A flow MUST NOT show a step as done that is not. [OWNER 2026-12-13 D132] [SOURCE docs/design/NINE_LAWS_AUDIT_2026-12-13.md:19]
+
+**2.53** A form shows at most five fields at a time. Fields that most people leave empty wait in a closed section named for what is in it, a longer form becomes steps or short screens, and the Mix editor opens one Beat at a time. §2.22 still applies: hidden fields keep their values, and an invalid one opens its section. [OWNER 2026-12-13 D132] [SOURCE docs/design/NINE_LAWS_AUDIT_2026-12-13.md:18]
+
+**2.54** On phones the main action of a screen is at least 48px tall, close to full width, and in the bottom third of the screen, above the navigation. It sticks there when the content is longer than the screen. Screens with nothing to do, such as Settings, have none. [OWNER 2026-12-13 D132] [SOURCE docs/design/NINE_LAWS_AUDIT_2026-12-13.md:15]
 
 ## 3. Canonical implementations
 
@@ -302,3 +310,4 @@ Open or partially resolved finding IDs and owners (details and landed evidence: 
 - 3.1.0 — 2026-11-11 — Base b9bfd1d64674f4a70a017b058fe7ceb1ba42ba39. New §2.46–§2.49: the touch gesture map, exclusions, feel and the section-swipe setting, from Kevin's 2026-11-08 request and approval ("Approve the swipe spec, go with section swipe", D130), with the detail in `docs/design/NATIVE-NAVIGATION.md`. §6: the export's row-swipe question is answered (no row swipes; long-press menu), and the gesture rules are recorded as decided, not built.
 - 3.2.0 — 2026-11-20 — Base a7b8316. §2.5: a contact import and a Journey Start offer Undo for 10 seconds, and what each Undo does (Q1). New §2.50: contact name fields hold at most 120 characters, from one shared constant, and long names wrap (Q6). §6 records both as decided by default and not built. Agent defaults under JITM-15 §2.12, recorded in `docs/UXD_FOLLOWUP_STANDARDS_DECISION_2026-11-20.md`.
 - 3.2.1 — 2026-12-03 — Base ac97eb08. §6: the Journey Start's Undo (§2.5, Q1) is built; the import's Undo stays decided by default and not built (UXS-21).
+- 4.0.0 — 2026-12-13 — Base cd168aaf. New §2.51 (a flow ends on a result), §2.52 (one progress bar), §2.53 (at most five fields at a time) and §2.54 (the main action on phones). §2.1 and §2.3: only the channels a person can be reached on, and one short "not now" set. §2.20: setup is steps. §2.23 and §2.26: Save fills the phone bar and stays sticky in every editor. §2.29: phone tabs moved into Filter. §2.32: placeholder rows (D132). Major because §2.3 and §2.26 change meaning.
