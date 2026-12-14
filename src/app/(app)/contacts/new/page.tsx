@@ -13,7 +13,7 @@ import { afterAnotherMixIds, newContactPlacementSetting, placeableMixWhere } fro
 import { prisma } from "@/lib/prisma";
 import { BackLink } from "@/components/BackLink";
 
-export const metadata: Metadata = { title: "Add contact" };
+export const metadata: Metadata = { title: "Add a contact" };
 
 type SearchParams = {
   error?: string;

@@ -60,12 +60,15 @@ type ImportBatch = {
   createdAt: string;
   startedAt: string | null;
   completedAt: string | null;
-  /** `until` is this device's own time for the end of Undo, set when the answer arrives (`withUndoEnd`). */
+  /** `until` is when Undo ends on this page's own running clock (`withUndoEnd`). */
   undo?: { expiresAt: string; remainingMs: number; until?: number; archivedCount: number | null } | null;
 };
 
-/** The server says how long is left, so a wrong clock on this device neither hides Undo nor keeps it too long. */
-const withUndoEnd = (batch: ImportBatch): ImportBatch => batch.undo ? { ...batch, undo: { ...batch.undo, until: Date.now() + batch.undo.remainingMs } } : batch;
+/**
+ * The server says how long is left. That is counted from when the page asked, on a clock that never jumps, so a slow
+ * answer or a changed device clock can't offer Undo after the server has closed it.
+ */
+const withUndoEnd = (batch: ImportBatch, asked: number): ImportBatch => batch.undo ? { ...batch, undo: { ...batch.undo, until: asked + batch.undo.remainingMs } } : batch;
 
 type Stage = "CHOOSE" | "REVIEW" | "RESULTS";
 
@@ -251,10 +254,11 @@ export function ContactImportWizardV2({
 
   const loadRecent = async () => {
     try {
+      const asked = performance.now();
       const response = await fetch("/api/contacts/import", { cache: "no-store" });
       const payload = await response.json() as { batches?: ImportBatch[] };
       if (!response.ok) throw new Error("Recent imports are unavailable. Reload to try again.");
-      const batches = (payload.batches ?? []).map(withUndoEnd);
+      const batches = (payload.batches ?? []).map(item => withUndoEnd(item, asked));
       setRecentBatches(batches);
       const active = batches.find((item) => !terminal(item.status));
       if (active && !batch) { setBatch(active); setStage("RESULTS"); }
@@ -268,7 +272,7 @@ export function ContactImportWizardV2({
   }, [batch?.id]);
 
   useEffect(() => {
-    const remaining = batch?.undo && batch.undo.archivedCount === null ? (batch.undo.until ?? 0) - Date.now() : 0;
+    const remaining = batch?.undo && batch.undo.archivedCount === null ? (batch.undo.until ?? 0) - performance.now() : 0;
     setUndoAvailable(remaining > 0);
     if (remaining <= 0) return;
     const timer = setTimeout(() => {
@@ -319,11 +323,12 @@ export function ContactImportWizardV2({
     const check = async () => {
       const timeout = setTimeout(() => controller.abort(), 10000);
       try {
+        const asked = performance.now();
         const response = await fetch(`/api/contacts/import?batchId=${encodeURIComponent(batch.id)}`, { cache: "no-store", signal: controller.signal });
         const payload = await response.json() as { batch?: ImportBatch };
         if (!response.ok || !payload.batch) throw new Error("Status unavailable");
         if (!alive) return;
-        setLastChecked(new Date().toISOString()); setBatch(withUndoEnd(payload.batch)); setPollError(null);
+        setLastChecked(new Date().toISOString()); setBatch(withUndoEnd(payload.batch, asked)); setPollError(null);
         if (terminal(payload.batch.status)) void loadRecent();
         else timer = setTimeout(check, 1500);
       } catch {
@@ -419,7 +424,7 @@ export function ContactImportWizardV2({
         contactId: null,
         message: row.errors.join("; ")
       }));
-      const nextImportId = onlyFailed ? makeImportId() : importId;
+      const nextImportId = onlyFailed ? makeImportId() : importId, asked = performance.now();
       const response = await importRequest<{ batch: ImportBatch }>({
         mode: "queue",
         importId: nextImportId,
@@ -429,7 +434,7 @@ export function ContactImportWizardV2({
         mixId: mixChoice || null
       });
       setImportId(nextImportId);
-      setBatch(withUndoEnd(response.batch));
+      setBatch(withUndoEnd(response.batch, asked));
       setStage("RESULTS");
       requestFocus("heading");
       void loadRecent();

@@ -189,13 +189,23 @@ test("browser Undo recovers a lost response and keeps its completed result on re
   await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(0);
 });
 
-test("a device clock that runs fast still offers Undo, and the offer ends with the server's ten seconds", async ({ page }) => {
+test("a device clock that runs fast still offers Undo", async ({ page }) => {
   await page.addInitScript(() => { const now = Date.now.bind(Date); Date.now = () => now() + 60_000; });
   await completeInBrowser(page);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "1 new person archived. Updates stay." })).toBeVisible();
   // Everyone this import added is archived now, so nothing is left to view.
   await expect(page.getByRole("link", { name: "View imported Contacts" })).toHaveCount(0);
+});
+
+test("a device clock set back a minute does not keep Undo past the server's ten seconds", async ({ page }) => {
+  await page.addInitScript(() => { const now = Date.now.bind(Date); Date.now = () => now() - 60_000; });
+  await completeInBrowser(page);
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(0, { timeout: 11_000 });
+  await page.reload();
+  await page.getByRole("button", { name: /synthetic-people.csv/ }).click();
+  await expect(page.getByRole("status").filter({ hasText: "The 10 seconds to undo this import have passed" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(0);
 });
 
 for (const theme of ["light", "dark"] as const) {

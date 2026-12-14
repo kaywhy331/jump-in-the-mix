@@ -55,18 +55,47 @@ test("invalid contact details retain the entire draft and can be corrected", asy
 
 test("contact navigation asks before discarding edits", async ({ page }) => {
   await page.goto(`/contacts/${contactId}/edit`);
-  // The form counts changes from the moment its guard starts, so type again until it says it has seen one.
-  const field = page.getByLabel("First name", { exact: true });
-  await expect(async () => {
-    await field.fill(name); await field.fill("Keep my edit");
-    await expect(page.locator(".form-guard-status").filter({ hasText: "Unsaved changes." })).toBeVisible({ timeout: 1000 });
-  }).toPass();
+  await page.getByLabel("First name", { exact: true }).fill("Keep my edit");
   page.once("dialog", dialog => dialog.dismiss());
   await page.locator("[data-back-link]:visible").filter({ hasText: name }).first().click();
   await expect(page.getByLabel("First name", { exact: true })).toHaveValue("Keep my edit");
   page.once("dialog", dialog => dialog.accept());
   await page.locator("[data-back-link]:visible").filter({ hasText: name }).first().click();
   await expect(page).toHaveURL(new RegExp(`/contacts/${contactId}$`));
+});
+
+// On a slow connection a page shows before its own code arrives: the code that asks before leaving is held back here. The
+// service worker is off, because it would serve that code itself.
+test.describe("with the form's own code held back", () => {
+  test.use({ serviceWorkers: "block" });
+  test("an edit typed meanwhile is still asked about", async ({ page }) => {
+    for (const [path, field, leave] of [
+      [`/contacts/${contactId}/edit`, page.getByLabel("First name", { exact: true }), page.locator("[data-back-link]:visible").first()],
+      ["/settings/business/services", page.locator("main form input:visible").first(), page.locator("[data-back-link]:visible").first()]
+    ] as const) {
+      let release = () => {}, holding = 0;
+      const held = new Promise<void>(resolve => { release = resolve; });
+      await page.route("**/_next/static/**/*.js*", async route => {
+        const response = await route.fetch(), body = await response.text();
+        if (body.includes("Leave without saving your changes?")) { holding++; await held; }
+        await route.fulfill({ response, body });
+      });
+      await page.goto(path, { waitUntil: "commit" });
+      await field.click(); await page.keyboard.press("End"); await page.keyboard.type("x");
+      expect(holding, "the form's code is still on its way").toBeGreaterThan(0);
+      release();
+      await expect(page.locator(".form-guard-status").filter({ hasText: "Unsaved changes." }).first()).toBeVisible();
+      await expect(field).toHaveValue(/x$/);
+      let asked = "";
+      page.once("dialog", dialog => { asked = dialog.message(); return dialog.dismiss(); });
+      await leave.click();
+      expect(asked, path).toBe("Leave without saving your changes?");
+      await expect(field).toHaveValue(/x$/);
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+      page.once("dialog", dialog => dialog.accept());
+      await page.goto("/more");
+    }
+  });
 });
 
 test("overlapping tags count one recipient and only that audience's missing methods", async ({ page }) => {

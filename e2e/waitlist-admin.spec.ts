@@ -109,3 +109,28 @@ test("a recipient can leave only by confirming the email link, then rejoin with 
     await prisma.emailSuppression.deleteMany({ where: { email } });
   }
 });
+
+// Leaving is a client navigation: the next page's title is set while this form is still closing. The address is already
+// confirmed, so the request sends no email.
+test("sending the waitlist form names the tab after its new heading, and the next page keeps its own name", async ({ page }) => {
+  const address = `waitlist-title-${randomUUID()}@example.test`;
+  await prisma.waitlistEntry.create({ data: { email: address, verifiedAt: new Date() } });
+  try {
+    await page.goto("/waitlist");
+    const home = await page.evaluate(async () => new DOMParser().parseFromString(await (await fetch("/")).text(), "text/html").title);
+    await page.getByLabel("Email address", { exact: true }).fill(address);
+    await page.getByRole("button", { name: "Join the waitlist", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Check your inbox" })).toBeVisible();
+    await expect(page).toHaveTitle("Check your inbox | Jump in the Mix");
+    await page.getByRole("button", { name: "Use another email", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Join the waitlist" })).toBeVisible();
+    await expect(page).toHaveTitle("Join the waitlist | Jump in the Mix");
+    await page.getByRole("button", { name: "Join the waitlist", exact: true }).click();
+    await expect(page).toHaveTitle("Check your inbox | Jump in the Mix");
+    await page.getByRole("link", { name: "Back to home", exact: true }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Check your inbox" })).toHaveCount(0);
+    await page.waitForTimeout(300);
+    await expect(page).toHaveTitle(home);
+  } finally { await prisma.waitlistEntry.deleteMany({ where: { email: address } }); }
+});

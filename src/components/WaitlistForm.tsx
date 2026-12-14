@@ -55,9 +55,10 @@ export function WaitlistForm({ scenarioId, headingLevel: Heading = "h3", childre
   // On the waitlist's own page this heading is the H1, so the tab takes its name too (JITM-10 §2.22).
   useEffect(() => {
     if (!sent || Heading !== "h1") return;
-    const before = document.title;
-    document.title = before.replace(/^.*(?= \| )/, SENT_HEADING);
-    return () => { document.title = before; };
+    const before = document.title, shown = before.replace(/^.*(?= \| )/, SENT_HEADING);
+    document.title = shown;
+    // Leaving the page has already set the next page's title by now, so only this form's own title is taken back.
+    return () => { if (document.title === shown) document.title = before; };
   }, [sent, Heading]);
   return <>
     {sent && <div className="waitlist-sent">

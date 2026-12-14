@@ -18,8 +18,7 @@
 .import-drop-zone:has(input:focus-visible) > .button { outline: 3px solid var(--focus); outline-offset: 3px; }
 @media (hover: hover) and (pointer: fine) { .import-drop-zone:hover { border-color: var(--text-3); } }
 .import-drop-zone input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.import-privacy-note { display: flex; align-items: flex-start; gap: var(--space-2); padding: 13px 15px; border-radius: var(--radius-control); background: var(--surface-soft); }
-.import-privacy-note strong { white-space: nowrap; }
+.import-privacy-note { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2); padding: 13px 15px; border-radius: var(--radius-control); background: var(--surface-soft); }
 .import-privacy-note span { color: var(--muted); }
 
 .import-mapping-list { display: grid; gap: var(--space-2); }
@@ -81,7 +80,6 @@
   .import-drop-zone > .button { width: 100%; }
   .import-drop-hint { display: none; }
   .import-privacy-note { display: grid; }
-  .import-privacy-note strong { white-space: normal; }
   .import-mapping-row { grid-template-columns: 1fr; gap: var(--space-2); }
   .import-dedupe-card, .import-dedupe-card.invalid { grid-template-columns: 1fr; }
   .import-summary-grid { grid-template-columns: repeat(2, 1fr); }

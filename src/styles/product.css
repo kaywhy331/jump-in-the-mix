@@ -82,8 +82,8 @@
 .private-note p { margin: 5px 0 0; white-space: pre-wrap; }
 .pwa-install-prompt { position: fixed; z-index: 55; right: 18px; bottom: 18px; width: min(430px, calc(100vw - 36px)); display: grid; gap: var(--space-3); padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised, var(--raised)); box-shadow: var(--shadow); }
 .pwa-install-prompt p { margin: 4px 0 0; color: var(--muted); }
-.timezone-current { display: flex; justify-content: space-between; gap: var(--space-3); align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--raised, var(--raised)); }
-.timezone-current > span { display: grid; gap: var(--space-half); }
+.timezone-current { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3); align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--raised, var(--raised)); }
+.timezone-current > span { display: grid; min-width: 0; gap: var(--space-half); }
 .timezone-current small { color: var(--muted); }
 .timezone-city-list { max-height: 48dvh; display: grid; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius-control); }
 .timezone-city { min-height: 52px; display: grid; gap: var(--space-half); padding: 8px 12px; border: 0; border-bottom: 1px solid var(--line); color: var(--ink); background: var(--raised, var(--raised)); text-align: left; cursor: pointer; }

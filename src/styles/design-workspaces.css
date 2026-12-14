@@ -223,7 +223,7 @@
 }
 .calendar-date-strip { display: flex; gap: var(--space-2); justify-content: space-between; margin: 0 0 28px; }
 .calendar-date-strip a { display: grid; justify-items: center; gap: var(--space-2); padding: 8px 4px; flex: 1; min-width: 0; border-radius: var(--radius-control); background: var(--surface); }
-.calendar-date-strip span { font-size: var(--type-caption); color: var(--text-2); }
+.calendar-date-strip span { font-size: var(--type-meta); color: var(--text-2); }
 .calendar-date-strip strong { font-size: var(--type-voice); font-weight: 600; }
 .calendar-date-strip a[aria-current="date"] { background: var(--brand); color: var(--on-brand); }
 .calendar-event.calendar-follow-up { display: flex; gap: var(--space-4); flex-wrap: wrap; padding: 16px; }
@@ -285,7 +285,7 @@
 .review-beat-rhythm { display: flex; list-style: none; padding: 4px; margin: 16px 0 24px; overflow-x: auto; }
 .review-beat-rhythm li { position: relative; flex: 1; min-width: 70px; }
 .review-beat-rhythm li:not(:last-child)::after { content: ""; position: absolute; top: 8px; left: 8px; right: -8px; height: 1px; background: var(--track); }
-.review-beat-rhythm a { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); min-height: 44px; padding-top: 3px; font-size: var(--type-caption); color: var(--text-2); }
+.review-beat-rhythm a { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); min-height: 44px; padding-top: 3px; font-size: var(--type-meta); color: var(--text-2); }
 .review-beat-rhythm i { display: block; width: 10px; height: 10px; border: 2px solid var(--border); border-radius: 50%; background: var(--page); }
 .review-beat-rhythm li[aria-current="step"] i { border-color: var(--violet-mark); background: var(--violet-mark); box-shadow: 0 0 0 4px var(--violet-wash); }
 .review-beat-rhythm li[aria-current="step"] a { color: var(--violet-text); font-weight: 600; }
@@ -381,8 +381,8 @@
 .calendar-page .calendar-event > .form-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .calendar-page .calendar-event > .form-actions .button { font-size: var(--type-meta); min-height: 36px; padding: 6px 10px; }
 .calendar-page .calendar-follow-up { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: var(--space-3); }
-.calendar-follow-up > time { font-size: var(--type-caption); color: var(--text-2); }
-.calendar-follow-up > span:last-child { grid-column: 2; font-size: var(--type-caption); }
+.calendar-follow-up > time { font-size: var(--type-meta); color: var(--text-2); }
+.calendar-follow-up > span:last-child { grid-column: 2; font-size: var(--type-meta); }
 .calendar-contact-context { min-width: 0; padding: 24px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; font-size: var(--type-support); }
 .calendar-contact-context h2 { font-size: var(--type-body); }
 .calendar-contact-context h3 { font-size: var(--type-meta); color: var(--text-2); margin-top: 24px; }
@@ -421,7 +421,7 @@
   .mix-inline-workspace > .page-header p { font-size: var(--type-meta); }
   .mix-editor-form { gap: var(--space-3); }
   .mix-editor-form .mix-editor-section { padding-block: 12px; }
-  .mix-editor-form .mix-editor-section > .card-header p { max-width: 60ch; font-size: var(--type-caption); }
+  .mix-editor-form .mix-editor-section > .card-header p { max-width: 60ch; font-size: var(--type-meta); }
   .mix-editor-form .mix-editor-section > .card-header .button { white-space: nowrap; }
   .mix-editor-form .mix-editor-jump { gap: var(--space-2); }
   .mix-editor-form .mix-editor-jump .form-grid { gap: var(--space-3); }
@@ -432,7 +432,7 @@
 .calendar-page .calendar-follow-up { padding: 10px; gap: var(--space-2); grid-template-columns: 70px minmax(0, 1fr); }
 .calendar-page .calendar-follow-up > span:last-child { display: none; }
 .calendar-page .calendar-follow-up strong { font-size: var(--type-meta); }
-.calendar-page .calendar-follow-up small { font-size: var(--type-caption); }
+.calendar-page .calendar-follow-up small { font-size: var(--type-meta); }
 .calendar-event-time { font-size: var(--type-meta); color: var(--text-2); }
 /* A row's review and options stay reachable without repeating large labels. */
 .today-page .jump-list .jump-task-card { display: grid; grid-template-columns: minmax(0, 1fr) 36px; gap: var(--space-2); }
@@ -468,7 +468,7 @@
 .invite-callout:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .invite-callout > svg { width: 22px; height: 22px; }
 .invite-callout strong { display: block; font-size: var(--type-support); }
-.invite-callout small { display: block; margin-top: 2px; font-size: var(--type-caption); color: var(--text-2); }
+.invite-callout small { display: block; margin-top: 2px; font-size: var(--type-meta); color: var(--text-2); }
 .invite-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--brand); color: var(--on-brand); font-size: var(--type-caption); font-weight: 700; line-height: 1; }
 .invite-callout .invite-count { display: none; }
 .mobile-header-actions { display: flex; align-items: center; gap: var(--space-2); }
@@ -558,7 +558,11 @@
 .app-shell .today-page .jump-primary-action > .sheet-trigger > .jump-open-card > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .app-shell .today-page .jump-primary-action > .sheet-trigger > .jump-open-card:active { background: var(--violet-wash); }
 .app-shell .today-page .jump-task-card:has(.jump-open-card) .jump-completion-actions { grid-row: 2; }
-.app-shell .today-page .jump-person-group > [data-jump-workflow]:not(:first-child) .jump-task-card .jump-completion-actions { grid-row: 1 / 3; align-self: center; margin-right: 44px; }
+/* A person's second follow-up is one short row, so its options sit beside the chevron instead of below it. */
+.app-shell .today-page .jump-list .jump-person-group > [data-jump-workflow]:not(:first-child) .jump-task-card:not(.jump-task-complete) { grid-template-columns: minmax(0, 1fr) 88px; }
+.app-shell .today-page .jump-person-group > [data-jump-workflow]:not(:first-child) .jump-task-card .jump-completion-actions { grid-row: 1 / 3; place-self: center start; }
+.app-shell .today-page .jump-person-group > [data-jump-workflow]:not(:first-child) .jump-primary-action > .sheet-trigger > .jump-open-card { align-items: center; }
+.app-shell .today-page .jump-person-group > [data-jump-workflow]:not(:last-child) .jump-card-lead { padding-bottom: var(--space-3); }
 .app-shell .today-page .jump-list .jump-card-lead { padding: var(--space-4) var(--space-3); }
 .app-shell .today-page .jump-card-lead > .jump-card-main { grid-area: 1 / 1; }
 .app-shell .today-page .jump-card-lead:not(.jump-task-complete) .jump-completion-actions { grid-row: 1; align-self: start; }

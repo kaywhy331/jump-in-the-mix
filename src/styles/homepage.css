@@ -154,7 +154,7 @@
 .template-example p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .template-example .template-subject { margin: 0 0 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); font-weight: 650; font-size: .9375rem; }
 .template-example-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 12px; }
-.template-example-actions .button { min-height: 40px; font-size: .875rem; }
+.template-example-actions .button { min-height: 44px; font-size: .875rem; }
 .template-example-actions [role="status"] { color: var(--muted); font-size: var(--type-support); }
 .public-article-cta { margin-top: 40px; padding: 26px 28px; border-radius: 20px; background: var(--brand-soft); }
 .public-article-cta h2 { margin: 0 0 10px; }

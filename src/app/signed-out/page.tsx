@@ -1,7 +1,11 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AuthCard } from "@/components/AuthCard";
 import { getCurrentSession } from "@/lib/auth";
 import { SignedOutCleanup } from "@/components/SignedOutCleanup";
+
+// The page part of the title matches the H1 (JITM-10 §2.22).
+export const metadata: Metadata = { title: "You’re signed out" };
 
 export default async function SignedOutPage({ searchParams }: { searchParams: Promise<{ everywhere?: string }> }) {
   if (await getCurrentSession()) redirect("/jumps");

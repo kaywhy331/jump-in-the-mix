@@ -216,6 +216,7 @@ a.inline-action:not(:has(> svg)) { color: var(--link); }
   .save-area { position: sticky; bottom: var(--space-2); z-index: var(--z-popover); grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--raised); box-shadow: var(--shadow-sm); }
   .save-bar { background: none; box-shadow: none; }
   .save-bar > .button { width: auto; min-width: 160px; }
+  .help-contact { margin-bottom: var(--space-4); }
 }
 @media (max-height: 480px) {
   .save-area, .save-bar { position: static; }

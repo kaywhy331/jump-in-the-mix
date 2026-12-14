@@ -90,7 +90,7 @@
 .mix-library-rhythm::before { content: ""; position: absolute; inset: 9px 0 auto; height: 2px; background: var(--track); }
 .mix-library-rhythm i { position: relative; width: 9px; height: 9px; border-radius: 50%; background: var(--violet-mark); }
 .mix-library-rhythm i[data-appointment] { background: var(--page); border: 2px solid var(--violet-mark); }
-.mix-beats-help { margin: 0 0 4px; font-size: var(--type-caption); color: var(--text-2); }
+.mix-beats-help { margin: 0 0 4px; font-size: var(--type-meta); color: var(--text-2); }
 .mix-editor-form .mix-beats-section { padding-top: 14px; }
 .mix-beat { scroll-margin-top: var(--space-4); }
 .mix-beat > summary { display: flex; align-items: center; gap: var(--space-3); min-height: 60px; padding: 8px 0; cursor: pointer; list-style: none; }

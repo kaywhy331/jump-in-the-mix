@@ -6,7 +6,7 @@ import { BackLink } from "@/components/BackLink";
 import { Notice } from "@/components/Notice";
 import { UrlErrorNotice } from "@/components/UrlErrorNotice";
 
-export const metadata = { title: "Needs review" };
+export const metadata = { title: "Review inquiries" };
 type Query = IntakeReviewQuery & { saved?: string; error?: string; at?: string; sig?: string };
 export default async function IntakeReviewsPage({ searchParams }: { searchParams: Promise<Query> }) {
   const [{ session, workspace, impersonation }, query] = await Promise.all([requireWorkspace(), searchParams]);
