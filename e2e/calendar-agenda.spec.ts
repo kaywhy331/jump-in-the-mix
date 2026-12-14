@@ -147,7 +147,9 @@ for (const theme of ["light", "dark"] as const) {
     for (const size of sizes) {
       await applyRenderedTheme(page, theme, size);
       await labelsAbove(page);
-      await navigationFits(page);
+      // The form has the screen to itself until the agenda fits beside it (JITM-07 §2.21).
+      if (size.width >= 1100) await navigationFits(page);
+      else await expect(page.locator(".calendar-agenda")).not.toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.locator(".calendar-editor-panel > h2").scrollIntoViewIfNeeded();
       await page.screenshot({ path: `.artifacts/uxa09/${info.project.name}-${theme}-${size.width}x${size.height}-form.png` });
@@ -155,7 +157,7 @@ for (const theme of ["light", "dark"] as const) {
     for (const width of [320, 375, 1024, 1440]) {
       await applyRenderedTheme(page, theme, { width, height: 900 });
       const zoom = await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
-      await labelsAbove(page); await navigationFits(page);
+      await labelsAbove(page); if (width >= 1100) await navigationFits(page);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.screenshot({ path: `.artifacts/uxa09/${info.project.name}-${theme}-${width}-text200.png` });
       await zoom.evaluate(node => node.parentNode?.removeChild(node));
