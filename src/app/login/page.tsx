@@ -77,7 +77,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <ActionForm action={requestMagicLinkFormAction} className="form-stack">
             <input type="hidden" name="next" value={params.next ?? ""} />
             <div className="field"><label htmlFor="magicEmail">Email me a secure sign-in link</label><input id="magicEmail" name="email" type="email" autoComplete="email" inputMode="email" required /></div>
-            <FormSubmitButton label="Email sign-in link" pendingLabel="Please wait…" />
+            <FormSubmitButton className="button" label="Email sign-in link" pendingLabel="Please wait…" />
           </ActionForm>
         </>}
         <div className="auth-footer">{registrationOpen ? <>New here? <Link href="/waitlist"><strong>Join the waitlist</strong></Link></> : <>Owner setup is complete.</>}</div>

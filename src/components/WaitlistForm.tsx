@@ -1,7 +1,9 @@
 "use client";
 
-import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
+import { AppIcon } from "@/components/AppIcon";
+import { OpenInbox } from "@/components/OpenInbox";
 import { FieldError, FieldErrorScope, useFieldValidation } from "@/components/FieldError";
 import { EMAIL_FIELD_MESSAGES } from "@/lib/field-validation";
 import { joinWaitlistFormAction, type WaitlistFormState } from "@/lib/waitlist-actions";
@@ -10,10 +12,20 @@ import { WAITLIST_EMAIL_REQUESTS_PER_DAY } from "@/lib/waitlist-limits";
 
 function Submit({ submitted }: { submitted: boolean }) {
   const { pending } = useFormStatus();
-  return <button className="button primary" type="submit" disabled={pending}>{pending ? "Sending…" : submitted ? "Request confirmation again" : "Join the waitlist"}</button>;
+  return <button className={submitted ? "text-button" : "button primary"} type="submit" disabled={pending}>{pending ? "Sending…" : submitted ? "Send the link again" : "Join the waitlist"}</button>;
 }
 
-export function WaitlistForm({ scenarioId }: { scenarioId?: string } = {}) {
+/** The three steps, with the finished ones ticked: joining is done the moment the request is sent. */
+export function WaitlistSteps({ done = 0 }: { done?: number }) {
+  return <ol className="waitlist-steps">{["Join with your email.", "Open the confirmation link in your inbox.", "We email invitations in small groups as space opens. We can’t promise a date."].map((step, index) =>
+    <li key={step} data-done={index < done || undefined} aria-current={done > 0 && index === done ? "step" : undefined}><span className="waitlist-step-mark" aria-hidden="true">{index < done ? <AppIcon name="check" /> : index + 1}</span><span>{index < done && <span className="sr-only">Done: </span>}{step}</span></li>)}</ol>;
+}
+
+/**
+ * The waitlist request. Once it is sent, the whole form becomes "Check your inbox": what was sent, where, and one button
+ * that opens that inbox (JITM-08 §2.39). `children` is what the page shows before that, and `headingLevel` fits its outline.
+ */
+export function WaitlistForm({ scenarioId, headingLevel: Heading = "h3", children }: { scenarioId?: string; headingLevel?: "h1" | "h3"; children?: ReactNode } = {}) {
   const errorId = useId();
   const [scenario, setScenario] = useState(() => marketingScenarioId(scenarioId));
   const [state, action] = useActionState(joinWaitlistFormAction, { status: "idle" as const });
@@ -34,14 +46,27 @@ export function WaitlistForm({ scenarioId }: { scenarioId?: string } = {}) {
     window.addEventListener("jitm:scenario", update);
     return () => window.removeEventListener("jitm:scenario", update);
   }, []);
-  return <form ref={form} action={action} onSubmit={validate} className="form-stack"><FieldErrorScope value={scope}>
-    {scenario && <input type="hidden" name="scenario" value={scenario} />}
-    <div aria-live="polite">{state.status === "error" && <p id={errorId} role="alert" className="inline-form-error">{state.message}</p>}{state.status === "submitted" && (overLimit
-      ? <p role="alert" className="inline-form-error">No new email was sent. This address has reached today’s limit of {WAITLIST_EMAIL_REQUESTS_PER_DAY} confirmation emails. Check your spam folder, or request another tomorrow.</p>
-      : <p className="inline-form-success">{state.message}</p>)}</div>
-    <label className="field"><span>Email address</span><input name="email" type="email" autoComplete="email" maxLength={254} defaultValue={state.email} aria-invalid={state.status === "error" || undefined} aria-describedby={state.status === "error" ? errorId : undefined} required /></label>
-    <FieldError name="email" messages={EMAIL_FIELD_MESSAGES} />
-    <Submit submitted={state.status === "submitted"} />
-    {state.status === "submitted" && <p>Correct the email above to use another address, or request confirmation again. We send up to {WAITLIST_EMAIL_REQUESTS_PER_DAY} confirmation emails to an address each day, so check your spam folder before retrying.</p>}
-  </FieldErrorScope></form>;
+  const [editing, setEditing] = useState<WaitlistFormState | null>(null);
+  const sent = state.status === "submitted" && editing !== state;
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (sent) { heading.current?.scrollIntoView({ block: "nearest" }); heading.current?.focus({ preventScroll: true }); } }, [sent]);
+  return <>
+    {sent && <div className="waitlist-sent">
+      <Heading ref={heading} tabIndex={-1}>Check your inbox</Heading>
+      <div aria-live="polite">{overLimit
+        ? <p role="alert" className="inline-form-error">No new email was sent. This address has reached today’s limit of {WAITLIST_EMAIL_REQUESTS_PER_DAY} confirmation emails. Check your spam folder, or request another tomorrow.</p>
+        : <p>If <strong>{state.email}</strong> needs confirmation, we’ve sent a link. If you’re already confirmed or invited, your place is unchanged.</p>}</div>
+      <WaitlistSteps done={1} />
+      <OpenInbox email={state.email} />
+    </div>}
+    {!sent && children}
+    <form ref={form} action={action} onSubmit={validate} className={sent ? "waitlist-resend" : "form-stack"}><FieldErrorScope value={scope}>
+      {scenario && <input type="hidden" name="scenario" value={scenario} />}
+      <div aria-live="polite">{state.status === "error" && <p id={errorId} role="alert" className="inline-form-error">{state.message}</p>}</div>
+      <label className="field" hidden={sent}><span>Email address</span><input key={state.email} name="email" type="email" autoComplete="email" maxLength={254} defaultValue={state.email} aria-invalid={state.status === "error" || undefined} aria-describedby={state.status === "error" ? errorId : undefined} required /></label>
+      <FieldError name="email" messages={EMAIL_FIELD_MESSAGES} />
+      {sent && <p>Nothing there? Check your spam folder. We send up to {WAITLIST_EMAIL_REQUESTS_PER_DAY} confirmation emails to an address each day.</p>}
+      <div className={sent ? "waitlist-resend-actions" : "form-stack"}><Submit submitted={sent} />{sent && <button className="text-button" type="button" onClick={() => setEditing(state)}>Use another email</button>}</div>
+    </FieldErrorScope></form>
+  </>;
 }
