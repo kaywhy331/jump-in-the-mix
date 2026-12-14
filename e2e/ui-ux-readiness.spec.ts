@@ -174,8 +174,9 @@ test.describe("with the form's own code held back", () => {
 test("a form that the app opens itself is never held", async ({ page }) => {
   await page.goto(`/contacts/${contactId}`);
   await page.evaluate(() => {
-    const seen = window as Window & { heldForms?: number }; seen.heldForms = 0;
-    new MutationObserver(records => { seen.heldForms! += records.filter(record => (record.target as HTMLElement).matches("form[inert]")).length; }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["inert"] });
+    // The profile's own preferences came with the page, so they may still wait for their code.
+    const seen = window as Window & { heldForms?: number }, cameWithThePage = new Set<Node>(document.forms); seen.heldForms = 0;
+    new MutationObserver(records => { seen.heldForms! += records.filter(record => !cameWithThePage.has(record.target) && (record.target as HTMLElement).matches("form[inert]")).length; }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["inert"] });
   });
   await page.locator(`a[href="/contacts/${contactId}/edit"]:visible`).first().click();
   const first = page.getByLabel("First name", { exact: true });
