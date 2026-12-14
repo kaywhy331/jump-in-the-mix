@@ -169,8 +169,10 @@ export function ProductDemo({ scenarioId, heading = "Try a 3-step Mix" }: { scen
       </div>
     </div>
     <div className={styles.tools}>
-      {ready && practice.view === "edit" && beat.channel !== "phone" && !practice.done.includes(practice.beat) && activeMessage.trim() &&
-        <CopyExample key={`${key}:${practice.beat}:${activeMessage}`} message={activeMessage} />}
+      {/* Reserve the Copy row even when large text wraps the two tools onto separate lines. */}
+      {ready && practice.view === "edit" && beat.channel !== "phone" && !practice.done.includes(practice.beat) && activeMessage.trim()
+        ? <CopyExample key={`${key}:${practice.beat}:${activeMessage}`} message={activeMessage} />
+        : <button className={`text-button ${styles.reserved}`} type="button" disabled aria-hidden="true">Copy example</button>}
       <button className={`text-button ${styles.reset}`} type="button" disabled={!ready} onClick={() => { setPractices(current => ({ ...current, [key]: initial })); requestAnimationFrame(() => field.current?.focus()); }}>Reset example</button>
     </div>
     <noscript><p>This example needs JavaScript to edit and try. The Mix is text today, email tomorrow, and a call in one week. Opening a draft in your own text, email or phone app also needs JavaScript. You can still <Link href="/waitlist">join the waitlist</Link>.</p></noscript>
