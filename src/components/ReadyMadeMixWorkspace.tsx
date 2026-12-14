@@ -30,13 +30,13 @@ export function ReadyMadeMixWorkspace({ template, metadata, copies, canUse }: Pr
   return <div className="mix-edit-columns">
     <section id="selected-mix" className="mix-editor-workspace" aria-label="Selected ready-made Mix">
       <header className="mix-selected-header"><div><h2>{template.title}</h2><span className="status-pill">Ready-made</span></div>
-        {canUse && !issue && <Link className="button small ready-made-preview-use" href={useHref}><AppIcon name="import" />Use this Mix</Link>}
       </header>
       <p className="mix-selected-description">{template.description}</p>
       {issue ? <Notice type="error">This Mix is being updated. Please choose another.</Notice> : <MixBeatPreview
         steps={steps.map((step, index) => ({ id: `${template.id}:${index}`, plannedAt: null, dayOffset: step.dayOffset, sendTimeMinutes: step.sendTimeMinutes, anchor: "CALENDAR_DAY", offsetMinutes: null, stepVersion: { subject: step.subject, body: step.body, script: step.script, stepTemplate: { name: step.name, channel: step.channel } } }))}
         gatedStepIds={[]} timezone="UTC" locale="en-US"
       />}
+      {canUse && !issue && <div className="save-bar mix-main-action ready-made-preview-use"><Link className="button primary" href={useHref}>Use this Mix</Link></div>}
     </section>
     <aside className="mix-context-pane ready-made-context" aria-label="Ready-made Mix details">
       {canUse && !issue && <section className="ready-made-use"><h3><AppIcon name="import" />Make it yours</h3><p>Choose who it’s for and adjust the wording and timing.</p><Link className="button primary" href={useHref}><AppIcon name="import" />Use this Mix</Link></section>}

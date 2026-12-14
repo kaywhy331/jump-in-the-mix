@@ -50,7 +50,7 @@ describe("file import and Marketplace add error messages", () => {
 
   it("still move on to the new Mix or Mega-Mix when the import works", async () => {
     mocks.importPortable.mockResolvedValue({ pipelineId: null, mixIds: ["mix-9"] });
-    await expect(importFile()).rejects.toThrow("REDIRECT /mixes/mix-9/edit?imported=1");
+    await expect(importFile()).rejects.toThrow("REDIRECT /mixes?mix=mix-9&imported=1#selected-mix");
     mocks.addFromMarketplace.mockResolvedValue({ pipelineId: "pipe-4", mixIds: ["a", "b"] });
     await expect(addShare()).rejects.toThrow("REDIRECT /mixes/mega?megaMix=pipe-4&imported=1");
   });

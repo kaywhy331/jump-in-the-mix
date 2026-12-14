@@ -132,6 +132,8 @@ test("the question and the New contacts page pass the accessibility audit in bot
   for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport);
     await page.evaluate(() => document.fonts.ready);
+    // The stack is sized from the viewport; measure once it has taken the new width.
+    await expect.poll(async () => Math.round((await page.locator("#follow-up-confirmations").boundingBox())!.width)).toBe(viewport.width - 32);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     const box = (await question.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
@@ -229,7 +231,7 @@ test("the New contacts setting preselects its Mix in Add a contact and Quick Add
   await proposal.getByLabel("Name or search for someone", { exact: true }).fill(`Indigo ${suffix}`);
   await expect(proposal.getByRole("combobox", { name: /^Add to a Mix/ })).toHaveValue(nurtureMixId);
   await proposal.getByRole("button", { name: /^Save all/ }).click();
-  await expect(page.getByText("Started Stay in touch.", { exact: false })).toBeVisible();
+  await expect(page.getByText("Started Stay in touch", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Close Quick Add", exact: true }).click();
 
   // An import asks in its review, with the setting's Mix chosen, and the queued batch remembers the answer.

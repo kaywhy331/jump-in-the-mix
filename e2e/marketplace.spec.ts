@@ -5,6 +5,7 @@ import { prisma } from "../src/lib/prisma";
 import { installMegaMix } from "../src/lib/mega-mix-service";
 import { refreshSharesOf } from "../src/lib/marketplace-service";
 import { axeInPage } from "./axe-in-page";
+import { openMixPane } from "./mix-panes";
 
 test.skip(!/^postgres(?:ql)?:\/\/[^@]*@(?:localhost|127\.0\.0\.1):\d+\/jitm_design_/.test(process.env.DATABASE_URL ?? ""), "Requires isolated local fixtures.");
 test.use({ screenshot: "off", video: "off", trace: "off", serviceWorkers: "block", actionTimeout: 15_000 });
@@ -161,19 +162,21 @@ test("Marketplace sections, filters and both themes work on phone, tablet and de
   await page.goto("/marketplace?section=community");
   // Filters narrow by channel and length and can be cleared.
   await page.getByRole("button", { name: "Filter and sort the Marketplace" }).click();
+  await page.getByText("More filters", { exact: true }).click();
   await page.getByRole("combobox", { name: "Length" }).selectOption("long");
   await page.getByRole("button", { name: "Apply filters" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "1 result" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "1 from other members" })).toBeVisible();
   await page.getByRole("button", { name: "Filter and sort the Marketplace" }).click();
   await page.getByRole("combobox", { name: "Length" }).selectOption("short");
   await page.getByRole("button", { name: "Apply filters" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "0 results" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "0 from other members" })).toBeVisible();
+  // Where the shares come from is a filter too, so clearing starts from Jump in the Mix's own.
   await page.getByRole("link", { name: "Clear filters" }).click();
-  await expect(page).toHaveURL(/\/marketplace\?section=community$/);
-  await expect(page.getByRole("status").filter({ hasText: "1 result" })).toBeVisible();
+  await expect(page).toHaveURL(/\/marketplace$/);
+  await page.goto("/marketplace?section=community");
   await page.getByRole("searchbox", { name: "Search the Marketplace" }).fill("lens");
   await page.getByRole("searchbox", { name: "Search the Marketplace" }).press("Enter");
-  await expect(page.getByRole("status").filter({ hasText: "1 result" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "1 from other members" })).toBeVisible();
   for (const theme of ["light", "dark"]) {
     await page.evaluate(theme => { localStorage.setItem("jitm-appearance", theme); document.documentElement.dataset.theme = theme; }, theme);
     for (const width of [320, 390, 834, 1440, 1920]) {
@@ -182,11 +185,11 @@ test("Marketplace sections, filters and both themes work on phone, tablet and de
       await page.screenshot({ path: `${dir}/marketplace-${width}-${theme}.png`, scale: "css" });
       expect((await axeInPage(page).include(".mix-workspace-page").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
       if (width < 1200) {
-        await page.getByRole("navigation", { name: "Mix workspace panels" }).getByRole("button", { name: "Beats" }).click();
+        await openMixPane(page, "Beats");
         await expect(page.getByRole("list", { name: "Photographer Beats in journey order" })).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
         await page.screenshot({ path: `${dir}/marketplace-detail-${width}-${theme}.png`, scale: "css" });
-        await page.getByRole("navigation", { name: "Mix workspace panels" }).getByRole("button", { name: "Mixes" }).click();
+        await openMixPane(page, "Mixes");
       }
     }
   }

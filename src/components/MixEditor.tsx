@@ -97,9 +97,12 @@ export function MixEditor({
   missingEmailCount,
   missingPhoneCount,
   contactStages = null,
-  customFields = []
+  customFields = [],
+  openStart = !mix?.id
 }: {
   customFields?: MergeFieldOption[];
+  /** Opens Name and start: for a new Mix, and when the owner came to choose who starts. */
+  openStart?: boolean;
   mix?: MixValue;
   jumps: LegacyMessageOption[];
   dateTypes: DateTypeOption[];
@@ -188,7 +191,19 @@ export function MixEditor({
   const channels = [...new Set(sequence.map((item) => item.channel))];
 
   const updateStep = (index: number, patch: Partial<SequenceItem>) => setSequence((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item));
-  const addStep = () => setSequence((current) => [...current, newStep(current.length, current.at(-1)?.dayOffset ?? -1)]);
+  // One Beat is open at a time (JITM-08 §2.53); the closed ones keep their fields in the form and say what they are.
+  const [openBeat, setOpenBeat] = useState<string | null>(() => sequence[0]?.key ?? null);
+  const toggleBeat = (beat: HTMLDetailsElement, key: string) => {
+    const open = beat.open;
+    setOpenBeat(current => open ? key : current === key ? null : current);
+    // Closing a long Beat above can carry the one just opened off the top of the screen.
+    if (open) requestAnimationFrame(() => { if (beat.getBoundingClientRect().top < 0) beat.scrollIntoView({ block: "start", behavior: "instant" }); });
+  };
+  const addStep = () => {
+    const added = newStep(sequence.length, sequence.at(-1)?.dayOffset ?? -1);
+    setSequence((current) => [...current, added]);
+    setOpenBeat(added.key);
+  };
   const [removedStep, setRemovedStep] = useState<{ index: number; item: SequenceItem } | null>(null);
   const removeStep = (index: number) => { setRemovedStep({ index, item: sequence[index] }); setSequence(current => current.filter((_, itemIndex) => itemIndex !== index)); };
   const moveStep = (from: number, direction: -1 | 1) => setSequence((current) => {
@@ -233,7 +248,17 @@ export function MixEditor({
     formRef.current?.requestSubmit();
   };
 
-  return <form ref={formRef} action={save} onChange={readChanges} onReset={event => event.preventDefault()} className="mix-editor-form simple-plan-editor" onSubmit={submit} onInvalid={event => { let parent = event.target instanceof HTMLElement ? event.target.parentElement : null; while (parent) { if (parent instanceof HTMLDetailsElement) parent.open = true; parent = parent.parentElement; } }}>
+  // The browser focuses the first field it refuses, so only that one's sections open: a later Beat would close them again.
+  const openedInvalid = useRef(false);
+  const openFirstInvalid = (event: FormEvent<HTMLFormElement>) => {
+    if (openedInvalid.current) return;
+    openedInvalid.current = true;
+    setTimeout(() => { openedInvalid.current = false; });
+    let parent = event.target instanceof HTMLElement ? event.target.parentElement : null;
+    while (parent) { if (parent instanceof HTMLDetailsElement) parent.open = true; parent = parent.parentElement; }
+  };
+
+  return <form ref={formRef} action={save} onChange={readChanges} onReset={event => event.preventDefault()} className="mix-editor-form simple-plan-editor" onSubmit={submit} onInvalid={openFirstInvalid}>
     <FormGuard guardOtherForms forceDirty={changedFields.length > 0} />
     {mix?.id && <input type="hidden" name="mixId" value={mix.id} />}
     {mix?.id && openedAt && <input type="hidden" name="mixUpdatedAt" value={openedAt} />}
@@ -241,7 +266,7 @@ export function MixEditor({
     <input type="hidden" name="workflowRevision" value={workflowRevision} />
     <RequiredFieldsNote />
 
-    <details className="card mix-editor-section mix-start-settings" open={!mix?.id}>
+    <details className="card mix-editor-section mix-start-settings" open={openStart}>
       <summary><strong>Name and start</strong><span>{name || "Set up this Mix"}</span></summary>
       <div className="form-grid">
         <label className="field full"><span>Mix name</span><input name="name" maxLength={160} value={name} onChange={(event) => setName(event.target.value)} placeholder="Estimate follow-up" required autoFocus={!mix?.id} /></label>
@@ -254,7 +279,7 @@ export function MixEditor({
       </div>
 
       {triggerMode === "AFTER_MIX" && <p className="muted-copy">For the person who finishes {workflowSources.find(item => item.id === sourceMixId)?.name ?? "the selected Mix"}. This connection starts future runs; it does not enroll everyone or replay previous completions.</p>}
-      <div className="audience-options" hidden={triggerMode === "AFTER_MIX" && !mix?.id}>
+      <div className="audience-options" id="mix-audience" hidden={triggerMode === "AFTER_MIX" && !mix?.id}>
         <h3>Who is this Mix for?</h3>
         <label className="checkbox-card"><input type="checkbox" name="assignAllContacts" checked={assignAllContacts} onChange={(event) => setAssignAllContacts(event.target.checked)} /><span><strong>Everyone</strong><small>{activeContactCount.toLocaleString()} active {activeContactCount === 1 ? "person" : "people"}, and anyone you add later</small></span></label>
         {groups.length > 0 && <div className="group-choice-grid">{groups.map((group) => {
@@ -273,7 +298,6 @@ export function MixEditor({
         <label className="field full"><span>Internal approach (optional)</span><input name="framework" maxLength={160} defaultValue={mix?.framework ?? ""} /></label>
       </div></details>
     </details>
-    <ol className="mix-beat-timeline" aria-label="Mix Beat timing">{sequence.map((item, index) => <li key={item.key}><a href={`#mix-beat-${item.key}`}><span>{item.anchor === "CALENDAR_DAY" ? `Day ${item.dayOffset}` : describeStepTiming({ anchor: item.anchor, offsetMinutes: Number(signedMinutes(item)) || 0 })}</span><i aria-hidden="true" /><strong>Beat {index + 1}</strong></a></li>)}</ol>
     <section className="card mix-editor-section mix-beats-section" aria-label="Beats">
       <p className="mix-beats-help">Day 0 is the start date. Each Beat prepares one follow-up.</p>
       {removedStep && <p role="status">Beat removed. <button type="button" className="text-button" onClick={() => { setSequence(current => { const next = [...current]; next.splice(Math.min(removedStep.index, next.length), 0, removedStep.item); return next; }); setRemovedStep(null); }}>Undo Beat removal</button></p>}
@@ -290,10 +314,11 @@ export function MixEditor({
           <input type="hidden" name="anchor" value={item.anchor} />
           <input type="hidden" name="offsetMinutes" value={signedMinutes(item)} />
 
+          <details className="mix-beat" open={openBeat === item.key} onToggle={event => toggleBeat(event.currentTarget, item.key)}>
+          <summary><span className="mix-beat-number" aria-hidden="true">{index + 1}</span><span className="mix-beat-summary"><strong>{item.name.trim() || `Beat ${index + 1}`}</strong><small>{item.anchor === "CALENDAR_DAY" ? item.dayOffset < 0 ? `${-item.dayOffset} ${item.dayOffset === -1 ? "day" : "days"} before` : `Day ${item.dayOffset}` : describeStepTiming({ anchor: item.anchor, offsetMinutes: Number(signedMinutes(item)) || 0 })} · {CHANNELS.find(channel => channel.value === item.channel)?.label}</small></span></summary>
           <div className="mix-beat-heading">
-            <span className="mix-beat-number" aria-hidden="true">{index + 1}</span>
             <label className="field mix-beat-name"><span className="sr-only">Beat name</span><input name={`inlineName-${index}`} value={item.name} maxLength={160} onChange={event => updateStep(index, { name: event.target.value })} required /></label>
-            <label className="field mix-beat-channel"><span className="sr-only">Channel</span><select id={fieldId("channel")} name={`inlineChannel-${index}`} value={item.channel} onChange={(event) => updateStep(index, { channel: event.target.value as Channel })}>{CHANNELS.map((channel) => <option value={channel.value} key={channel.value}>{channel.label}</option>)}</select></label>
+            <label className="field mix-beat-channel-choice"><span className="sr-only">Channel</span><select id={fieldId("channel")} name={`inlineChannel-${index}`} value={item.channel} onChange={(event) => updateStep(index, { channel: event.target.value as Channel })}>{CHANNELS.map((channel) => <option value={channel.value} key={channel.value}>{channel.label}</option>)}</select></label>
             {item.anchor === "CALENDAR_DAY"
               ? <label className="field mix-beat-day"><span>{signedOffset < 0 ? "Before" : "Day"}</span><input aria-label={signedOffset < 0 ? "Days before start" : "Days after start"} id={fieldId("day")} type="number" min={0} max={MAX_STEP_OFFSET_DAYS} value={Math.abs(signedOffset)} onChange={(event) => updateStep(index, { dayOffset: (signedOffset < 0 ? -1 : 1) * Number(event.target.value) })} required /></label>
               : <label className="field mix-beat-minutes"><span>{item.anchor === "VISIT_COMPLETED" ? "Minutes after completion" : "Minutes"}</span><input id={fieldId("minutes")} type="number" step={1} min={0} max={MAX_STEP_OFFSET_MINUTES} value={item.offsetMinutes} onChange={(event) => updateStep(index, { offsetMinutes: event.target.value })} required /></label>}
@@ -304,7 +329,7 @@ export function MixEditor({
             {item.channel === "EMAIL" && <MergeFieldEditor label="Subject" fields={customFields} name={`inlineSubject-${index}`} value={item.subject} onChange={subject => updateStep(index, { subject })} maxLength={300} multiline={false} required />}
             {written ? <MergeFieldEditor label="Message" fields={customFields} name={`inlineBody-${index}`} value={item.body} onChange={body => updateStep(index, { body })} required /> : <MergeFieldEditor label={item.channel === "VOICEMAIL" ? "Voicemail" : "Call notes"} fields={customFields} includePrivate={item.channel === "PHONE_CALL"} name={`inlineScript-${index}`} value={item.script} onChange={script => updateStep(index, { script })} placeholder="What should you remember to ask?" required />}
           </div>
-          <details className="mix-beat-options"><summary aria-label={`Options for Beat ${index + 1}`} title={`Options for Beat ${index + 1}`}><AppIcon name="more" /><span className="sr-only">Beat options</span></summary>
+          <details className="mix-beat-options"><summary aria-label={`Options for Beat ${index + 1}`} title={`Options for Beat ${index + 1}`}><AppIcon name="more" /><span>Timing, versions and order</span></summary>
           <div className="mix-beat-options-body">
             <details className="field"><summary>Appointment timing (optional)</summary><label className="field"><span>Count from</span><select id={fieldId("timing")} value={item.anchor} onChange={(event) => { const anchor = event.target.value as StepAnchor; updateStep(index, { anchor, offsetMinutes: anchor === "CALENDAR_DAY" ? "" : item.offsetMinutes || "0", before: anchor === "VISIT_COMPLETED" ? false : item.before }); }}>{STEP_ANCHORS.map((anchor) => <option value={anchor} key={anchor}>{STEP_ANCHOR_LABELS[anchor]}</option>)}</select>{item.anchor !== "CALENDAR_DAY" && <small>{signedMinutes(item) && Number.isInteger(Number(signedMinutes(item))) ? `Becomes due ${describeStepTiming({ anchor: item.anchor, offsetMinutes: Number(signedMinutes(item)) })}. ${describeStepReadiness({ anchor: item.anchor, offsetMinutes: Number(signedMinutes(item)) })}` : "Enter a whole number of minutes."} Elapsed minutes, not calendar days: it runs only for a visit you line this Mix up with from the calendar, and a clock change does not move it.</small>}</label></details>
           {(() => {
@@ -333,6 +358,7 @@ export function MixEditor({
           {item.anchor === "CALENDAR_DAY" && <details className="step-advanced-settings"><summary>More timing options</summary><div className="form-grid"><label className="field"><span>Position</span><select value={signedOffset < 0 ? "before" : "after"} onChange={(event) => updateStep(index, { dayOffset: event.target.value === "before" ? -Math.abs(item.dayOffset) : Math.abs(item.dayOffset) })} disabled={triggerMode === "MANUAL_START"}><option value="after">On or after the start</option><option value="before">Before the date</option></select></label><label className="field"><span>Specific time (optional)</span><input type="time" value={timeValue(item.sendTimeMinutes)} onChange={(event) => updateStep(index, { sendTimeMinutes: minutesValue(event.target.value) })} /></label><label className="field full"><span>Planned date (optional)</span><input type="datetime-local" value={item.plannedAt} onChange={(event) => updateStep(index, { plannedAt: event.target.value })} /><small>Becomes due at this date and time, in your timezone, for every contact who has reached this Beat.</small></label></div></details>}
           <div className="mix-beat-reorder"><button className="button small" type="button" onClick={() => moveStep(index, -1)} disabled={index === 0} aria-label={`Move Beat ${index + 1} up`}><AppIcon name="arrowUp" />Move up</button><button className="button small" type="button" onClick={() => moveStep(index, 1)} disabled={index === sequence.length - 1} aria-label={`Move Beat ${index + 1} down`}><AppIcon name="arrowDown" />Move down</button><button className="button small danger" type="button" onClick={() => removeStep(index)} disabled={sequence.length === 1}><AppIcon name="trash" />Remove</button></div>
           </div></details>
+          </details>
         </fieldset>;
       })}</div>
       <button className="text-button mix-add-beat" type="button" onClick={addStep}><AppIcon name="plus" />Add a Beat</button>
@@ -344,7 +370,7 @@ export function MixEditor({
 
     {status === "ACTIVE" && startsPeople && <p className="mix-activation-preference">{!opensReview ? (reviewKind === "add" ? "Saving starts this Mix for the people it adds, using your sending settings." : reviewKind === "reschedule" ? "Saving reschedules everyone this Mix covers." : "Saving activates this Mix using your audience and sending settings.")
       : stageReview && !reviewBeforeActivation ? "This Mix sets a Contact stage, so you’ll review who moves before saving."
-      : reviewKind === "start" ? "You’ll review who gets this Mix before activating." : reviewKind === "resume" ? "You’ll review what turning it back on does before saving." : reviewKind === "reschedule" ? "You’ll review who this change reschedules before saving." : "You’ll review who this save starts before saving."} <Link href="/account/preferences">Change preference</Link></p>}
+      : reviewKind === "start" ? "You’ll review who gets this Mix before activating." : reviewKind === "resume" ? "You’ll review what turning it back on does before saving." : reviewKind === "reschedule" ? "You’ll review who this change reschedules before saving." : "You’ll review who this save starts before saving."} <Link href="/account/preferences/starting-mixes">Change preference</Link></p>}
     {saveError && <p ref={saveErrorRef} tabIndex={-1} role="alert" className="notice error">{saveError}</p>}
     <p id="mix-save-consequence" className="muted-copy" aria-live="polite">{mixEditConsequenceText(consequence, nextSave)}</p>
     {status === "ACTIVE" && startsPeople && !opensReview && <button className="button" type="button" onClick={() => { if (formRef.current?.reportValidity()) setReviewOpen(true); }}>Review first</button>}

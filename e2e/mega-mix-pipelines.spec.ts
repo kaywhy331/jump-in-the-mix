@@ -4,6 +4,7 @@ import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import { prisma } from "../src/lib/prisma";
 import { installMegaMix } from "../src/lib/mega-mix-service";
 import { axeInPage } from "./axe-in-page";
+import { addSheet, openMixPane } from "./mix-panes";
 
 test.skip(!/^postgres(?:ql)?:\/\/[^@]*@(?:localhost|127\.0\.0\.1):\d+\/jitm_design_/.test(process.env.DATABASE_URL ?? ""), "Requires isolated local fixtures.");
 test.use({ screenshot: "off", video: "off", trace: "off", serviceWorkers: "block", actionTimeout: 15_000 });
@@ -80,7 +81,7 @@ test("name a Mega-Mix, switch Journey to it, export it and import the file into 
   // Another account imports the file after reviewing it.
   const second = await owner(context, "Pipeline importer");
   await page.goto("/mixes/mega");
-  await page.getByRole("button", { name: "Import a Mix or Mega-Mix file" }).click();
+  await (await addSheet(page)).getByText("Import a file", { exact: true }).click();
   await page.getByLabel("Mix or Mega-Mix file", { exact: true }).setInputFiles(path);
   await expect(page.getByRole("status").filter({ hasText: "A Mega-Mix: 13 Mixes · 24 Beats" })).toBeVisible();
   await page.screenshot({ path: `${dir}/import-preview-1920.png` });
@@ -111,7 +112,7 @@ test("name a Mega-Mix, switch Journey to it, export it and import the file into 
 test("a file that is not a Jump in the Mix export is refused and nothing is added", async ({ page, context }) => {
   const account = await owner(context, "Pipeline refusal");
   await page.goto("/mixes/mega");
-  await page.getByRole("button", { name: "Import a Mix or Mega-Mix file" }).click();
+  await (await addSheet(page)).getByText("Import a file", { exact: true }).click();
   await page.getByLabel("Mix or Mega-Mix file", { exact: true }).setInputFiles({ name: "notes.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ hello: "world" })) });
   await expect(page.getByRole("alert").filter({ hasText: "This is not a Jump in the Mix file" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Import", exact: true })).toHaveCount(0);
@@ -124,7 +125,7 @@ test("a file whose email Beat would show private notes is refused before anythin
   const file = { format: "jump-in-the-mix", version: 1, kind: "mix", name: "Leaky", description: null, rules: [], waitingBeats: [], finishes: [],
     mixes: [{ key: "m1", name: "Leaky", description: null, category: null, industry: null, framework: null, triggerMode: "MANUAL_START", dateType: null, steps: [beat] }] };
   await page.goto("/mixes/mega");
-  await page.getByRole("button", { name: "Import a Mix or Mega-Mix file" }).click();
+  await (await addSheet(page)).getByText("Import a file", { exact: true }).click();
   await page.getByLabel("Mix or Mega-Mix file", { exact: true }).setInputFiles({ name: "leaky.mix.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) });
   await expect(page.getByRole("alert").filter({ hasText: "This file cannot be imported: Beat 1 of Leaky uses private notes, which only a phone-call Beat or a call version may show." })).toBeVisible();
   await expect(page.getByRole("button", { name: "Import", exact: true })).toHaveCount(0);
@@ -185,12 +186,12 @@ test("Mega-Mixes reflow in both themes, work by keyboard and pass accessibility 
     await page.evaluate(theme => { localStorage.setItem("jitm-appearance", theme); document.documentElement.dataset.theme = theme; }, theme);
     for (const width of [320, 390, 834, 1440, 1920]) {
       await page.setViewportSize({ width, height: width > 1000 ? 1000 : 844 });
-      if (width < 1200) await page.getByRole("navigation", { name: "Mix workspace panels" }).getByRole("button", { name: "Beats" }).click();
+      if (width < 1200) await openMixPane(page, "Beats");
       await expect(page.getByRole("list", { name: "Contractor Beats in journey order" })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
       await page.screenshot({ path: `${dir}/mega-${width}-${theme}.png` });
       expect((await axeInPage(page).include(".mix-workspace-page").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
-      if (width < 1200) await page.getByRole("navigation", { name: "Mix workspace panels" }).getByRole("button", { name: "Mixes" }).click();
+      if (width < 1200) await openMixPane(page, "Mixes");
     }
   }
   await page.setViewportSize({ width: 1440, height: 1000 });

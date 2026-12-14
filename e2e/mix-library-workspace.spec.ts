@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import { prisma } from "../src/lib/prisma";
 import { axeInPage } from "./axe-in-page";
+import { openMixPane, showFavorites } from "./mix-panes";
 
 test.skip(!/^postgres(?:ql)?:\/\/[^@]*@(?:localhost|127\.0\.0\.1):\d+\/jitm_design_/.test(process.env.DATABASE_URL ?? ""), "Requires isolated local fixtures.");
 test.use({ screenshot: "off", video: "off", trace: "off", serviceWorkers: "block" }); test.setTimeout(120_000);
@@ -41,7 +42,7 @@ test("Mixes use three panes with Beat preview, search and complete pagination", 
 
 test("favorites persist across reloads and filter the complete Mix library", async ({ page }) => {
   await page.getByRole("button", { name: "Add A welcome conversation to favorites", exact: true }).click(); await expect(page.getByRole("button", { name: "Remove A welcome conversation from favorites", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await page.reload({ waitUntil: "networkidle" }); await page.getByRole("link", { name: "Favorites", exact: true }).click(); await expect(page.locator(".mix-library-row")).toHaveCount(1);
+  await page.reload({ waitUntil: "networkidle" }); await showFavorites(page, "Filter Mixes"); await expect(page.locator(".mix-library-row")).toHaveCount(1);
   await page.getByRole("button", { name: "Remove A welcome conversation from favorites", exact: true }).click(); await expect(page.locator(".mix-library-row")).toHaveCount(0);
   expect(await prisma.mixFavorite.count({ where: { workspaceId, userId } })).toBe(0);
 });
@@ -58,10 +59,10 @@ test("preview and editing stay in the workspace and protect an unsaved Beat", as
 
 test("both ready-made entry points use one library with preview and personal favorites", async ({ page }) => {
   await page.goto("/mixes/new", { waitUntil: "networkidle" }); await expect(page).toHaveURL(/\/templates$/); await expect(page.getByRole("heading", { name: "Mixes", exact: true })).toBeVisible(); await expect(page.getByText("Find a starting rhythm", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Add A friendly starting rhythm to favorites", exact: true }).click(); await page.getByRole("link", { name: "Favorites", exact: true }).click(); await expect(page.locator(".mix-library-row")).toHaveCount(1);
+  await page.getByRole("button", { name: "Add A friendly starting rhythm to favorites", exact: true }).click(); await showFavorites(page, "Filter ready-made Mixes"); await expect(page.locator(".mix-library-row")).toHaveCount(1);
   await expect(page.getByRole("region", { name: "Selected ready-made Mix", exact: true })).toContainText("Say hello");
   await page.reload({ waitUntil: "networkidle" }); await expect(page.getByRole("button", { name: "Remove A friendly starting rhythm from favorites", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("link", { name: "Create your own", exact: true }).click(); await expect(page).toHaveURL(/\/mixes\/new\?custom=1$/); await expect(page.getByLabel("Mix name", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "More Mix tools", exact: true }).click(); await page.getByRole("link", { name: "Create your own", exact: true }).click(); await expect(page).toHaveURL(/\/mixes\/new\?custom=1$/); await expect(page.getByLabel("Mix name", { exact: true })).toBeVisible();
 });
 
 test("Mix library reflows across phone, tablet and desktop in both themes", async ({ page }) => {
@@ -69,13 +70,13 @@ test("Mix library reflows across phone, tablet and desktop in both themes", asyn
   for (const width of [320, 390, 767, 768, 834, 900, 901, 1099, 1100, 1194, 1199, 1200, 1279, 1280, 1440, 1699, 1700, 1920, 2560, 3440, 3840]) for (const theme of ["light", "dark"]) {
     await page.setViewportSize({ width, height: 1100 }); await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    if (width < 1200) await page.getByRole("navigation", { name: "Mix workspace panels" }).getByRole("button", { name: "Beats", exact: true }).click();
+    if (width < 1200) await openMixPane(page, "Beats");
     await expect(page.getByRole("region", { name: "Beat preview", exact: true })).toBeVisible();
     if ([320, 834, 1440, 1920, 3840].includes(width)) { const scan = await axeInPage(page).include(".mix-workspace-page").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze(); expect(scan.violations).toEqual([]); }
     if (process.env.CONNECTION_ARTIFACTS && [320, 390, 834, 1440, 1920, 3840].includes(width)) await page.screenshot({ path: `${process.env.CONNECTION_ARTIFACTS}/mix-library-${width}-${theme}.png`, fullPage: true });
     if (width < 1200) {
-      const panels = page.getByRole("navigation", { name: "Mix workspace panels" }); await panels.getByRole("button", { name: "Details", exact: true }).click(); await expect(page.getByRole("complementary", { name: "People and Journey connections" })).toBeVisible();
-      await panels.getByRole("button", { name: "Mixes", exact: true }).click(); if (process.env.CONNECTION_ARTIFACTS && [390, 834].includes(width)) await page.screenshot({ path: `${process.env.CONNECTION_ARTIFACTS}/mix-directory-${width}-${theme}.png`, fullPage: true }); const row = page.locator(".mix-library-item").first(); await row.click(); await expect(page.getByRole("region", { name: "Beat preview", exact: true })).toBeVisible();
+      await openMixPane(page, "Details"); await expect(page.getByRole("complementary", { name: "People and Journey connections" })).toBeVisible();
+      await openMixPane(page, "Mixes"); if (process.env.CONNECTION_ARTIFACTS && [390, 834].includes(width)) await page.screenshot({ path: `${process.env.CONNECTION_ARTIFACTS}/mix-directory-${width}-${theme}.png`, fullPage: true }); const row = page.locator(".mix-library-item").first(); await row.click(); await expect(page.getByRole("region", { name: "Beat preview", exact: true })).toBeVisible();
     }
   }
 });

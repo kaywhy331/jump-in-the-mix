@@ -36,13 +36,16 @@ test("relationship Mixes can be previewed, remixed, fine-tuned, and started with
     await page.getByLabel("Everyone", { exact: false }).check();
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page.getByRole("button", { name: "Save draft", exact: true }).click();
-    // /mixes/<id>/edit?imported=1 forwards to the Mix library's editor view.
-    await page.waitForURL(/\/mixes\?mix=[^&]+&view=edit&imported=1/);
+    // Setup ends on the new Mix itself (JITM-09); its wording is one press away.
+    await page.waitForURL(/\/mixes\?mix=[^&]+&imported=1/);
     mixId = new URL(page.url()).searchParams.get("mix")!;
+    await page.goto(`/mixes?mix=${mixId}&view=edit`);
     const editor = page.locator(".mix-editor-form");
     const beats = editor.getByRole("group", { name: /^Beat \d+$/ });
     await expect(beats).toHaveCount(2);
     await editor.getByRole("group", { name: "Beat 1", exact: true }).getByRole("textbox", { name: "Message", exact: true }).fill("Hi {{First Name}}, I’d love to catch up. {{SMS Signature}}");
+    // One Beat is open at a time; the others show their name, day and channel.
+    await editor.getByRole("group", { name: "Beat 2", exact: true }).locator("summary").first().click();
     await editor.getByRole("group", { name: "Beat 2", exact: true }).getByRole("spinbutton", { name: "Days after start", exact: true }).fill("5");
     await editor.getByRole("button", { name: "Add a Beat", exact: true }).click();
     await expect(beats).toHaveCount(3);
