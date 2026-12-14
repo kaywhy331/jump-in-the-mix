@@ -2,6 +2,11 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { BROWSER_CHANGE_CHANNEL, BROWSER_CHANGE_KEY, browserChangeMarker, clearForeignNotifications, clearPrivateBrowserState, signalBrowserChange } from "@/lib/private-browser-state";
+import { usePathname } from "next/navigation";
+import { AppIcon, type AppIconName } from "@/components/AppIcon";
+import { SkeletonRows } from "@/components/PageSkeleton";
+import { NAV_LINKS } from "@/lib/app-navigation";
+import { loadingPage } from "@/lib/page-loading";
 import { revealObscuredFocus } from "@/lib/focus-visibility";
 
 const AccountScope = createContext<string | null>(null);
@@ -22,6 +27,23 @@ type State = "checking" | "ready" | "offline" | "unconfirmed" | "expired" | "cha
 export function shieldTitle(heading: string, pageTitle: string): string {
   const product = pageTitle.lastIndexOf(" | ");
   return !pageTitle ? heading : `${heading}${product < 0 ? ` | ${pageTitle}` : pageTitle.slice(product)}`;
+}
+
+/**
+ * What shows while the account is checked (JITM-08 §2.44): the section's name, grey rows and the navigation's shape, so
+ * coming back from the Messages app never blanks the screen. Nothing private is in it: the name comes from the address
+ * alone, and the owner's page stays masked behind it until the server confirms the account.
+ */
+function AccountCheckShell() {
+  const pathname = usePathname(), { title, shape } = loadingPage(pathname);
+  return <div className="app-shell account-check-shell" aria-hidden="true">
+    <div className="sidebar" />
+    <div className="app-main"><div className="page"><p className="account-check-title">{title}</p><SkeletonRows shape={shape} /></div></div>
+    <div className="mobile-nav"><div className="app-nav">{NAV_LINKS.filter(item => item.kind !== "desktop").map(({ href, label, icon }, index) => <span key={href}>
+      {index === 2 && <span className="nav-quick-add"><AppIcon name="plus" /></span>}
+      <span className={`nav-link nav-mobile${pathname === href || pathname.startsWith(`${href}/`) ? " active" : ""}`}><AppIcon name={icon as AppIconName} /><span>{label}</span></span>
+    </span>)}</div></div>
+  </div>;
 }
 
 export function BrowserAccountBoundary({ scope, children }: { scope: string; children: ReactNode }) {
@@ -178,15 +200,16 @@ export function BrowserAccountBoundary({ scope, children }: { scope: string; chi
       const first = controls[0], last = controls.at(-1), active = document.activeElement;
       if (!first || !last) { event.preventDefault(); heading.current?.focus(); }
       else if (event.shiftKey ? active === first || active === heading.current : active === last) { event.preventDefault(); (event.shiftKey ? last : first).focus(); }
-    }}><div className="auth-card">
+    }}><div className={state === "checking" ? "account-check" : "auth-card"}>
       <h1 id="browser-account-title" ref={heading} tabIndex={-1}>{state === "checking" ? CHECKING : state === "changed" ? "Your account changed" : state === "signed-out" ? "You’re signed out" : state === "expired" ? "Sign in to continue" : "Reconnect to continue"}</h1>
-      <p role="status">{rechecking ? CHECKING : state === "checking" ? "Your workspace will be ready in a moment." : state === "changed" ? "A different account is signed in on this browser, so anything not yet saved in this tab was removed." : state === "signed-out" ? "You signed out in another tab, so anything not yet saved in this tab was removed." : state === "expired" ? standalone ? "Sign in again to continue on this screen. Changes that haven’t been saved yet may be lost." : "Sign in to the same account in another tab, then return here to keep your draft." : state === "offline" ? "You’re offline. Your unsaved work stays in this tab." : "We couldn’t confirm your account. Reconnect, then try again. Your unsaved work stays in this tab."}</p>
+      <p role="status" className={state === "checking" ? "sr-only" : undefined}>{rechecking ? CHECKING : state === "checking" ? "Your workspace will be ready in a moment." : state === "changed" ? "A different account is signed in on this browser, so anything not yet saved in this tab was removed." : state === "signed-out" ? "You signed out in another tab, so anything not yet saved in this tab was removed." : state === "expired" ? standalone ? "Sign in again to continue on this screen. Changes that haven’t been saved yet may be lost." : "Sign in to the same account in another tab, then return here to keep your draft." : state === "offline" ? "You’re offline. Your unsaved work stays in this tab." : "We couldn’t confirm your account. Reconnect, then try again. Your unsaved work stays in this tab."}</p>
       {(state === "changed" || state === "signed-out") ? <a className="button primary" href={state === "changed" ? "/jumps" : "/login"}>{state === "changed" ? "Open current account" : "Sign in"}</a> : state !== "checking" && <div className="page-actions">
         {state === "expired" && (standalone
           ? <a className="button primary" href={`/login?next=${encodeURIComponent(`${window.location.pathname}${window.location.search}`)}`}>Sign in</a>
           : <a className="button primary" href="/login" target="_blank" rel="noopener noreferrer">Sign in (opens a new tab)</a>)}
         <button className="button" type="button" onClick={() => checkRef.current()}>Check again</button>
       </div>}
+      {state === "checking" && <AccountCheckShell />}
       <noscript>Enable JavaScript to confirm your account and open your workspace.</noscript>
     </div></dialog>
     <div ref={content} data-browser-scope={scope} inert={state !== "ready"} style={{ visibility: state === "ready" ? "visible" : "hidden" }} onFocusCapture={event => revealObscuredFocus(event.target)}>

@@ -729,7 +729,7 @@ test.describe("sign-in shield", () => {
   const transition = (page: Page, type: "pagehide" | "pageshow") => page.evaluate(type => window.dispatchEvent(new PageTransitionEvent(type, { persisted: true })), type);
   async function profileForm(page: Page, context: BrowserContext) {
     await useOwner(context, page, owners[0]);
-    await page.goto("/account/preferences"); await ready(page);
+    await page.goto("/account/preferences/profile"); await ready(page);
     const save = page.getByRole("button", { name: "Save profile", exact: true });
     const form = page.locator("form", { has: save });
     return { save, name: form.getByLabel("Display name", { exact: true }), status: form.locator(".form-guard-status") };

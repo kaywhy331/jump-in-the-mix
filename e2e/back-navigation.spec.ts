@@ -92,16 +92,24 @@ async function installed(page: Page, ios = true) {
 }
 /** A real horizontal touch drag from `x`, at the middle of the screen: slow (distance decides) or a fling. */
 async function edgeDrag(page: Page, x: number, dx: number, { fling = false, hold = false } = {}) {
-  // A point on the page, clear of fields and sideways scrollers by a margin, which keep their own touch.
+  // The grey rows of a page still loading have no Back to swipe to.
+  await expect(page.locator("[data-skeleton]:visible")).toHaveCount(0);
+  // While a page slides in, the browser gives every touch to the document, not to the page under the finger.
+  await page.waitForFunction(() => document.elementFromPoint(innerWidth / 2, innerHeight / 2) !== document.documentElement);
+  // A point on the page, clear of fields and sideways scrollers by a margin, which keep their own touch: Chromium gives
+  // a touch to a field up to about 20px away, and fields start 16px from the edge.
   const y = await page.evaluate(x => {
-    const plain = (y: number) => {
+    const plain = (x: number, y: number, controls = ", a, button") => {
       const target = document.elementFromPoint(x, y);
-      if (!target?.closest(".app-shell") || target.closest("input, textarea, select, [contenteditable], [role='slider'], [data-swipe-ignore], a, button")) return false;
+      if (!target?.closest(".app-shell") || target.closest("input, textarea, select, [contenteditable], [role='slider'], [data-swipe-ignore]" + controls)) return false;
       for (let node: Element | null = target; node; node = node.parentElement) if (node.scrollWidth > node.clientWidth && /auto|scroll/.test(getComputedStyle(node).overflowX)) return false;
       return true;
     };
-    for (let y = Math.round(innerHeight * 0.3); y < innerHeight * 0.85; y += 8) if ([-12, 0, 12].every(offset => plain(y + offset))) return y;
-    return Math.round(innerHeight / 2);
+    const rows = Array.from({ length: Math.ceil(innerHeight * 0.55 / 8) }, (_, index) => Math.round(innerHeight * 0.3) + index * 8);
+    // A crowded or short screen has no such point: a smaller margin does there.
+    return rows.find(y => [-20, 0, 20].every(offset => plain(x, y + offset) && plain(x + 20, y + offset, "")))
+      ?? rows.find(y => [-12, 0, 12].every(offset => plain(x, y + offset) && plain(x + 20, y + offset, "")))
+      ?? rows.find(y => [-12, 0, 12].every(offset => plain(x, y + offset))) ?? Math.round(innerHeight / 2);
   }, x);
   const cdp = await page.context().newCDPSession(page);
   const start = Date.now() / 1000, steps = fling ? 4 : 12, step = fling ? 0.01 : 0.025;
@@ -310,9 +318,9 @@ test.describe("on a touch phone", () => {
       const asked: string[] = [];
       let answer = false;
       page.on("dialog", dialog => { asked.push(dialog.message()); void (answer ? dialog.accept() : dialog.dismiss()); });
-      await open(page, "/account");
-      await page.getByRole("link", { name: "Edit preferences" }).click();
-      await expect(page).toHaveURL(/\/account\/preferences$/);
+      await open(page, "/account/preferences");
+      await page.getByRole("link", { name: /^Profile/ }).click();
+      await expect(page).toHaveURL(/\/account\/preferences\/profile$/);
       const name = page.getByLabel("Display name");
       await name.click();
       await page.keyboard.press("End");
@@ -321,7 +329,7 @@ test.describe("on a touch phone", () => {
       const stays = async (how: string) => {
         await expect.poll(() => asked.length, how).toBe(1);
         expect(asked[0]).toBe("Leave without saving your changes?");
-        await expect(page, how).toHaveURL(/\/account\/preferences$/);
+        await expect(page, how).toHaveURL(/\/account\/preferences\/profile$/);
         await expect(name).toHaveValue(edited);
         asked.length = 0;
       };
@@ -337,7 +345,7 @@ test.describe("on a touch phone", () => {
       // Leaving: one question, then back to the parent.
       answer = true;
       await edgeDrag(page, 8, 390 * 0.5);
-      await expect(page).toHaveURL(/\/account$/);
+      await expect(page).toHaveURL(/\/account\/preferences$/);
       expect(asked).toEqual(["Leave without saving your changes?"]);
     });
   });
@@ -498,8 +506,9 @@ function markedBackPages() {
       if (imports.some(imported => marked.has(`${imported}.tsx`))) { marked.add(file); changed = true; }
     }
   }
-  return [...marked].filter(file => file.endsWith("/page.tsx") && relative(root, file).startsWith("app/(app)/"))
-    .map(file => "/" + relative(join(root, "app"), dirname(file)).split("/").filter(part => !part.startsWith("(")).join("/")).sort();
+  const portable = (path: string) => path.replaceAll("\\", "/");
+  return [...marked].filter(file => /[\\/]page\.tsx$/.test(file) && portable(relative(root, file)).startsWith("app/(app)/"))
+    .map(file => "/" + portable(relative(join(root, "app"), dirname(file))).split("/").filter(part => !part.startsWith("(")).join("/")).sort();
 }
 
 const markedControl = (page: Page) => page.locator(`#workspace-main ${BACK_CONTROL}`).locator("visible=true").first();
@@ -520,7 +529,7 @@ async function filteredContactRoundTrip(page: Page) {
   await markedControl(page).waitFor({ state: "visible" });
   await page.locator(`#workspace-main a[href="/contacts/${contactId}/edit"]`).locator("visible=true").first().click();
   await expect(page).toHaveURL(new RegExp(`/contacts/${contactId}/edit$`));
-  await page.getByRole("link", { name: "Back to Contact", exact: true }).click();
+  await markedControl(page).click();
   await expect(page).toHaveURL(new RegExp(`/contacts/${contactId}$`));
   await expect(markedControl(page)).toBeVisible();
   await mismatchedPreviousEntry(page);
@@ -552,7 +561,8 @@ test.describe("JITM-NAV-04-F1 same return in the installed iOS app", () => {
 
   for (const route of markedBackPages()) {
     test(`marked Back page ${route}: a mismatched previous entry returns to the control's address`, async ({ page }, testInfo) => {
-      const path = route.replace("[contactId]", contactId).replace("[ticketId]", ticketId).replace("[mixId]", mixId).replace("[sharedMixId]", sharedMixId);
+      const path = route.replace("[contactId]", contactId).replace("[ticketId]", ticketId).replace("[mixId]", mixId).replace("[sharedMixId]", sharedMixId)
+        .replace("/preferences/[section]", "/preferences/profile").replace("/business/[section]", "/business/details");
       expect(path, "new dynamic routes need an isolated fixture").not.toContain("[");
       const query = route === "/mixes" ? `?mix=${mixId}&view=edit` : route === "/mixes/mega" ? `?megaMix=${megaMixId}&edit=1` : route === "/mixes/new" ? "?custom=1" : "";
       const target = path + query;
@@ -579,12 +589,14 @@ test.describe("JITM-NAV-04-F1 same return in the installed iOS app", () => {
       await expect.poll(() => address(page)).not.toBe(starting);
       const pressed = address(page);
       await prepare();
+      // Getting here may slide too: the contact editor's own Back does.
+      const before = (await slides(page)).length;
       await edgeDrag(page, SWIPE.backEdge - 12, page.viewportSize()!.width * 0.5);
       await expect.poll(() => address(page)).not.toBe(starting);
       const swiped = address(page);
       await testInfo.attach("same-return", { body: JSON.stringify({ route, label, pressed, swiped }), contentType: "application/json" });
       expect(swiped, `${route}: ${label}`).toBe(pressed);
-      expect((await slides(page)).map(mark => mark.side), "one fallback slide").toEqual(["back"]);
+      expect((await slides(page)).slice(before).map(mark => mark.side), "one fallback slide").toEqual(["back"]);
       await expect.poll(() => main(page).evaluate(element => element.style.transform + (element.dataset.swipeState ?? ""))).toBe("");
     });
   }
@@ -598,14 +610,14 @@ test.describe("JITM-NAV-04-F1 guarded fallback", () => {
     let leave = false;
     page.on("dialog", dialog => { asked.push(dialog.message()); void (leave ? dialog.accept() : dialog.dismiss()); });
     await open(page, "/jumps");
-    await open(page, "/account/preferences");
+    await open(page, "/account/preferences/profile");
     await expect(markedControl(page)).toBeVisible();
     await mismatchedPreviousEntry(page);
     const name = page.getByLabel("Display name");
     await name.fill("Back fixture edited");
     await edgeDrag(page, SWIPE.backEdge - 12, page.viewportSize()!.width * 0.5);
     await expect.poll(() => asked.length).toBe(1);
-    await expect(page).toHaveURL(/\/account\/preferences$/);
+    await expect(page).toHaveURL(/\/account\/preferences\/profile$/);
     await expect(name).toHaveValue("Back fixture edited");
     await expect.poll(() => main(page).evaluate(element => element.style.transform + (element.dataset.swipeState ?? ""))).toBe("");
     asked.length = 0;
@@ -616,7 +628,7 @@ test.describe("JITM-NAV-04-F1 guarded fallback", () => {
     const before = (await slides(page)).length;
     leave = true;
     await edgeDrag(page, SWIPE.backEdge - 12, page.viewportSize()!.width * 0.5);
-    await expect(page).toHaveURL(/\/account$/);
+    await expect(page).toHaveURL(/\/account\/preferences$/);
     expect(asked).toEqual(["Leave without saving your changes?"]);
     expect((await slides(page)).slice(before).map(mark => mark.side)).toEqual(["back"]);
   });
@@ -718,6 +730,7 @@ test.describe("JITM-BACK-01 origin Back on Invite people", () => {
 // on phones only (JITM-07 §2.8). On Calendar a valid return address wins: the outer Back, by tap and by edge swipe,
 // goes exactly where its Return to this work link goes (PLAN-JITM-NAV-05 amendment A1).
 import { NAV_LINKS } from "../src/lib/app-navigation";
+import { addSheet } from "./mix-panes";
 
 test.describe("JITM-BACK-02 origin Back on Journey and Calendar", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
@@ -775,7 +788,7 @@ test.describe("JITM-BACK-02 origin Back on Journey and Calendar", () => {
     for (const how of hows) {
       await open(page, "/more");
       const at = await historyIndex(page);
-      await page.locator('#workspace-main a.settings-hub-card[href="/journey"]').click();
+      await page.locator('#workspace-main .more-work a[href="/journey"]').click();
       await arrived(page, /\/journey$/, "/more", `Journey from More, ${how}`);
       await backThroughHistory(page, how, at, `Journey from More, ${how}`);
       await expect(page).toHaveURL(/\/more$/);
@@ -986,9 +999,9 @@ test.describe("JITM-BACK-03 origin Back on the Mixes family", () => {
    */
   const FAMILY: Array<{ name: string; at: () => RegExp; direct: () => string; fromMixes: (page: Page) => Promise<unknown>; throughHistory: boolean; second: { from: () => string; enter: (page: Page) => Promise<unknown>; at: () => RegExp } }> = [
     { name: "Ready-made Mixes", at: () => /\/templates$/, direct: () => "/templates", throughHistory: true,
-      fromMixes: async page => { await page.getByRole("button", { name: "More Mix tools", exact: true }).click(); await page.getByRole("dialog", { name: "Mix tools", exact: true }).getByRole("link", { name: "Ready-made Mixes", exact: true }).click(); },
+      fromMixes: async page => { await (await addSheet(page)).getByRole("link", { name: "Ready-made Mixes", exact: true }).click(); },
       // Set up your Mix links to its selected ready-made Mix, a page of Ready-made Mixes.
-      second: { from: setup, enter: page => workspaceLink(page, "Mix library"), at: () => new RegExp(`/templates\\?mix=${sharedMixId}$`) } },
+      second: { from: setup, enter: page => workspaceLink(page, "Cancel"), at: () => new RegExp(`/templates\\?mix=${sharedMixId}$`) } },
     { name: "Marketplace", at: () => /\/marketplace$/, direct: () => "/marketplace", throughHistory: true,
       fromMixes: page => collectionTab(page, "Marketplace"),
       second: { from: () => "/mixes/mega", enter: page => collectionTab(page, "Marketplace"), at: () => /\/marketplace$/ } },
@@ -1000,12 +1013,12 @@ test.describe("JITM-BACK-03 origin Back on the Mixes family", () => {
       fromMixes: async page => { await collectionTab(page, "Mega-Mixes"); await page.locator(`a.mix-library-item[href*="megaMix=${megaMixId}"]`).click(); },
       second: { from: () => `/journey?${new URLSearchParams({ megaMix: megaMixId })}`, enter: page => workspaceLink(page, "Manage"), at: () => new RegExp(`/mixes/mega\\?megaMix=${megaMixId}$`) } },
     { name: "a new Mega-Mix", at: () => /\/mixes\/mega\?new=1$/, direct: () => "/mixes/mega?new=1", throughHistory: false,
-      fromMixes: async page => { await collectionTab(page, "Mega-Mixes"); await workspaceLink(page, "Create a Mega-Mix"); },
+      fromMixes: async page => { await collectionTab(page, "Mega-Mixes"); await (await addSheet(page)).getByRole("link", { name: "Create a Mega-Mix", exact: true }).click(); },
       // No page outside Mega-Mixes links to a new Mega-Mix.
       second: { from: () => "/jumps", enter: page => push(page, "/mixes/mega?new=1"), at: () => /\/mixes\/mega\?new=1$/ } },
     { name: "Create a Mix", at: () => /\/mixes\/new\?custom=1$/, direct: () => "/mixes/new?custom=1", throughHistory: true,
-      fromMixes: page => workspaceLink(page, "Create a Mix"),
-      second: { from: () => "/templates", enter: page => workspaceLink(page, "Create your own"), at: () => /\/mixes\/new\?custom=1$/ } }
+      fromMixes: async page => { await (await addSheet(page)).getByRole("link", { name: "Create a Mix", exact: true }).click(); },
+      second: { from: () => "/templates", enter: async page => { await page.getByRole("button", { name: "More Mix tools", exact: true }).click(); await page.getByRole("dialog", { name: "Mix tools", exact: true }).getByRole("link", { name: "Create your own", exact: true }).click(); }, at: () => /\/mixes\/new\?custom=1$/ } }
   ];
 
   for (const family of FAMILY) {
@@ -1117,15 +1130,15 @@ test.describe("JITM-BACK-03 origin Back on the Mixes family", () => {
       const name = `setup at a later step, ${how}`;
       const at = await intoSetup(page, name);
       const destination = await cancelGoes(page, name);
-      const step = page.locator(".workflow-step-label"), people = page.getByRole("heading", { name: "Choose people", exact: true });
+      const step = page.getByRole("progressbar", { name: "Mix setup progress", exact: true }), people = page.getByRole("heading", { name: "Choose people", exact: true });
       await page.getByRole("button", { name: "Continue", exact: true }).click();
       await expect(people, name).toBeVisible();
-      await expect(step, name).toContainText("Step 2 of 3");
+      await expect(step, name).toHaveAttribute("aria-valuetext", "Step 2 of 3: People");
       // The inner step Back keeps its behaviour: one step back, on the same page and history entry.
       const index = await historyIndex(page);
       await page.getByRole("button", { name: "Back", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Name your Mix", exact: true }), name).toBeVisible();
-      await expect(step, name).toContainText("Step 1 of 3");
+      await expect(step, name).toHaveAttribute("aria-valuetext", "Step 1 of 3: Name");
       await expect(page, name).toHaveURL(atSetup());
       expect(await historyIndex(page), `${name}: the step Back adds and removes no entry`).toBe(index);
       await page.getByRole("button", { name: "Continue", exact: true }).click();
@@ -1200,7 +1213,7 @@ test.describe("JITM-BACK-03 origin Back on the Mixes family", () => {
     await asksOnceBeforeLeaving(page, {
       at: /\/mixes\/new\?custom=1$/, href: () => fallback,
       enters: [
-        ["Create a Mix from Mixes", async () => { await open(page, fallback); await workspaceLink(page, "Create a Mix"); }],
+        ["Create a Mix from Mixes", async () => { await open(page, fallback); await (await addSheet(page)).getByRole("link", { name: "Create a Mix", exact: true }).click(); }],
         ["Create a Mix after another document", async () => { await open(page, "/jumps"); await open(page, "/mixes/new?custom=1"); }]
       ],
       left: name => expect(page, name).toHaveURL(atFallback)
@@ -1238,7 +1251,7 @@ test.describe("JITM-BACK-03 origin Back on the Mixes family", () => {
         await oneShown(`${path} at ${width}`);
         // Where the page switches panes, in each pane that can be chosen.
         if (!(await panes.isVisible())) continue;
-        for (const pane of ["Mixes", "Beats", "Details"]) {
+        for (const pane of ["Beats", "Details"]) {
           const button = panes.getByRole("button", { name: pane, exact: true });
           if (await button.isDisabled()) continue;
           // A tap before the pane row hydrates is undone by its first render: tap until the pane is chosen.

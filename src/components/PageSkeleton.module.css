@@ -1,0 +1,21 @@
+/* The shapes are the surface tone, so they read as "not here yet" in both themes without a second accent. */
+.skeleton { align-content: start; }
+.skeleton h1 { margin: 0; }
+.rows { display: grid; margin-top: var(--space-4); }
+.rows i, .rows b { display: block; border-radius: var(--radius-control); background: var(--track); animation: breathe 1.2s ease-in-out infinite alternate; }
+.row { display: flex; align-items: center; gap: var(--space-3); min-height: 72px; border-bottom: 1px solid var(--line); }
+.row i { flex: none; width: 40px; height: 40px; border-radius: 50%; }
+.row span { flex: 1; display: grid; gap: var(--space-2); }
+.row b { height: 12px; width: 38%; }
+.row b + b { width: 72%; opacity: .6; }
+.lead { display: flex; align-items: center; gap: var(--space-3); padding-bottom: var(--space-4); }
+.lead i { width: 56px; height: 56px; border-radius: 50%; }
+.lead b { width: 45%; height: 20px; }
+/* Forms: a short label above a field, without the list's avatar. */
+.rows[data-shape="form"] .row { min-height: 88px; border-bottom: 0; }
+.rows[data-shape="form"] .row i { display: none; }
+.rows[data-shape="form"] .row b { width: 30%; }
+.rows[data-shape="form"] .row b + b { width: 100%; height: 48px; }
+@keyframes breathe { from { opacity: 1; } to { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .rows i, .rows b { animation: none; } }
+@media (forced-colors: active) { .rows i, .rows b { border: 1px solid CanvasText; } }

@@ -1,1 +1,1 @@
-export default function Loading() { return <div className="page" role="status" aria-live="polite"><h1>Loading Mix library…</h1><p>Your saved work is being loaded. You can still use the navigation.</p></div>; }
+export { PageSkeleton as default } from "@/components/PageSkeleton";

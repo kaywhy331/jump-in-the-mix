@@ -10,7 +10,7 @@ let bundle: string;
 test.beforeAll(async () => {
   const result = await build({
     entryPoints: [resolve("e2e/fixtures/today-races.tsx")], bundle: true, write: false,
-    platform: "browser", format: "iife", jsx: "automatic", define: { "process.env.NODE_ENV": '"production"' }
+    platform: "browser", format: "iife", jsx: "automatic", define: { "process.env": "{}", "process.env.NODE_ENV": '"production"' }, loader: { ".module.css": "empty" }
   });
   bundle = result.outputFiles[0].text;
 });

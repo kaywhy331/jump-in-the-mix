@@ -131,13 +131,14 @@ export function useFieldValidation(form: RefObject<HTMLFormElement | null>, { ch
     }
   });
 
-  // After a refused submit, focus the first field to fix, opening any disclosure around it.
+  // After a refused submit, open the disclosure around every field to fix, so no message waits in a closed section
+  // (JITM-08 §2.22), and focus the first one.
   useLayoutEffect(() => {
     const target = form.current;
     if (!round || !target) return;
-    const first = controlsOf(target).find(control => errors[keyOf(control)]);
+    const wrong = controlsOf(target).filter(control => errors[keyOf(control)]), first = wrong[0];
     if (!first) return;
-    for (let details = first.closest("details"); details; details = details.parentElement?.closest("details") ?? null) details.open = true;
+    for (const control of wrong) for (let details = control.closest("details"); details; details = details.parentElement?.closest("details") ?? null) details.open = true;
     // Show the field and the message just below it with the least movement, then centre them if a bar that stays on
     // screen (a header, the save bar, the phone navigation) still covers either. Instant, so the two moves never race.
     first.focus({ preventScroll: true });

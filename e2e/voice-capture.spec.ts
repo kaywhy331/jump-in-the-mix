@@ -69,7 +69,7 @@ test("dictated text stays editable and is saved only when the user explicitly sa
   expect(page.url()).not.toMatch(/private|estimate|sam|example/i);
   expect(await prisma.contact.count({ where: { workspaceId: data.workspace.id } })).toBe(0);
   await dialog.getByRole("button", { name: /^Save all \d+$/ }).click();
-  await expect(dialog.getByText("Saved together", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Sam is saved", exact: true })).toBeVisible();
   const saved = await prisma.contact.findFirstOrThrow({ where: { workspaceId: data.workspace.id }, include: { emails: true } });
   expect(saved.displayName).toBe("Sam");
   expect(saved.emails[0].email).toBe("sam@example.test");

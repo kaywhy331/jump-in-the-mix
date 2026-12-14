@@ -147,7 +147,7 @@ test.describe("on a touch phone", () => {
 
   test("inner content scrolls first, and dismissal from the body starts at its top, in the same pull", async ({ page }) => {
     // At this height the review scrolls.
-    await page.setViewportSize({ width: 390, height: 600 });
+    await page.setViewportSize({ width: 390, height: 570 });
     await today(page);
     await openReview(page);
     const sheet = review(page), panel = panelOf(sheet);
@@ -186,7 +186,7 @@ test.describe("on a touch phone", () => {
   });
 
   test("one continuous pull from a scrolled body scrolls it to its top, then dismisses past 30%, and springs back short of it", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 600 });
+    await page.setViewportSize({ width: 390, height: 570 });
     await today(page);
     await openReview(page);
     const sheet = review(page), panel = panelOf(sheet);
@@ -275,9 +275,9 @@ test.describe("on a touch phone", () => {
     const contacts = (page: Page) => page.evaluate(() => (window as unknown as { swipeTrace: string[] }).swipeTrace);
     /** The path NAV-QA-02 found: the browser took the first touch for scrolling, and the second finger came with no pointer. */
     const QA_TRACE = ["pointerdown", "touchstart 1", "pointercancel", "touchstart 2"];
-    /** The QA's set-up: a 390x600 phone, the review's body scrolled 80 px, a touch on its plain content. */
+    /** The QA's set-up, on a phone low enough for the review to scroll that far: its body scrolled 80 px, a touch on its plain content. */
     async function scrolledReview(page: Page) {
-      await page.setViewportSize({ width: 390, height: 600 });
+      await page.setViewportSize({ width: 390, height: 570 });
       await today(page);
       await openReview(page);
       const sheet = review(page), panel = panelOf(sheet);
