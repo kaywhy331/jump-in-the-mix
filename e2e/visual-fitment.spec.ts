@@ -77,6 +77,7 @@ test("desktop personal account and settings cards share a common top edge", asyn
 
   await page.goto("/account");
   const accountCards = page.locator(".account-grid > .card");
+  await expect(accountCards.nth(1)).toBeVisible();
   const firstAccount = await accountCards.nth(0).boundingBox();
   const secondAccount = await accountCards.nth(1).boundingBox();
   expect(firstAccount).not.toBeNull();
@@ -84,6 +85,7 @@ test("desktop personal account and settings cards share a common top edge", asyn
   expect(Math.abs(firstAccount!.y - secondAccount!.y)).toBeLessThanOrEqual(1);
 
   await page.goto("/settings");
+  await expect(page.locator(".settings-hub-grid > .settings-hub-card").first()).toBeVisible();
   // Settings is a single column of flat rows (design consistency, 2026-09-23): rows share one edge and width.
   const settingsRows = await page.locator(".settings-hub-grid > .settings-hub-card").evaluateAll(rows => rows.map(row => { const box = row.getBoundingClientRect(); return { x: box.x, width: box.width, y: box.y, height: box.height }; }));
   expect(settingsRows.length).toBeGreaterThan(3);

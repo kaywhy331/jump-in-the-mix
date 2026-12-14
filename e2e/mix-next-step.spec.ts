@@ -40,7 +40,7 @@ async function lastBeat(first: string) {
 }
 
 /** The account check has finished and the page answers clicks. */
-async function ready(page: Page) { await expect(page.locator("[data-browser-scope]")).not.toHaveAttribute("inert", "", { timeout: 60_000 }); }
+async function ready(page: Page) { await expect(page.locator("[data-browser-scope]")).not.toHaveAttribute("inert", "", { timeout: 60_000 }); await expect(page.locator("[data-skeleton]:visible")).toHaveCount(0); }
 
 async function finish(page: Page, displayName: string) {
   await page.setViewportSize({ width: 834, height: 1194 });

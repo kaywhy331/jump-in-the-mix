@@ -5,9 +5,10 @@ export const BEFORE_FORM_NAVIGATION = "jitm:before-form-navigation";
 const arrived = new WeakSet<HTMLFormElement>();
 const formAround = (marker: Element | null) => marker?.closest("form") ?? null;
 function setHeld(form: HTMLFormElement, held: boolean) {
-  // The form, and any fields that belong to it from elsewhere on the page. inert keeps people out; software that fills in
-  // forms, such as our browser tests, looks at aria-disabled instead.
-  for (const part of [form, ...[...form.elements].filter(field => !form.contains(field))] as HTMLElement[]) {
+  // Fields can belong to the form from elsewhere on the page. Their labels wait too: a press on one reaches its field.
+  const elsewhere = ([...form.elements] as HTMLInputElement[]).filter(field => !form.contains(field)).flatMap(field => [field, ...field.labels ?? []]);
+  // inert keeps people out; software that fills in forms, such as our browser tests, looks at aria-disabled instead.
+  for (const part of [form, ...elsewhere]) {
     part.inert = held;
     if (held) part.setAttribute("aria-disabled", "true"); else part.removeAttribute("aria-disabled");
   }

@@ -116,6 +116,24 @@ test.describe("with the form's own code held back", () => {
     } finally { await prisma.journeyStage.delete({ where: { id: stage.id } }); }
   });
 
+  test("a form's fields elsewhere on the page wait as well", async ({ page }) => {
+    const type = await prisma.dateType.create({ data: { workspaceId, scopeKey: workspaceId, name: `Type ${suffix}`, slug: `type-${suffix}` } });
+    try {
+      const box = page.locator(`input[name="activeDateTypeIds"][value="${type.id}"]`), label = page.locator("label").filter({ has: box });
+      await beforeItsCode(page, "/settings/jump-date-types", async () => {
+        await expect(box).toBeVisible();
+        await label.scrollIntoViewIfNeeded();
+        for (const part of [box, label.getByText("Use")]) { const at = (await part.boundingBox())!; await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2); await expect(box).toBeChecked(); }
+        expect(await isHeld(box)).toBe(true);
+      });
+      await label.getByText("Use").click();
+      await expect(box).not.toBeChecked();
+      await expect(page.locator(".form-guard-status").filter({ hasText: "Unsaved changes." }).first()).toBeVisible();
+      page.once("dialog", dialog => dialog.accept());
+      await page.goto("/more");
+    } finally { await prisma.dateType.delete({ where: { id: type.id } }); }
+  });
+
   test("an edit made once the code is there is saved, and asked about before leaving", async ({ page }) => {
     const signature = page.locator('textarea[name="emailSignature"]'), path = "/settings/business/signatures";
     await page.goto(path);
