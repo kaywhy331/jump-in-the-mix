@@ -232,7 +232,7 @@ Open or partially resolved finding IDs and owners (details and landed evidence: 
 - P-10 — UXA-17 (job_36fb00a64b10).
 - V-01, V-02, V-04 — UXC-01 (job_1d216b599b31).
 - V-03, V-09 — UXC-02 (job_1412bc339852).
-- V-05 — UXC-03 (job_04680345bf95).
+- V-05 — built (PR #220).
 - V-06 — UXC-04 (job_7d38cfe7c13b).
 
 Where the shipped layout differs from the export without a recorded reason, the export is the default after an in-context comparison (JITM-06 §2.33, D24):

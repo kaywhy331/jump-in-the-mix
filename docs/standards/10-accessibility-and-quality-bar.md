@@ -194,7 +194,7 @@ Open or partially resolved finding IDs and owners (details and landed evidence: 
 - **Journey people rows:** since 2026-09-28, stage, status, reason and due time sit in a `title` tooltip (`src/components/WorkflowPeople.tsx:32`). Touch and keyboard users reach them only by selecting the person. Kevin decided the hover is not enough (§2.17, D26); making the details reachable by tap and keyboard is backlog B-05.
 - **Text floor coverage:** the floor test runs only on phone widths and on 13 routes (`e2e/visual-fitment.spec.ts:176-199`). Journey, Calendar and Marketplace are not covered, against §2.21 (D82). Journey still sets 11–12px labels (`src/components/WorkflowJourney.module.css:53-55,227-230`), and the "Recommended" tag inside a button is 11px (`src/styles/phone-icons.css:83`).
 - **Contrast:** the active Beat number's 3.80:1 in dark is fixed: since 2026-12-13 it pairs `--on-brand` with `--brand` (`src/components/WorkflowJourney.module.css:249`). Disabled Journey connections draw at 65% opacity (`:4`), measured at 2.63:1 in light on 2026-09-24 (`docs/audit-2026-09-24/design-a11y-responsive.md:264`).
-- **Floors at f23db11 (UX audit 2026-10-08):** the Calendar agenda's times, Mix names and weekday labels are 12px (125 elements under 13px on the phone page; `src/styles/design-workspaces.css:340,345-346`; VIS-02); the rail's "Signed in as" and invitation hint, profile labels and Mix outline details are under 13px (ACC-01); phone controls such as "View upcoming follow-ups" (16px tall), "View journey" (24px) and appointment titles (20px) are under 44px (ACC-02); the staff phone shell has 72×17 header links and 9–12px text (`src/styles/admin-density.css:164,167,267`; ACC-07). All are against §2.1 and §2.2.
+- **Floors at f23db11 (UX audit 2026-10-08):** the Calendar agenda's times, Mix names and weekday labels were 12px (125 elements under 13px on the phone page; VIS-02) and are 13px since PR #256; the rail's "Signed in as" and invitation hint, profile labels and Mix outline details are under 13px (ACC-01); phone controls such as "View upcoming follow-ups" (16px tall), "View journey" (24px) and appointment titles (20px) are under 44px (ACC-02); the staff phone shell has 72×17 header links and 9–12px text (`src/styles/admin-density.css:164,167,267`; ACC-07). All are against §2.1 and §2.2.
 - **Inline links:** E-01 scope resolved in code on main by 3d79992 (implementation d2f567e); the old universal no-underline baseline is historical. Recheck new routes and false-link lines under §2.8; A-26 remains open.
 - **Plain links in sentences:** some links inside sentences still have no class, so they carry neither the link color nor an underline (§2.8). Examples at cd168aaf: "Return to setup" on Today, "Sending to customers" in Notifications, "Go to Mixes" on a contact and "Open setup" on Import. New and changed links use `.text-link` or `.inline-action`.
 - **Focus not obscured:** from 768 to 900px the sticky app header has no matching top scroll padding (`src/styles/auth.css:68`), and the contact import action bar sits above the phone scroll padding (`src/styles/contact-import.css:17`).
@@ -206,17 +206,17 @@ The checks of the staff pages (UXD-01, job_6e19f0701510), server replies and wri
 
 - S-02, S-11 — UXS-04 (job_78676c8fd98d).
 - S-05, S-12 — UXS-05 (job_ee7eb81cb76d).
-- S-06, S-09, S-10, S-13, S-14 — UXS-06 (job_009e3d04c0f5); S-14 is against §2.2 since 3.0.0.
-- S-07, S-08, S-15 — UXS-07 (job_b0f758ee7c62).
+- S-06, S-09, S-10, S-13 — UXS-06 (job_009e3d04c0f5). S-14 is built (PR #216).
+- S-08, S-15 — UXS-07 (job_b0f758ee7c62). S-07 is built for the library editor (PR #215).
 - UXD-01's populated and role-variant re-check — UXR-01 (job_471c4c2d6330), on UXS-08's staff fixture.
-- F-03 and D-06's "Choose a person" — UXS-19 (job_6f68e442c4b2).
+- F-03 — UXS-19 (job_6f68e442c4b2). D-06's "Choose a person" is built (PR #214).
 - F-04, F-09 — UXS-17 (job_41374ba72308).
 - F-05 — UXS-18 (job_314157a7fa44). F-08 is built (PR #211); the cap is JITM-08 §2.50.
-- F-06, F-11, F-12 — UXS-10 (job_304c2f7d28fb).
+- F-06, F-12 — UXS-10 (job_304c2f7d28fb). F-11 is built (PR #207; proof in #231).
 - F-10 — UXB-03 (job_a2a12aba8e5a) for route saves (§2.23); the Start case is UXS-19.
 - F-13 — built (PRs #221 and #240); the rule is JITM-08 §2.5.
 - D-01, D-02, D-04, D-08a and UXD-04's second account check on every load — UXS-16 (job_655fc9ad7a97).
-- D-03, D-07, D-10 — UXS-11 (job_5405d704c9a1).
+- D-10 — UXS-11 (job_5405d704c9a1). D-03 and D-07 are built (PR #206).
 - D-05, D-06, D-11 — UXS-20 (job_8fae8e321ef3); D-06 is against §2.1 since 3.0.0.
 - D-09 — UXB-03 (job_a2a12aba8e5a).
 - D-08b, a draft kept across a sign-in — no slice: it is Kevin's question (Q7), and JITM-08 §2.30 stands until he answers.
