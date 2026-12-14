@@ -4,6 +4,7 @@ import { ACCOUNT_DELETION_PHRASE } from "../src/lib/account-deletion-policy";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { prisma } from "../src/lib/prisma";
+import { setupStep } from "./setup-steps";
 const database = new URL(process.env.DATABASE_URL ?? "postgresql://localhost/unknown");
 test.skip(!["localhost", "127.0.0.1"].includes(database.hostname) || !database.pathname.startsWith("/jitm_design_"), "Disposable fixtures only");
 test.setTimeout(120_000);
@@ -76,9 +77,11 @@ test("onboarding permits minimal details once its actual starter is previewed", 
   // Onboarding opens on its one-person start (JITM-09 §2.20, D73).
   await expect(page.getByRole("button", { name: "Set up a whole pipeline instead", exact: true })).toBeVisible();
   await page.getByLabel("Name", { exact: true }).fill("Notes Only Person");
+  await setupStep(page, "The follow-up");
   await page.getByRole("button", { name: "Start Notes’s follow-up" }).click();
   await expect(page).toHaveURL(/\/jumps\?.*welcome=1/);
-  await expect(page.getByText(/saved\. Add (an email address|a phone number)/)).toBeVisible();
+  const plan = page.getByRole("region", { name: "Notes’s plan is saved", exact: true });
+  await expect(plan.getByRole("link", { name: /^Add (an email address|a phone number)$/ })).toBeVisible();
   // Adding the missing details is the one next step; the optional Mega-Mix waits until the follow-up is ready.
   await expect(page.getByRole("link", { name: /Mega-Mix/ })).toHaveCount(0);
   expect((await prisma.workspaceProfile.findUniqueOrThrow({ where: { workspaceId: workspace.id } })).company).toBeNull();
@@ -209,27 +212,30 @@ test("automatic sending preview excludes held work and explains prior attempts",
   await prisma.automatedDelivery.deleteMany({ where: { workspaceId: workspace.id } });
 });
 
-test("saving a different preferences form warns before discarding its draft", async ({ page }) => {
+test("each preferences screen warns before its draft is left, and its save touches nothing else", async ({ page }) => {
   const { user, workspace } = await member(page);
   await page.goto('/account/preferences');
+  await page.getByRole('link', { name: /^Profile/ }).click();
   await page.locator('input[name="name"]').fill('Saved preference name');
-  await page.locator('input[name="defaultFollowUpTime"]').fill('11:25');
   const warning = page.waitForEvent('dialog');
   page.once('dialog', dialog => dialog.dismiss());
-  await page.getByRole('button', { name: 'Save profile', exact: true }).click();
-  expect((await warning).message()).toContain('other form’s changes');
-  await expect(page).toHaveURL(/\/account\/preferences$/);
+  await page.locator('.page-back-link').click();
+  expect((await warning).message()).toContain('Leave without saving your changes?');
+  await expect(page).toHaveURL(/\/account\/preferences\/profile$/);
   await expect(page.locator('input[name="name"]')).toHaveValue('Saved preference name');
-  await expect(page.locator('input[name="defaultFollowUpTime"]')).toHaveValue('11:25');
   expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).name).toBe('Readiness Owner');
   await page.locator('input[name="name"]').fill('Readiness Owner');
+  await page.locator('.page-back-link').click();
+  await page.getByRole('link', { name: /^Working hours and scheduling/ }).click();
+  await page.locator('input[name="defaultFollowUpTime"]').fill('11:25');
   await page.getByRole('button', { name: 'Save scheduling defaults', exact: true }).click();
   await expect(page).toHaveURL(/schedulingSaved=1/);
   await expect.poll(() => page.evaluate(() => { const event = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; })).toBe(false);
+  await page.getByRole('link', { name: /^Profile/ }).click();
   await page.locator('input[name="name"]').fill('Saved preference name');
   await page.getByRole('button', { name: 'Save profile', exact: true }).click();
   await expect(page).toHaveURL(/personalSaved=1/);
   expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).name).toBe('Saved preference name');
-  await expect(page.locator('input[name="defaultFollowUpTime"]')).toHaveValue('11:25');
+  await expect(page.getByRole('link', { name: /^Working hours and scheduling/ })).toContainText('11:25 AM');
   await expect.poll(() => page.evaluate(() => { const event = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; })).toBe(false);
 });
