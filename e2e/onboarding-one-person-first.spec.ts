@@ -64,6 +64,26 @@ test.afterEach(async () => {
   expect(errors).toEqual([]);
 });
 
+test.describe("on a slow connection", () => {
+  // The service worker would serve the code itself.
+  test.use({ serviceWorkers: "block" });
+  for (const early of ["typed name", "chosen person"] as const) test(`a ${early} from before the page's code arrives stays`, async ({ page }) => {
+    await account(page);
+    const workspace = await prisma.workspace.findFirstOrThrow({ where: { ownerId: users.at(-1)! } });
+    const saved = early === "chosen person" ? await prisma.contact.create({ data: { workspaceId: workspace.id, displayName: "Sam Saved", firstName: "Sam", lastName: "Saved", phones: { create: { phone: "+15550100143", normalized: "+15550100143" } } } }) : null;
+    let release = () => {};
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**/_next/static/**/*.js*", async route => { await held; await route.continue(); });
+    await page.goto("/onboarding", { waitUntil: "commit" });
+    const field = page.locator(saved ? 'select[name="contactId"]' : "#contactName"), value = saved?.id ?? "Riley Example";
+    if (saved) await field.selectOption(value); else await field.fill(value);
+    release();
+    await setupStep(page, "Your business");
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(field).toHaveValue(value);
+  });
+});
+
 test("a real estate start offers the Real estate Mega-Mix as the optional next step", async ({ page }) => {
   await account(page);
   await prepareFirstFollowUp(page, { businessType: "Real estate" });
