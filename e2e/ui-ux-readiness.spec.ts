@@ -144,6 +144,23 @@ test.describe("with the form's own code held back", () => {
     await page.goto("/more");
   });
 
+  test("a tag ticked and unticked meanwhile stays unticked", async ({ page }) => {
+    const tag = page.locator('main form input[name="groupIds"]').first();
+    await changeEarly(page, "/mixes/new?custom=1", async () => {
+      await tag.evaluate(element => { for (let part = element.parentElement; part; part = part.parentElement) if (part instanceof HTMLDetailsElement) part.open = true; });
+      await tag.click(); await expect(tag).toBeChecked();
+      await tag.click(); await expect(tag).not.toBeChecked();
+    });
+    await expect.poll(() => tag.evaluate(element => Object.keys(element).some(key => key.startsWith("__reactProps")))).toBe(true);
+    await expect(tag).not.toBeChecked();
+    // The form agrees: the next press ticks it.
+    await tag.click();
+    await expect(tag).toBeChecked();
+    await expect(unsaved(page)).toBeVisible();
+    page.once("dialog", dialog => dialog.accept());
+    await page.goto("/more");
+  });
+
   test("an edit typed meanwhile is still asked about", async ({ page }) => {
     for (const [path, field, leave] of [
       [`/contacts/${contactId}/edit`, page.getByLabel("First name", { exact: true }), page.locator("[data-back-link]:visible").first()],

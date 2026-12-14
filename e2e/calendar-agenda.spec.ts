@@ -45,11 +45,13 @@ async function labelsAbove(page: Page) {
   const form = page.locator(".calendar-entry-form");
   for (const selector of [".calendar-title", ".calendar-kind", ".calendar-with", ".calendar-form-row:has(.when-picker)", ".when-duration", "label:has(input[name=location])", ".when-duration-custom"]) {
     const row = form.locator(selector);
-    const label = row.locator(":scope > span, :scope > label").first();
-    const control = row.locator(":scope > input, :scope > select, :scope > div").first();
-    await expect(label).toBeVisible();
-    const a = await label.boundingBox(), b = await control.boundingBox();
-    expect(a!.y + a!.height).toBeLessThanOrEqual(b!.y);
+    await expect(row.locator(":scope > span, :scope > label").first()).toBeVisible();
+    // One look at both: two can fall on either side of a reflow.
+    const gap = await row.evaluate(element => {
+      const label = element.querySelector(":scope > span, :scope > label")!, control = element.querySelector(":scope > input, :scope > select, :scope > div")!;
+      return control.getBoundingClientRect().top - label.getBoundingClientRect().bottom;
+    });
+    expect(gap, selector).toBeGreaterThanOrEqual(0);
   }
   const zone = form.locator(".timezone-current > span");
   const a = await zone.locator("small").boundingBox(), b = await zone.locator("strong").boundingBox();

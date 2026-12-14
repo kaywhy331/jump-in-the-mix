@@ -11,8 +11,9 @@ export function watchUnguardedForms(): () => void {
   const change = (event: Event) => {
     const field = event.target as HTMLInputElement, { form } = field;
     if (!form) return;
-    // A save pressed before this change did not ask for it.
-    savedEarly.delete(form);
+    // A save pressed before this change did not ask for it. A browser can also send "change" for the text that was there when
+    // Save was pressed, once its field loses focus, so only "input" counts here.
+    if (event.type === "input") savedEarly.delete(form);
     if (!guarded.has(form)) { changedEarly.add(field); return; }
     // The form's own code hears this one, so nothing is left to report for the field, or for another choice of its question.
     changedEarly.delete(field);
@@ -40,7 +41,8 @@ export function startGuarding(form: HTMLFormElement): boolean {
     for (const { field, report } of early) if (changedEarly.delete(field) && field.isConnected) report();
     if (button === undefined) return;
     savedEarly.set(form, button);
-    setTimeout(() => { if (savedEarly.delete(form) && form.isConnected) form.requestSubmit(button?.isConnected ? button : null); });
+    // Not from a button that can't be pressed now: then the page says "Unsaved changes" and the person decides.
+    setTimeout(() => { if (savedEarly.delete(form) && form.isConnected && !button?.matches(":disabled")) form.requestSubmit(button?.isConnected ? button : null); });
   });
   return early.length > 0;
 }

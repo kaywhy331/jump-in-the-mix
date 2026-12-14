@@ -215,9 +215,9 @@ export function MixEditor({
     [next[from], next[to]] = [next[to], next[from]];
     return next;
   });
-  const toggleGroup = (groupId: string) => setSelectedGroupIds((current) => {
+  const chooseGroup = (groupId: string, chosen: boolean) => setSelectedGroupIds((current) => {
     const next = new Set(current);
-    if (next.has(groupId)) next.delete(groupId); else next.add(groupId);
+    if (chosen) next.add(groupId); else next.delete(groupId);
     return next;
   });
   const [saveError, setSaveError] = useState("");
@@ -286,7 +286,7 @@ export function MixEditor({
         <label className="checkbox-card"><input type="checkbox" name="assignAllContacts" checked={assignAllContacts} onChange={(event) => setAssignAllContacts(event.target.checked)} /><span><strong>Everyone</strong><small>{activeContactCount.toLocaleString()} active {activeContactCount === 1 ? "person" : "people"}, and anyone you add later</small></span></label>
         {groups.length > 0 && <div className="group-choice-grid">{groups.map((group) => {
           const selected = selectedGroupIds.has(group.id);
-          return <label className={`checkbox-card ${group.isActive ? "" : "inactive"}`} key={group.id}><input type="checkbox" name={group.isActive ? "groupIds" : undefined} value={group.id} checked={selected} onChange={() => toggleGroup(group.id)} disabled={!group.isActive} /><span className="group-dot" style={{ background: group.color ?? "#dfe4ee" }} /><span><strong>{group.name}</strong><small>{group.contactCount} {group.contactCount === 1 ? "person" : "people"}</small></span></label>;
+          return <label className={`checkbox-card ${group.isActive ? "" : "inactive"}`} key={group.id}><input type="checkbox" name={group.isActive ? "groupIds" : undefined} value={group.id} checked={selected} onChange={(event) => chooseGroup(group.id, event.target.checked)} disabled={!group.isActive} /><span className="group-dot" style={{ background: group.color ?? "#dfe4ee" }} /><span><strong>{group.name}</strong><small>{group.contactCount} {group.contactCount === 1 ? "person" : "people"}</small></span></label>;
         })}</div>}
         <small>{triggerMode === "MANUAL_START" ? "You can also start it from one person’s page, or line it up with a visit from the calendar. No one needs to be enrolled here first." : "You can also start a Mix from one person’s page."}</small>
       </div>
