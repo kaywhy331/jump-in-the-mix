@@ -641,6 +641,14 @@ Question 4 of the same review needed no new decision: the Mix filter's first opt
 - **Merge and deploy authority:** this record covers the pull request for these rows and one production release through WF-06. It covers no later change.
 - **Applied in:** JITM-03 §2.11 and §2.15; JITM-05 §2.17; JITM-06 §2.8, §2.10, §2.32 and §3; JITM-07 §2.8, §2.18, §2.20 and §2.21; JITM-08 §2.1, §2.3, §2.20, §2.23, §2.26, §2.29, §2.32 and new §2.51–§2.54; JITM-09 §2.6, §2.7, §2.9, §2.20, §2.22, §2.26, §2.52 and §2.62. Product and rules change together (WF-08 step 6).
 
+## D133 — The full privacy screen stays when the network drops (2026-11-10, recorded 2026-12-13)
+
+- **Question and context:** A-18 asked what a signed-in page shows when the connection drops. On 2026-11-08 Kevin chose to keep the loaded content readable. The independent review disagreed, and the question went back to him with a recommendation to keep the full screen.
+- **Kevin's words:** "go with your recommendation on UXA-18B" — 2026-11-10, about 01:03 UTC, in Claude Code session a1d8727b. It is recorded as OWNER WORD `note_a558d30196ca1e14` and on job_88f49ed6aaaf.
+- **Decision:** the privacy screen covers the whole page on network loss and says the connection is the reason. It replaces the 2026-11-08 answer quoted in the [audit record](../design/UX_AUDIT_2026-11-08.md), which keeps its text as history. UXA-18B is cancelled.
+- **Why it is recorded late:** the decision was in the coordination records only, so JITM-08 §2.44 still stated the earlier answer. A release review found the difference on 2026-12-13.
+- **Applied in:** JITM-08 §2.44 and §6; the drift baseline (A-18). No product change: the app already works this way.
+
 ## Still open
 
 The standards' §6 sections list the remaining open questions and known deviations. The second packet's product changes are tasks in the audit's [follow-up backlog](../STANDARDS_AUDIT_2026-09-28.md#8-follow-up-backlog).

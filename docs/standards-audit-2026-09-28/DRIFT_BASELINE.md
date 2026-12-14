@@ -509,7 +509,7 @@ VERIFIED-DOC against the [81-finding record](../design/UX_AUDIT_2026-11-08.md); 
 | A-15 | custom fields show {{contact.custom.custom_contact_information_1}} keys and explain a "generated placeholder key"; `/settings/custom-fields` | UXA-08 (job_738b06153234) | Open; not a canonical reference. |
 | A-16 | /mixes/new lands on the ready-made library with the first template preselected; title "Ready-made Mixes", H1 "Mixes"; scratch start is a small "+"; `/mixes/new` | UXB-05 (job_c4544b060350) | Open decision; keep the named JITM contract. |
 | A-17 | Invite people lives at /mixes/system, so the nav highlights Mixes; `/mixes/system` | UXA-07 (job_26e9425c8e09) | Open decision; keep the named JITM contract. |
-| A-18 | offline masks every page behind "We couldn't confirm your account" and hides loaded data; `/jumps offline` | UXA-18B (job_c81437336251) | Owner decided; not built. Review dissent remains recorded with UXA-18B. |
+| A-18 | offline masks every page behind "We couldn't confirm your account" and hides loaded data; `/jumps offline` | none | Closed: the full privacy screen stays on network loss (D133, 2026-11-10). |
 | A-19 | Today paints content at about 2.4 s warm desktop; first paint is the "Checking your account…" card on every full load; `/jumps` | UXB-08 (job_e0ae7b318010) | Open; not a canonical reference. |
 | A-20 | loading is text-only on an empty pane ("Loading Mixes… Your saved work is being loaded…"); after navigation focus stays on the body (the announcer reads the title); `/mixes` | UXB-03 (job_a2a12aba8e5a) | Open; not a canonical reference. |
 | A-21 | good empty card but a blank detail pane beside it, no "Clear search" in the card, and "No Contacts matched" with a capital C; `/contacts?query=missing` | UXB-05 (job_c4544b060350) | Open; not a canonical reference. |
@@ -531,7 +531,7 @@ VERIFIED-DOC against the [81-finding record](../design/UX_AUDIT_2026-11-08.md); 
 | P-08 | very long pages: Journey list about 6,800 px, Mega-Mixes about 6,200, pricing about 2,900 for three plans; `/templates/journeys` | UXB-07 (job_ca566cea09be) | Open; not a canonical reference. |
 | P-09 | Calendar week buttons wrap to two lines; "YOUR NEXT SEVEN DAYS" in uppercase; `/calendar` | UXB-07 (job_ca566cea09be) | Open; not a canonical reference. |
 | P-10 | the sticky bar stacks full-width Cancel and Save; with the bottom nav, about 180 px is covered; the Message context row crams the label, the hint, Dictate and a privacy note; `/contacts/new` | UXA-17 (job_36fb00a64b10) | Partial: SaveBar geometry resolved at 338ae42 / ef7a02c; hiding navigation remains an owner decision. |
-| V-01 | Today and Calendar stop at about 1,670 px and hug the left: about 1,170 px blank (38%) at 3,110 and about 620 at 2,560. Settings and Help center; Contacts and Mixes stretch: three wide-screen behaviours; `/jumps` | UXC-01 (job_1d216b599b31) | Open; not a canonical reference. |
+| V-01 | Today and Calendar stop at about 1,670 px and hug the left: about 1,170 px blank (38%) at 3,110 and about 620 at 2,560. Settings and Help center; Contacts and Mixes stretch: three wide-screen behaviours; `/jumps` | UXC-01 (job_1d216b599b31) | Today (PR #233) and Calendar (PR #256) center; Contacts and Mixes are open. |
 | V-02 | from 2,200 px Contacts and Mixes center the main column while the details column pins far right: 500-600 px gaps at 3,110; `/contacts` | UXC-01 (job_1d216b599b31) | Open; not a canonical reference. |
 | V-03 | Calendar connection fields 1,057 px wide at 1,440, 1,537 at 1,920 and 1,622 at 3,110; Add a new person Name 810 px; the message box 990 px; `/calendar` | UXC-02 (job_1412bc339852) | Open; not a canonical reference. |
 | V-04 | Calendar reserves an empty 280 px contact column from 1,700 px; `/calendar` | UXC-01 (job_1d216b599b31) | Open; not a canonical reference. |
@@ -572,12 +572,12 @@ VERIFIED-DOC against the checks' Hub FINDINGS notes: UXD-01 staff pages (job_6e1
 | F-05 | a duplicate-contact reply points to a page that can't help; `/contacts/new` | UXS-18 (job_314157a7fa44) | Open; not a canonical reference. |
 | F-06 | contact import accepts binary and PNG files | UXS-10 (job_304c2f7d28fb) | Open; not a canonical reference. |
 | F-07 | a failed test email spends the hourly limit; `/settings/notifications` | UXS-09 (job_199560689b3d) | Resolved in code: 7281bd5. |
-| F-08 | no name length cap; a long name pushes Calendar and Today sideways | UXS-18 (job_314157a7fa44) | Open. Rule: JITM-08 §2.50 (Q6, 120 characters). |
+| F-08 | no name length cap; a long name pushes Calendar and Today sideways | UXS-18 (job_314157a7fa44) | Built (PR #211). Rule: JITM-08 §2.50 (Q6, 120 characters). |
 | F-09 | forms outside UXA-16's list use browser tooltips | UXS-17 (job_41374ba72308) | Open; not a canonical reference. |
 | F-10 | focus falls to the body after a save redirect | UXB-03 (job_a2a12aba8e5a); the Start case UXS-19 | Open. Rule: JITM-10 §2.23 (Q2). |
 | F-11 | contact import's steps drop focus | UXS-10 (job_304c2f7d28fb) | Open; not a canonical reference. |
 | F-12 | contact import's limit messages | UXS-10 (job_304c2f7d28fb) | Open; not a canonical reference. |
-| F-13 | no Undo after a contact import or a Journey Start | UXS-21 (job_3e760bd7c8be) | Open. Rule: JITM-08 §2.5 (Q1). |
+| F-13 | no Undo after a contact import or a Journey Start | UXS-21 (job_3e760bd7c8be) | Built (PRs #221 and #240). Rule: JITM-08 §2.5 (Q1). |
 | F-14 | "Calendar updated." doesn't say what happened; `/calendar` | UXS-01 (job_cf5fa4323d4e) | Resolved in code: 6b93a29. |
 | D-01 | a save after a session expiry redirects to sign-in and loses the draft | UXS-16 (job_655fc9ad7a97) | Open; not a canonical reference. |
 | D-02 | the account shield drops focus to the body | UXS-16 (job_655fc9ad7a97) | Open; not a canonical reference. |
