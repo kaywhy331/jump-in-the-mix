@@ -16,16 +16,16 @@ import "@/styles/index.css";
 // Preload the UI weights that stabilize the first heading and controls.
 // All weights share one family; regular and medium load when used.
 const uiFont = localFont({ src: [
-  { path: "./fonts/instrument-sans.ttf", weight: "400" },
-  { path: "./fonts/instrument-sans-1.ttf", weight: "500" }
+  { path: "./fonts/instrument-sans.woff2", weight: "400" },
+  { path: "./fonts/instrument-sans-1.woff2", weight: "500" }
 ], variable: "--font-instrument", display: "swap", preload: false,
 declarations: [{ prop: "font-family", value: "uiFont" }] });
 const uiEmphasisFont = localFont({ src: [
-  { path: "./fonts/instrument-sans-2.ttf", weight: "600" },
-  { path: "./fonts/instrument-sans-3.ttf", weight: "700" }
+  { path: "./fonts/instrument-sans-2.woff2", weight: "600" },
+  { path: "./fonts/instrument-sans-3.woff2", weight: "700" }
 ], variable: "--font-instrument-emphasis", display: "swap", adjustFontFallback: false,
 declarations: [{ prop: "font-family", value: "uiFont" }] });
-const voiceFont = localFont({ src: "./fonts/newsreader.ttf", weight: "400", variable: "--font-newsreader", display: "swap", preload: false });
+const voiceFont = localFont({ src: "./fonts/newsreader.woff2", weight: "400", variable: "--font-newsreader", display: "swap", preload: false });
 
 export const metadata: Metadata = {
   title: {
