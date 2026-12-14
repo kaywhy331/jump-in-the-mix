@@ -2,7 +2,7 @@
 id: JITM-08
 title: Interaction and UX patterns
 status: active
-version: 4.0.1
+version: 4.1.0
 owner: Kevin
 last_reviewed: 2026-12-14
 applies_to: [ui, interaction, forms, dialogs, app, public-pages, staff]
@@ -113,7 +113,7 @@ Neighboring topics have their own homes:
 
 **2.23** Editors for Mixes, contacts and events MUST save explicitly. A page uses one shared SaveBar after the fields it saves, or per-section saves with a visible unsaved marker for each changed section. Reuse the shared component where a bar fits; it stays sticky only where §2.26 and JITM-07 §2.26 allow. At 900px and below Save alone fills the bar, 48px tall and at full width, and Cancel is a text link at the end of the form; from 901px both share one bar. [OWNER 2026-12-13 D132] Automatic saving remains for drafts and single preferences, with a visible Saving/Saved state and no invisible submit button in the keyboard path. [PROPOSED] [SOURCE docs/design/UX_AUDIT_2026-11-08.md:67] [PROPOSED] [SOURCE docs/design/UX_AUDIT_2026-11-08.md:57] [SHIPPED 338ae42 src/components/SaveBar.tsx]
 
-**2.24** A failed or unconfirmed save keeps every entered value, even after repeated failures. Focus moves to a visible error that says the entries are kept; password fields are cleared. An expired session stops retrying and keeps the wording. In the signed-in app, a form that asks before leaving, keeps its values in its own code or saves itself can't be used until that code has arrived, because a change made before that would be lost or saved as the old value; a switch that only this browser keeps waits the same way; when that takes longer than 400ms it fades until it is ready. [PROPOSED] [SHIPPED 9439fd6 src/components/ActionForm.tsx:9-27] [SHIPPED 9439fd6 src/lib/unconfirmed-save.ts:2] [SOURCE docs/UI_UX_DEEP_GAP_AUDIT_2026-09-23.md:128,145]
+**2.24** A failed or unconfirmed save keeps every entered value, even after repeated failures. Focus moves to a visible error that says the entries are kept; password fields are cleared. An expired session stops retrying and keeps the wording. In the signed-in app, a form that asks before leaving, keeps its values in its own code or saves itself can't be used until that code has arrived, because a change made before that would be lost or saved as the old value; the switches for the Quick Add key and for swiping wait the same way; when that takes longer than 400ms it fades until it is ready. [PROPOSED] [SHIPPED 9439fd6 src/components/ActionForm.tsx:9-27] [SHIPPED 9439fd6 src/lib/unconfirmed-save.ts:2] [SOURCE docs/UI_UX_DEEP_GAP_AUDIT_2026-09-23.md:128,145]
 
 **2.25** While a save is in flight, the submitted fields are locked. A retry reuses the same request identity, so it never duplicates. A conflicting save keeps the local draft on screen and offers a choice, never a silent replacement. [SOURCE docs/design/SAVE_RECOVERY_RELEASE_2026-09-20.md:6-8] [SHIPPED 9439fd6 src/components/QuickAdd.tsx:105-135]
 
@@ -311,4 +311,4 @@ Open or partially resolved finding IDs and owners (details and landed evidence: 
 - 3.2.0 — 2026-11-20 — Base a7b8316. §2.5: a contact import and a Journey Start offer Undo for 10 seconds, and what each Undo does (Q1). New §2.50: contact name fields hold at most 120 characters, from one shared constant, and long names wrap (Q6). §6 records both as decided by default and not built. Agent defaults under JITM-15 §2.12, recorded in `docs/UXD_FOLLOWUP_STANDARDS_DECISION_2026-11-20.md`.
 - 3.2.1 — 2026-12-03 — Base ac97eb08. §6: the Journey Start's Undo (§2.5, Q1) is built; the import's Undo stays decided by default and not built (UXS-21).
 - 4.0.0 — 2026-12-13 — Base cd168aaf. New §2.51 (a flow ends on a result), §2.52 (one progress bar), §2.53 (at most five fields at a time) and §2.54 (the main action on phones). §2.1 and §2.3: only the channels a person can be reached on, and one short "not now" set. §2.20: setup is steps. §2.23 and §2.26: Save fills the phone bar and stays sticky in every editor. §2.24: a form waits for its own code. §2.29: phone tabs moved into Filter. §2.32: placeholder rows (D132). §2.44: the full privacy screen stays on network loss (D133). §6: the import Undo and the name cap are built, and A-18 is closed. Major because §2.3, §2.26 and §2.44 change meaning.
-- 4.0.1 — 2026-12-14 — Base 8cbcfc99. §2.24: the wait for a form's own code also covers one that saves itself (contact preferences), Merge duplicates, and the two switches this browser keeps.
+- 4.1.0 — 2026-12-14 — Base 8cbcfc99. §2.24: the wait for a form's own code also covers one that saves itself (contact preferences), Merge duplicates, and the two switches this browser keeps.

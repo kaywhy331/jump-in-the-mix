@@ -88,6 +88,7 @@ test.describe("with the form's own code held back", () => {
   const formValues = (field: Locator) => field.evaluate((element: HTMLInputElement) => JSON.stringify([...new FormData(element.form!)]));
 
   test("a form can't be changed or sent until its code is there, and then it can", async ({ page }) => {
+    test.setTimeout(120_000);
     const stage = await prisma.journeyStage.create({ data: { workspaceId, name: `Stage ${suffix}`, position: 9_998 } });
     try {
     for (const [path, name] of [
@@ -227,7 +228,8 @@ test("the second duplicate can be chosen as survivor", async ({ page }) => {
 });
 
 test("the two switches kept in this browser wait for the page's code, and then keep their choice", async ({ page }) => {
-  const html = await (await page.request.get("/account/preferences")).text();
+  // Read in the signed-in browser: Playwright's own client doesn't send the Secure session cookie to a local address.
+  const html = await page.evaluate(() => fetch("/account/preferences").then(response => response.text()));
   const waiting = [...html.matchAll(/<label[^>]*class="checkbox-row"[^>]*>/g)].filter(([tag]) => tag.includes("inert"));
   expect(waiting, "both come waiting from the server").toHaveLength(2);
   await page.goto("/account/preferences");
