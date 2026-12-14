@@ -18,12 +18,14 @@
 .public-page .hero-copy > p { max-width: var(--reading-measure); font-size: 1.0625rem; line-height: 1.65; }
 .public-page .hero-actions { margin-top: 26px; }
 .public-page .hero-actions svg { width: 18px; height: 18px; }
+.hero-waitlist { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding-inline: 12px; color: var(--ink); font-weight: 650; text-decoration: underline; text-underline-offset: 4px; }
 .hero-audiences { display: flex; flex-wrap: wrap; gap: 12px 20px; list-style: none; padding: 0; margin: 26px 0 0; color: var(--muted); font-size: .875rem; }
 .hero-audiences li { display: flex; align-items: center; gap: 6px; }
 .hero-audiences svg { width: 17px; height: 17px; color: var(--brand-dark); }
 .hero-audiences a { color: var(--ink); font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
 @media (hover: hover) and (pointer: fine) { .hero-audiences a:hover { color: var(--brand-dark); } }
 .public-page .hero-note { margin-top: 12px; color: var(--muted); font-size: .8125rem !important; }
+.public-page .hero-note a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; }
 .public-page .section { padding-block: 64px; }
 .public-page .section-heading .eyebrow { margin-bottom: 18px; }
 .public-page .section-heading h2 { font-size: clamp(1.875rem, 3.3vw, 2.625rem); line-height: 1.12; max-width: 23ch; }
@@ -108,7 +110,7 @@
 .public-page .public-questions.standalone { border-top: 0; }
 .public-page .public-questions .section-heading a { color: var(--brand-dark); font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
 .public-page .public-faq details { padding: 0; }
-.public-page .public-faq summary { min-height: 56px; padding: 16px 4px; font-size: var(--font-size-md); line-height: 1.5; }
+.public-page .public-faq summary { min-height: 56px; padding: 16px 4px; font-size: var(--type-body); line-height: 1.5; }
 .public-page .public-faq p { margin: 0; padding: 0 4px 20px; color: var(--muted); line-height: 1.65; }
 .public-page .public-faq details:target { border-left: 3px solid var(--brand); padding-left: 12px; }
 .public-page .public-control { margin-block: 24px; border: 0; border-radius: 24px; background: var(--brand-soft); padding-inline: 40px; width: calc(100% - 48px); max-width: 1132px; }
@@ -148,12 +150,12 @@
 .public-article li + li { margin-top: 6px; }
 .template-example { margin: 14px 0 22px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--raised); }
 /* The example message is the owner's own wording, in the voice the demo uses (JITM-06 §2.13). */
-.template-example blockquote { margin: 0; font-family: var(--font-voice); font-size: var(--font-size-lg); line-height: var(--line-height-body); }
+.template-example blockquote { margin: 0; font-family: var(--font-voice); font-size: var(--type-heading); line-height: var(--line-height-body); }
 .template-example p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .template-example .template-subject { margin: 0 0 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); font-weight: 650; font-size: .9375rem; }
 .template-example-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 12px; }
 .template-example-actions .button { min-height: 40px; font-size: .875rem; }
-.template-example-actions [role="status"] { color: var(--muted); font-size: var(--font-size-sm); }
+.template-example-actions [role="status"] { color: var(--muted); font-size: var(--type-support); }
 .public-article-cta { margin-top: 40px; padding: 26px 28px; border-radius: 20px; background: var(--brand-soft); }
 .public-article-cta h2 { margin: 0 0 10px; }
 .public-article-cta p { margin: 0 0 16px; }
@@ -192,7 +194,9 @@
   .public-page .hero h1 { font-size: clamp(2.125rem, 8.4vw, 2.6rem); margin-block: 18px; }
   .public-page .hero-copy > p { font-size: 1rem; line-height: 1.6; }
   .public-page .hero-actions { margin-top: 22px; }
-  .public-page .hero-actions .button { width: auto; flex: 1 1 auto; padding-inline: 12px; }
+  /* One main action on the first screen: the demo, at full width. */
+  .public-page .hero-actions { flex-direction: column; align-items: stretch; gap: 4px; }
+  .public-page .hero-actions .button { min-height: 52px; }
   .hero-audiences { gap: 10px 14px; font-size: .8125rem; margin-top: 20px; }
   .public-page .section { padding-block: 40px; }
   .public-page .product-demo { --demo-shadow-offset: 4px; padding: 16px; border-radius: 18px; }

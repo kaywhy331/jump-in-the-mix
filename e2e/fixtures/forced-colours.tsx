@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { AppearanceControl } from "../../src/components/Appearance";
+import { MixLibraryTabs } from "../../src/components/MixLibraryHeader";
 import { MixLibraryNav } from "../../src/components/MixLibraryNav";
 import { MixLibraryShell } from "../../src/components/MixLibraryShell";
 import { WorkflowJourney } from "../../src/components/WorkflowJourney";
@@ -28,8 +29,9 @@ function Fixture() {
   if (path === "/settings") return <main className="container"><div className="page settings-page"><h1>Settings</h1><AppearanceControl /></div></main>;
   if (path === "/journey") return <main className="container"><WorkflowJourney initial={initial} initialMixId={mixes[0].id} displayPreferences={{ locale: "en-US", timeZone: "UTC" }} /></main>;
   const selected = new URLSearchParams(location.search).get("mix") ?? mixes[0].id;
-  return <main className="container"><MixLibraryShell selectedMixId={selected} explicitSelection={false}>
+  return <main className="container"><MixLibraryShell selectedMixId={selected} explicitSelection={new URLSearchParams(location.search).has("mix")}>
     <aside className="mix-library-directory" aria-label="Mix library"><h1>Mixes</h1>
+      <MixLibraryTabs current="mixes" />
       <MixLibraryNav mixes={mixes} selected={selected} href={id => `/mixes?mix=${id}`} />
     </aside>
     <div className="mix-edit-columns">

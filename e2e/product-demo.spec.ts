@@ -243,6 +243,8 @@ test("all channel editors and outcome questions reflow accessibly in both themes
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
           // Scan all six states at the narrowest width; wider layouts still check fit.
           if (width === 320) {
+            // A control that was just pressed eases back to its full colour first.
+            await page.evaluate(() => Promise.all(document.getAnimations().filter(animation => "transitionProperty" in animation).map(animation => animation.finished.catch(() => undefined))));
             const scan = await new AxeBuilder({ page }).include("#sample").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
             expect(scan.violations.map(v => v.id)).toEqual([]);
           }

@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createPendingJumpFixture, removePendingJumpFixture } from "./pending-jump-fixture";
 import { textBelowFloor } from "./text-floor";
+import { openMixPane } from "./mix-panes";
 
 const userEmail = process.env.E2E_USER_EMAIL ?? "demo@jumpinthemix.local";
 const userPassword = process.env.E2E_USER_PASSWORD ?? "JumpInTheMix123!";
@@ -94,6 +95,8 @@ test("mobile navigation fills the footer with five evenly spaced controls", asyn
   test.skip(testInfo.project.name !== "mobile-chromium", "Mobile geometry is checked once.");
   await signIn(page);
   await page.goto("/jumps");
+  // The loading screen shows the same navigation, so wait for the page behind it.
+  await expect(page.locator("#workspace-main").getByRole("heading", { level: 1, name: "Today", exact: true })).toBeVisible();
 
   for (const width of [320, 390, 430, 767, 768, 844, 900]) {
     const height = width === 844 ? 390 : 844;
@@ -177,6 +180,8 @@ test("meaningful text remains readable on phone-sized screens", async ({ page },
     "/templates/journeys",
     "/settings",
     "/settings/business",
+    "/settings/business/details",
+    "/settings/business/signatures",
     "/settings/jump-date-types",
     "/settings/notifications",
     "/account",
@@ -192,7 +197,7 @@ test("mobile text actions stay readable instead of collapsing into blank control
   test.skip(testInfo.project.name !== "mobile-chromium", "Mobile header geometry is checked once.");
   await signIn(page);
   await page.goto("/templates");
-  // Collection tabs keep their words; creating is a labelled icon since the phone icon pass (3f85c77).
+  // Collection tabs keep their words; creating waits with the other tools behind one labelled icon (JITM-07 §2.18).
   for (const label of ["My Mixes", "Mega-Mixes", "Marketplace"]) {
     const action = page.locator(".mix-library-tabs").getByRole("link", { name: label, exact: true });
     await expect(action).toBeVisible();
@@ -200,10 +205,10 @@ test("mobile text actions stay readable instead of collapsing into blank control
     expect(box).not.toBeNull();
     expect(box!.width).toBeGreaterThan(60);
   }
-  const create = page.getByRole("link", { name: "Create your own", exact: true });
-  await expect(create).toBeVisible();
-  const createBox = (await create.boundingBox())!;
-  expect(Math.min(createBox.width, createBox.height)).toBeGreaterThanOrEqual(44);
+  const tools = page.getByRole("button", { name: "More Mix tools", exact: true });
+  await expect(tools).toBeVisible();
+  const toolsBox = (await tools.boundingBox())!;
+  expect(Math.min(toolsBox.width, toolsBox.height)).toBeGreaterThanOrEqual(44);
   await expectNoHorizontalOverflow(page);
 });
 
@@ -232,6 +237,7 @@ test("settings hub opens focused personal scheduling controls", async ({ page })
   await preferences.click();
   await expect(page).toHaveURL(/\/account\/preferences$/);
   await expect(page.getByRole("heading", { name: "Personal preferences" })).toBeVisible();
+  await page.getByRole("link", { name: /^Profile/ }).click();
   await expect(page.getByLabel("Display name")).toBeVisible();
   const timezone = page.locator(".timezone-current").filter({ hasText: "Personal timezone" });
   await expect(timezone).toBeVisible();
@@ -239,6 +245,8 @@ test("settings hub opens focused personal scheduling controls", async ({ page })
   const timezoneDialog = page.getByRole("dialog", { name: "Choose a timezone" });
   await expect(timezoneDialog.getByRole("searchbox", { name: "Search timezones" })).toBeVisible();
   await timezoneDialog.getByRole("button", { name: "Close timezone picker" }).click();
+  await page.goto("/account/preferences");
+  await page.getByRole("link", { name: /^Working hours and scheduling/ }).click();
   await expect(page.getByLabel("Default follow-up time")).toBeVisible();
   await expect(page.getByLabel("Quiet hours begin")).toBeVisible();
   await expect(page.getByLabel("Quiet hours end")).toBeVisible();
@@ -354,14 +362,12 @@ test("responsive controls remain complete and align to card width", async ({ pag
         const card = page.locator(".jump-task-card:visible").filter({ has: page.getByRole("button", { name: /^Review (message|call) for / }) }).first();
         // The card's own Review button; the review sheet inside the card also uses this class.
         const primary = card.getByRole("button", { name: /^Review (message|call) for / });
-        const actions = card.locator(".jump-primary-action");
         await expect(card).toBeVisible();
-        const [cardBox, primaryBox, actionsBox] = await Promise.all([card.boundingBox(), primary.boundingBox(), actions.boundingBox()]);
+        const [cardBox, primaryBox] = await Promise.all([card.boundingBox(), primary.boundingBox()]);
         expect(cardBox).not.toBeNull();
         expect(primaryBox).not.toBeNull();
-        expect(actionsBox).not.toBeNull();
-        expect(actionsBox!.x).toBeGreaterThanOrEqual(cardBox!.x - 1);
-        expect(actionsBox!.x + actionsBox!.width).toBeLessThanOrEqual(cardBox!.x + cardBox!.width + 1);
+        expect(primaryBox!.x).toBeGreaterThanOrEqual(cardBox!.x - 1);
+        expect(primaryBox!.x + primaryBox!.width).toBeLessThanOrEqual(cardBox!.x + cardBox!.width + 1);
         expect(primaryBox!.width).toBeGreaterThanOrEqual(40);
         expect(primaryBox!.height).toBeGreaterThanOrEqual(40);
       }
@@ -382,7 +388,7 @@ test("Jump overflow provides first-class snooze presets", async ({ page }, testI
     await more.click();
     const sheet = page.getByRole("dialog", { name: /^Follow up with / });
     // The sheet also carries the inline date picker, whose quick chip is named "Tomorrow" too.
-    await sheet.locator(".sheet-actions").getByRole("button", { name: /^Tomorrow · \d{1,2}:\d{2}/ }).click();
+    await sheet.locator(".later-choices > form").getByRole("button", { name: /^Tomorrow · \d{1,2}:\d{2}/ }).click();
     await expect(page.getByText(/^Snoozed until .+\d{1,2}:\d{2}/)).toBeVisible();
   } finally { await removePendingJumpFixture(jumpId); }
 });
@@ -398,21 +404,18 @@ for (const theme of ["light", "dark"] as const) {
       await testInfo.attach("type-scale", {
         body: JSON.stringify(await page.evaluate(() => {
           const style = getComputedStyle(document.documentElement);
-          return { rootFontSize: style.fontSize, smallTextToken: style.getPropertyValue("--font-size-sm").trim() };
+          return { rootFontSize: style.fontSize, smallTextToken: style.getPropertyValue("--type-support").trim() };
         })),
         contentType: "application/json"
       });
-      const panels = page.getByRole("navigation", { name: "Mix workspace panels" });
       const panes = [
         { name: "Mixes", selector: ".mix-library-directory" },
         { name: "Beats", selector: ".mix-editor-workspace" },
         { name: "Details", selector: ".mix-context-pane" }
-      ];
+      ] as const;
       for (const { name, selector } of panes) {
         await test.step(`${name} pane`, async () => {
-          const button = panels.getByRole("button", { name, exact: true });
-          await button.click();
-          await expect(button).toHaveAttribute("aria-pressed", "true");
+          await openMixPane(page, name);
           await expect(page.locator(selector)).toBeVisible();
           if (name === "Beats") await expect(page.locator(".mix-beat-position").first()).toBeVisible();
           const smallText = await textBelowFloor(page);

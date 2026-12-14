@@ -60,8 +60,10 @@ test("portrait tablet keeps the draft beside the queue and phone reflow retains 
   await expect.poll(() => panel.evaluate(node => node.matches(":modal"))).toBe(false);
   const queue = await page.locator(".jump-task-card").first().boundingBox(); const review = await panel.boundingBox();
   expect(queue!.width).toBeGreaterThan(280); expect(review!.x).toBeGreaterThan(queue!.x + queue!.width);
-  await expect(panel.getByRole("button", { name: "Email", exact: true })).toBeDisabled();
-  const channelIcon = await panel.getByRole("button", { name: "Email", exact: true }).locator("svg").boundingBox();
+  // Ava has no email address, so only the ways that work are offered.
+  const ways = panel.getByRole("group", { name: "How to reach Ava Zoom", exact: true }).getByRole("button");
+  await expect(ways).toHaveText([/^Text/, /^Call/]);
+  const channelIcon = await ways.first().locator("svg").boundingBox();
   expect(channelIcon!.width).toBeLessThanOrEqual(24); expect(channelIcon!.height).toBeLessThanOrEqual(24);
   await page.setViewportSize({ width: 390, height: 844 }); await expect.poll(() => panel.evaluate(node => node.matches(":modal"))).toBe(true);
   await expect(field).toHaveValue("Hi Ava, checking in about your plans.");
@@ -92,7 +94,8 @@ test("Today shows horizontal Beats from the selected occurrence and one continuo
     await expect(beats.nth(1)).toHaveAttribute("href", new RegExp(`jump=${ids[0]}`));
     for (const width of [1920, 834, 390]) {
       await page.setViewportSize({ width, height: 1080 });
-      const first = await beats.nth(0).boundingBox(), second = await beats.nth(1).boundingBox();
+      // Both read in one pass: on a phone the review slides in as a sheet.
+      const [first, second] = await beats.evaluateAll(links => links.map(link => { const box = link.getBoundingClientRect(); return { x: box.x, y: box.y, height: box.height }; }));
       expect(Math.abs(first!.y - second!.y)).toBeLessThan(2);
       expect(second!.x).toBeGreaterThan(first!.x);
       expect(first!.height).toBeGreaterThanOrEqual(44);
@@ -148,7 +151,7 @@ test("Quick Add shortcut avoids typing fields and saves corrected proposals toge
   await proposal.getByLabel("Follow-up time", { exact: true }).fill("10:00");
   await proposal.getByLabel("Draft message", { exact: true }).fill("Hi Morgan, shall we review the revised estimate?");
   await proposal.getByRole("button", { name: "Save all 3", exact: true }).click();
-  await expect(page.getByText("Saved together", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Morgan Reed is saved", exact: true })).toBeVisible();
   const saved = await prisma.contact.findFirstOrThrow({ where: { workspaceId, displayName: "Morgan Reed" } });
   expect(await prisma.jump.count({ where: { contactId: saved.id, reason: "Review the revised estimate", manualOnly: true } })).toBe(1);
 });
@@ -156,16 +159,22 @@ test("Quick Add shortcut avoids typing fields and saves corrected proposals toge
 test("More keeps compact destinations reachable and secondary navigation tracks the current page", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/more");
-  const destinations = page.locator(".more-destination .settings-hub-card");
-  await expect(destinations).toHaveCount(8);
+  // Journey and Calendar lead as two tiles; the other screens are grouped rows (JITM-09 §2.6).
+  await expect(page.getByRole("navigation", { name: "Your work" }).getByRole("link")).toHaveText([/^Journey/, /^Calendar/]);
+  const destinations = page.locator(".more-page .settings-hub-card");
+  await expect(destinations).toHaveCount(7);
   await expect(destinations.first()).toBeVisible();
   for (const destination of await destinations.all()) {
     const bounds = await destination.boundingBox();
     expect(bounds!.height).toBeGreaterThanOrEqual(44);
     expect(bounds!.height).toBeLessThanOrEqual(60);
   }
-  await expect(page.locator(".more-page").getByRole("switch", { name: "Dark mode", exact: true })).toBeInViewport();
-  await expect(page.locator(".more-sign-out button")).toBeInViewport();
+  // Appearance and Sign out end the page, clear of the phone navigation.
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await expect(page.locator(".more-page").getByRole("switch", { name: "Dark mode", exact: true })).toBeInViewport({ ratio: 1 });
+  const signOut = page.locator(".more-sign-out button");
+  await expect(signOut).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => signOut.evaluate(button => { const box = button.getBoundingClientRect(); return document.elementFromPoint(box.left + box.width / 2, box.bottom - 2) === button; })).toBe(true);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/settings/business");
   const navigation = page.getByRole("navigation", { name: "Account and help" });
@@ -244,17 +253,18 @@ test("phone review keeps send and outcome controls visible together in either th
     await expect(review).toBeVisible();
     const send = review.getByRole("link", { name: "Open text for Ava Zoom" });
     const done = review.getByRole("button", { name: "Mark sent for Ava Zoom" });
-    for (const control of [send, done, review.getByRole("button", { name: "Snooze", exact: true }), review.getByRole("button", { name: "Skip Beat", exact: true })]) {
+    for (const control of [send, done, review.getByRole("button", { name: "Later", exact: true })]) {
       await expect(control).toBeInViewport({ ratio: 1 });
       expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
     expect((await send.boundingBox())!.width).toBeGreaterThan(200);
-    await review.getByRole("button", { name: "Snooze", exact: true }).click();
-    const snooze = page.getByRole("dialog", { name: "Snooze follow-up", exact: true });
-    await expect(snooze).toBeVisible();
+    await review.getByRole("button", { name: "Later", exact: true }).click();
+    const later = page.getByRole("dialog", { name: "Do this later", exact: true });
+    await expect(later).toBeVisible();
+    await expect(later.getByRole("button", { name: "Skip Beat", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(snooze).not.toBeVisible();
-    await expect(review.getByRole("button", { name: "Snooze", exact: true })).toBeFocused();
+    await expect(later).not.toBeVisible();
+    await expect(review.getByRole("button", { name: "Later", exact: true })).toBeFocused();
   }
 });
 

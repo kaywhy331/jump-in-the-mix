@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
 import { build, type Plugin } from "esbuild";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { openMapOptions, openMixes } from "./journey-panes";
 
 // D-03/D-07: browser component fixtures at the affected route paths. Authentication,
 // persistence and full page loaders are intentionally outside this CSS regression.
@@ -128,22 +129,25 @@ for (const theme of ["light", "dark"] as const) {
     await page.screenshot({ path: testInfo.outputPath(`mixes-${theme}.png`), fullPage: true });
     await keyboardActivate(second);
     await expect(second).toHaveAttribute("aria-current", "page");
-    await selectedBoundary(second, first);
-    if (isMobile) {
+    // On a phone, choosing a Mix opens its Beats: the list is the pane before it.
+    if (!isMobile) await selectedBoundary(second, first);
+    else {
       const panes = page.getByRole("navigation", { name: "Mix workspace panels" });
-      const library = panes.getByRole("button", { name: "Mixes", exact: true });
+      const details = panes.getByRole("button", { name: "Details", exact: true });
       const beats = panes.getByRole("button", { name: "Beats", exact: true });
-      await selectedBoundary(library, beats);
-      await focusedSelection(library, beats, `mixes-pane-${theme}`);
-      await beats.click();
-      await beats.blur();
-      await selectedBoundary(beats, library);
+      await selectedBoundary(beats, details);
+      await focusedSelection(beats, details, `mixes-pane-${theme}`);
+      await details.click();
+      await details.blur();
+      await selectedBoundary(details, beats);
       await page.screenshot({ path: testInfo.outputPath(`mixes-pane-${theme}.png`), fullPage: true });
     }
   });
 
   test(`Journey: selected modes, views, list and map in ${theme}`, async ({ page, isMobile }, testInfo) => {
     await open(page, "/journey", theme);
+    await openMixes(page);
+    if (isMobile) await openMapOptions(page);
     const modes = page.locator('[aria-label="Journey view"]');
     const setup = modes.getByRole("button", { name: "Setup", exact: true });
     const progress = modes.getByRole("button", { name: "Progress", exact: true });
@@ -188,9 +192,10 @@ for (const theme of ["light", "dark"] as const) {
     const counts = page.locator('[aria-label="People by workflow status"]');
     const active = counts.getByRole("button", { name: "0 Active", exact: true });
     const waiting = counts.getByRole("button", { name: "0 Waiting", exact: true });
+    await openMixes(page);
+    if (page.viewportSize()!.width < 768) await openMapOptions(page);
     await active.click();
-    const mapPane = page.getByRole("navigation", { name: "Journey workspace panels" }).getByRole("button", { name: "Mixes", exact: true });
-    if (await mapPane.isVisible()) { await mapPane.click(); await mapPane.blur(); }
+    await openMixes(page);
     await expect(active).toHaveAttribute("aria-pressed", "true");
     await selectedBoundary(active, waiting);
     await focusedSelection(active, waiting, `journey-status-${theme}`);

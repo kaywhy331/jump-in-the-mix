@@ -18,6 +18,7 @@
   --violet-mark: #5D4CF2;
   --violet-ink: #4234C9;
   --violet-wash: #EFEDFE;
+  --neutral-wash: #F0EFF5; /* quiet selection in the signed-in app, where violet is the main action's alone */
   --late: #C8372D;
   --quiet: #C5C4D2;
   --toast: #1A1830;
@@ -45,6 +46,7 @@
   --brand-soft: var(--violet-wash);
   --beat-active-bg: var(--violet-wash);
   --focus: var(--violet-mark);
+  --link: var(--violet-text); /* text links (JITM-10 §2.8), in the signed-in app too */
   --danger: var(--late);
   --accent: #17815e;
   --status-success-bg: #e8f8f1;
@@ -66,6 +68,28 @@
   --shadow-md: 0 8px 28px rgb(26 24 48 / 8%);
   --conversation-stroke: var(--line);
   --conversation-shadow: transparent;
+  /* One spacing scale and one type scale (JITM-06 §2.32). Every gap, text size and corner in the product comes from
+     these steps; a size between two steps is a mistake, not a new step. Public display headings keep their clamps. */
+  --space-half: 2px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --type-caption: .75rem;   /* 12: tab labels, counts */
+  --type-meta: .8125rem;    /* 13: dates, hints, section labels */
+  --type-support: .875rem;  /* 14: supporting sentences */
+  --type-body: 1rem;        /* 16: names, rows, fields, buttons */
+  --type-voice: 1.125rem;   /* 18: the person's own words, sheet titles */
+  --type-heading: 1.25rem;  /* 20: section headings */
+  --type-section: 1.5rem;   /* 24: a person's or a result's heading */
+  --type-title: 1.75rem;    /* 28: the page title, the same on every screen */
+  --type-display: 2rem;     /* 32: public and wide-screen display */
+  --page-gutter: 16px;      /* the left and right edge of every phone screen */
+  --radius-small: 8px;
   --radius: 16px;
   --radius-sm: var(--radius-control);
   --radius-md: 16px;
@@ -98,6 +122,7 @@
     --violet-mark: #7C6EFF;
     --violet-ink: #C9C3FF;
     --violet-wash: #2A2554;
+    --neutral-wash: #2E2B4C;
     --late: #FF8A7A;
     --quiet: #56537A;
     --toast: #EEEDF6;
@@ -138,6 +163,7 @@
   --violet-mark: #7C6EFF;
   --violet-ink: #C9C3FF;
   --violet-wash: #2A2554;
+  --neutral-wash: #2E2B4C;
   --late: #FF8A7A;
   --quiet: #56537A;
   --toast: #EEEDF6;
@@ -159,4 +185,20 @@
   --shadow: 0 20px 64px rgb(0 0 0 / 28%);
   --scrim: rgb(0 0 0 / 78%);
   --shadow-sheet: 0 -12px 40px rgb(0 0 0 / 40%);
+}
+
+/* One accent (JITM-06 §2.10): in the signed-in app, and on its sign-in and setup screens, violet fills the main action
+   and nothing else. Marks, icons, selection and notes take the ink and the neutral wash instead, so the one violet
+   button on a screen is the next thing to do. The focus ring and text links keep their own colours (--focus and --link,
+   set on :root). */
+.app-shell, .onboarding-shell, .auth-shell, .recovery-page, .browser-account-gate {
+  --violet-text: var(--text);
+  --violet-mark: var(--text);
+  --violet-ink: var(--text);
+  --violet-wash: var(--neutral-wash);
+  --brand: var(--text);
+  --on-brand: var(--page);
+  --brand-dark: var(--text);
+  --brand-soft: var(--neutral-wash);
+  --beat-active-bg: var(--neutral-wash);
 }

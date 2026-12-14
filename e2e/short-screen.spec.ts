@@ -164,7 +164,7 @@ for (const size of [{ width: 932, height: 430 }, { width: 1440, height: 390 }]) 
       const review = page.locator(".follow-up-review-sheet[open]");
       await expect.poll(() => review.evaluate(el => el.matches(":modal"))).toBe(true);
       const measurements = [];
-      for (const name of ["Copy", "Mark sent for Short screen person 2", "Snooze", "Skip Beat"]) {
+      for (const name of ["Copy", "Mark sent for Short screen person 2", "Later"]) {
         const button = review.getByRole("button", { name, exact: true });
         await reachable(button);
         const bounds = await button.boundingBox();
@@ -224,15 +224,15 @@ test("Today uses one modal on short screens and retains drafts and nested focus 
   }
   await enlargedText(page, draft, "today-review", info.project.name);
   await page.setViewportSize({ width: 844, height: 481 });
-  await review.getByRole("button", { name: "Snooze", exact: true }).click();
-  const nested = page.getByRole("dialog", { name: "Snooze follow-up", exact: true });
+  await review.getByRole("button", { name: "Later", exact: true }).click();
+  const nested = page.getByRole("dialog", { name: "Do this later", exact: true });
   for (const height of [480, 481, 390]) {
     await page.setViewportSize({ width: 844, height });
     await expect.poll(() => nested.evaluate(el => el.matches(":modal") && el.contains(document.activeElement))).toBe(true);
     await page.keyboard.press("Tab");
     expect(await nested.evaluate(el => el.contains(document.activeElement))).toBe(true);
   }
-  await closeSheetByKeyboard(nested, review.getByRole("button", { name: "Snooze", exact: true }), "Escape", info);
+  await closeSheetByKeyboard(nested, review.getByRole("button", { name: "Later", exact: true }), "Escape", info);
   await expect(draft).toHaveValue("Keep this unsent short-screen draft.");
   await closeSheetByKeyboard(review, trigger, "Escape", info);
   await expect(page.locator(".mobile-nav")).toHaveCSS("position", "static");
@@ -328,7 +328,7 @@ for (const height of [480, 480.5, 481]) for (const theme of ["light", "dark"] as
         await reachable(draft);
         await expect(draft).toHaveValue("Retain this draft across fractional heights.");
         await page.screenshot({ path: info.outputPath(`field-${height}-${theme}-text-${textSize}.png`) });
-        for (const name of ["Copy", "Mark sent for Short screen person 2", "Snooze", "Skip Beat"]) await reachable(review.getByRole("button", { name, exact: true }));
+        for (const name of ["Copy", "Mark sent for Short screen person 2", "Later"]) await reachable(review.getByRole("button", { name, exact: true }));
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
         await page.screenshot({ path: info.outputPath(`height-${height}-${theme}-text-${textSize}.png`) });
       }

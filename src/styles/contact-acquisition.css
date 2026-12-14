@@ -2,7 +2,7 @@
 .contact-acquisition-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .contact-acquisition-grid > .device-contact-quick-add,
 .contact-acquisition-grid > .device-contact-quick-add > .settings-hub-card { height: 100%; }
-.device-contact-quick-add { min-width: 0; display: grid; gap: 8px; }
+.device-contact-quick-add { min-width: 0; display: grid; gap: var(--space-2); }
 button.settings-hub-card.device-contact-picker {
   width: 100%;
   color: inherit;
@@ -14,50 +14,50 @@ button.settings-hub-card.device-contact-picker:disabled { cursor: progress; opac
 .device-contact-picker { min-height: 76px; }
 .quick-add-result {
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
   padding: 10px 12px;
   border: 1px solid var(--success-border);
-  border-radius: 12px;
+  border-radius: var(--radius-control);
   background: var(--surface);
-  font-size: .78rem;
+  font-size: var(--type-meta);
   line-height: 1.42;
 }
 .quick-add-result span { color: var(--muted); }
 .quick-add-result a { color: var(--brand-dark); font-weight: 800; }
 .quick-add-result.error { border-color: var(--danger-border); background: var(--status-danger-bg); }
 .duplicate-review { margin-top: 3px; }
-.duplicate-review > div { display: grid; gap: 5px; margin: 7px 0; }
-.duplicate-review > div > span { display: grid; gap: 1px; padding: 7px 8px; border-radius: 9px; background: var(--raised); }
+.duplicate-review > div { display: grid; gap: var(--space-1); margin: 7px 0; }
+.duplicate-review > div > span { display: grid; gap: 0; padding: 7px 8px; border-radius: var(--radius-small); background: var(--raised); }
 .duplicate-review small { color: var(--muted); }
 
 /* Add from your phone (/contacts/from-phone) and its entry on Add a contact. */
 .page--form > .device-contact-quick-add { margin-bottom: 4px; }
-.phone-share-card { display: grid; gap: 12px; }
+.phone-share-card { display: grid; gap: var(--space-3); }
 .phone-share-card h2, .phone-share-card p { margin: 0; }
-.phone-share-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: phone-share; }
-.phone-share-steps > li { counter-increment: phone-share; display: grid; grid-template-columns: 25px minmax(0, 1fr); column-gap: 10px; row-gap: 6px; }
-.phone-share-steps > li::before { content: counter(phone-share); grid-row: 1 / span 4; display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; background: var(--brand); color: var(--on-violet); font-size: 14px; font-weight: 700; }
+.phone-share-steps { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; counter-reset: phone-share; }
+.phone-share-steps > li { counter-increment: phone-share; display: grid; grid-template-columns: 25px minmax(0, 1fr); column-gap: var(--space-2); row-gap: var(--space-2); }
+.phone-share-steps > li::before { content: counter(phone-share); grid-row: 1 / span 4; display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; background: var(--brand); color: var(--on-brand); font-size: var(--type-support); font-weight: 700; }
 .phone-share-steps > li > * { grid-column: 2; min-width: 0; }
-.phone-share-steps small { color: var(--muted); font-size: 14px; line-height: 1.45; }
+.phone-share-steps small { color: var(--muted); font-size: var(--type-support); line-height: 1.45; }
 .phone-share-steps .form-actions { justify-content: flex-start; margin: 0; }
 .phone-share-steps .copy-field .form-actions { margin-top: 6px; }
 .phone-share-card > .text-button { justify-self: start; min-height: 44px; }
 .import-phone-link { margin: 12px 0 0; }
-.iphone-add-tips-trigger { display: inline-flex; align-items: center; gap: 8px; justify-self: start; min-height: 44px; font-size: 15px; }
+.iphone-add-tips-trigger { display: inline-flex; align-items: center; gap: var(--space-2); justify-self: start; min-height: 44px; font-size: var(--type-body); }
 .iphone-add-tips-trigger > svg { width: 20px; height: 20px; }
-.iphone-add-tips-body { display: grid; gap: 18px; }
-.iphone-add-tips-body section { display: grid; gap: 8px; }
-.iphone-add-tips-body h3 { margin: 0; font-size: 16px; }
-.iphone-add-tips-body ol { display: grid; gap: 6px; margin: 0; padding-left: 1.3em; line-height: 1.45; }
-.iphone-add-tips-body p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.iphone-add-tips-body { display: grid; gap: var(--space-4); }
+.iphone-add-tips-body section { display: grid; gap: var(--space-2); }
+.iphone-add-tips-body h3 { margin: 0; font-size: var(--type-body); }
+.iphone-add-tips-body ol { display: grid; gap: var(--space-2); margin: 0; padding-left: 1.3em; line-height: 1.45; }
+.iphone-add-tips-body p { margin: 0; color: var(--muted); font-size: var(--type-support); line-height: 1.45; }
 
-.voice-note-control { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; max-width: 340px; }
-.voice-note-control > small { flex-basis: 100%; font-size: .78rem; line-height: 1.4; }
+.voice-note-control { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; max-width: 340px; }
+.voice-note-control > small { flex-basis: 100%; font-size: var(--type-meta); line-height: 1.4; }
 .today-briefing { margin-block: 12px; }
 .today-briefing > summary { cursor: pointer; min-height: 44px; align-content: center; }
 .today-briefing > small { display: block; margin-top: 8px; }
 .voice-note-button { min-width: 48px; min-height: 48px; }
-.voice-note-button > span:first-child { color: var(--status-danger-ink); font-size: .72rem; }
+.voice-note-button > span:first-child { color: var(--status-danger-ink); font-size: var(--type-caption); }
 .voice-note-error { color: var(--status-danger-ink); max-width: 220px; }
 /* Dictate under the field it fills: the button, then its note on a line of its own, at every width (audit A-09). */
 .field > .voice-note-control { flex-direction: row; flex-wrap: wrap; align-items: center; justify-self: start; max-width: 100%; }
