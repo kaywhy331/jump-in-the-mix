@@ -1,5 +1,6 @@
 import { need } from './receipt.mjs';
 import { git } from './read-only.mjs';
+import { situationMigration, situationChecks, verifySituationCheck } from './situation-checks.mjs';
 
 // Deliberately small additive SQL language, not a general safety claim for SQL.
 // Unknown syntax refuses before migration. Quoted identifiers and string values
@@ -63,12 +64,22 @@ export async function forwardOnly(context, previous, candidate, read = git) {
   const added = candidate.migrations.slice(previous.migrations.length);
   need(added.length);
   const objects = [];
-  for (const migration of added) objects.push(...additiveObjects(await read('show',`${context.candidate_sha}:prisma/migrations/${migration.name}/migration.sql`)));
+  for (const migration of added) {
+    const sql = await read('show',`${context.candidate_sha}:prisma/migrations/${migration.name}/migration.sql`);
+    if (migration.name === situationMigration) {
+      need(added.length === 1);
+      objects.push(...situationChecks(migration, sql));
+    } else objects.push(...additiveObjects(sql));
+  }
   return objects;
 }
 
 export async function newObjects(client, objects, present) {
   for (const object of objects) {
+    if (object.kind === 'situationCheck') {
+      await verifySituationCheck(client, object, present);
+      continue;
+    }
     const found = object.kind === 'column'
       ? (await client.query(`SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name=$1 AND column_name=$2`,[object.table,object.name])).rowCount > 0
       : (await client.query(`SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
