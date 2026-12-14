@@ -63,7 +63,9 @@ test("the scenario preview accepts a missing email, preserves it through Back an
   await expect(page.getByRole("region", { name: "Riley’s plan is ready", exact: true })).toBeVisible();
   const workspace = await prisma.workspace.findFirstOrThrow({ where: { ownerId: users.at(-1)! } });
   expect(await prisma.contact.count({ where: { workspaceId: workspace.id } })).toBe(1);
-  expect(await prisma.jump.count({ where: { workspaceId: workspace.id } })).toBe(1);
+  const jumps = await prisma.jump.findMany({ where: { workspaceId: workspace.id } });
+  expect(jumps).toHaveLength(1);
+  expect(JSON.stringify(jumps[0].renderedSnapshot)).toContain("Do you have any questions about the proposal?");
 });
 
 /** The first follow-up is sent, so Today shows the day's result with the optional next step (JITM-09 §2.20). */
@@ -100,11 +102,20 @@ test.describe("on a slow connection", () => {
     await page.route("**/_next/static/**/*.js*", async route => { await held; await route.continue(); });
     await page.goto("/onboarding", { waitUntil: "commit" });
     const field = page.locator(saved ? 'select[name="contactId"]' : "#contactName"), value = saved?.id ?? "Riley Example";
-    if (saved) await field.selectOption(value); else await field.fill(value);
+    if (saved) await field.selectOption(value);
+    else {
+      await field.fill(value);
+      await page.locator("#contactPhone").fill("+15550100142");
+      await page.locator("#contactEmail").fill("riley@example.test");
+    }
     release();
     await setupStep(page, "Your business");
     await page.getByRole("button", { name: "Back", exact: true }).click();
     await expect(field).toHaveValue(value);
+    if (!saved) {
+      await expect(page.locator("#contactPhone")).toHaveValue("+15550100142");
+      await expect(page.locator("#contactEmail")).toHaveValue("riley@example.test");
+    }
   });
 });
 
