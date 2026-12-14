@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { prisma } from "../src/lib/prisma";
 import { axeInPage } from "./axe-in-page";
+import { setupStep } from "./setup-steps";
 
 test.skip(!/^postgres(?:ql)?:\/\/[^@]*@(?:localhost|127\.0\.0\.1):\d+\/jitm_design_/.test(process.env.DATABASE_URL ?? ""), "Requires isolated local fixtures.");
 test.setTimeout(120_000);
@@ -30,10 +31,18 @@ test("the contact hint names what the first Beat needs (D103)", async ({ page })
   await account(page);
   await page.goto("/onboarding");
   const hint = page.locator("#contact-methods-help");
-  await page.getByLabel("What’s it about?").selectOption("Someone who went quiet");
   await expect(hint).toHaveText("A text needs a mobile number. You can add it later.");
+  await page.getByLabel("Name", { exact: true }).fill("Riley Example");
+  await setupStep(page, "Your business");
   await page.getByLabel("Type of business").selectOption("Real estate");
+  await setupStep(page, "The follow-up");
   await page.getByLabel("What’s it about?").selectOption("Update a client who is under contract");
+  // Back to the person: the hint now names what that follow-up needs.
+  for (const step of ["Your business", "Who to follow up with"]) {
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(page.getByRole("group", { name: step, exact: true })).toBeVisible();
+  }
+  await expect(hint).toBeVisible();
   await expect(hint).toHaveText("An email needs an email address. You can add it later.");
 });
 
@@ -42,18 +51,24 @@ test("onboarding offers business follow-ups, keeps the business name, and starts
   await page.goto("/onboarding");
   // Business wording by default: setup no longer asks about personal use (D85), and offers one choice per starter (D73).
   await expect(page.getByRole("checkbox", { name: /Personal connections/ })).toHaveCount(0);
-  const reason = page.getByLabel("What’s it about?");
-  await expect(reason.locator("option")).toHaveText(["An estimate or quote", "Someone who went quiet", "After the job", "Ask for a review"]);
-  await reason.selectOption("Someone who went quiet");
   await expect(page.getByLabel("Mobile phone")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Email optional" })).toBeVisible();
   await page.getByText("Have a list? Import a file", { exact: true }).click();
   await expect(page.getByRole("link", { name: "Import contacts from a file" })).toHaveAttribute("href", "/contacts/import?onboarding=1");
-  await page.getByRole("textbox", { name: "Business name optional" }).fill("Saved Business");
+  await page.getByLabel("Mobile phone").fill("+1 (555) 010-0142");
   const contact = await prisma.contact.create({ data: { workspaceId: workspace.id, displayName: "Imported Friend", firstName: "Imported", source: "CSV", emails: { create: { email: "friend@example.test", normalized: "friend@example.test", isPrimary: true } } } });
   await page.getByRole("button", { name: "Refresh imported contacts" }).click();
   await page.getByLabel("Choose a saved person").selectOption(contact.id);
+  await setupStep(page, "Your business");
+  await page.getByRole("textbox", { name: "Business name optional" }).fill("Saved Business");
+  await setupStep(page, "The follow-up");
+  const reason = page.getByLabel("What’s it about?");
+  await expect(reason.locator("option")).toHaveText(["An estimate or quote", "Someone who went quiet", "After the job", "Ask for a review"]);
+  await reason.selectOption("Someone who went quiet");
+  // Going back keeps every answer.
+  await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Business name optional" })).toHaveValue("Saved Business");
+  await setupStep(page, "The follow-up");
   await expect(reason).toHaveValue("Someone who went quiet");
   const accessibility = await axeInPage(page).include(".onboarding-card").analyze();
   expect(accessibility.violations.filter(item => ["serious", "critical"].includes(item.impact ?? ""))).toEqual([]);
@@ -101,10 +116,10 @@ test("three mixed-channel invitations become Today reminders with single-use lin
   await expect(prepare.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
   await prepare.getByRole("button", { name: "Add to Today", exact: true }).click();
   await expect(page).toHaveURL(/\/jumps\?invitations=3/);
-  // Today says plainly that the invitations are waiting to be sent, one button per person.
-  const toSend = page.getByRole("region", { name: "3 invitations ready to send" });
-  await expect(toSend).toContainText("Not sent yet.");
-  await expect(toSend.getByRole("link", { name: /^Review and send the invitation to / })).toHaveCount(3);
+  // Today says plainly that the invitations are waiting to be sent; each one is a card in the list, named once.
+  await expect(page.getByRole("status").filter({ hasText: "Your invitations are ready to send. They haven’t been sent yet." })).toBeVisible();
+  for (const guest of ["Email Guest", "Text Guest", "Third Guest"]) await expect(page.locator(".jump-task-card:visible").filter({ hasText: guest })).toHaveCount(1);
+  await expect(page.getByRole("region", { name: "3 invitations ready to send" })).toHaveCount(0);
   await page.screenshot({ path: `.artifacts/invitations-today-${test.info().project.name}.png` });
   const invites = await prisma.referralAccessInvite.findMany({ where: { inviterUserId: user.id }, include: { reminder: true } });
   expect(invites).toHaveLength(3);
@@ -129,9 +144,9 @@ test("three mixed-channel invitations become Today reminders with single-use lin
       await expect(dialog).toHaveCount(0);
     }
   }
-  // "Review and send" opens that invitation's message, ready for the handoff.
-  await page.goto("/jumps");
-  const reviewInvitation = page.getByRole("link", { name: /^Review and send the invitation to / }).first();
+  // "Send now" opens that invitation's message, ready for the handoff.
+  await page.goto("/mixes/system");
+  const reviewInvitation = page.getByRole("link", { name: /^Send the invitation for / }).first();
   const invitationHref = await reviewInvitation.getAttribute("href");
   const reminderId = new URL(invitationHref!, page.url()).searchParams.get("jump");
   await reviewInvitation.focus();

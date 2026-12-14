@@ -19,7 +19,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   // finished workspace that opens setup from Help sees where to go instead of adding the same person again.
   if ((workspace.profile?.onboardingStep ?? 0) >= 5 && params.again !== "1") return (
     <main className="onboarding-shell">
-      <div className="onboarding-top"><Logo /><span className="setup-step">Setup</span></div>
+      <div className="onboarding-top"><Logo /></div>
       <section className="onboarding-card first-win-onboarding">
         <h1>Setup is complete</h1>
         <p className="onboarding-intro">Your follow-ups are on Today, and the Marketplace has more ready-made Mixes to add.</p>
@@ -34,7 +34,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   const scenario = storedMarketingScenario(marketingPreference?.scenario, marketingPreference?.version);
   return (
     <main className="onboarding-shell">
-      <div className="onboarding-top"><Logo /><span className="setup-step">Setup</span></div>
+      <div className="onboarding-top"><Logo /></div>
       <section className="onboarding-card first-win-onboarding">
         {/* The form writes each view's heading; these notices follow it. */}
         <OnboardingForm initialSetup={initialJourneySetup(scheduling, timezone)} company={workspace.profile?.company ?? undefined} smsSignature={workspace.profile?.smsSignature ?? undefined} userName={user.name} industry={workspace.profile?.industry ?? scenario?.businessType ?? null} contacts={contacts} timezone={timezone} today={today} locale={locale} scenarioId={scenario?.id} notices={<>

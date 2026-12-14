@@ -3,6 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { prisma } from "../src/lib/prisma";
 import { axeInPage } from "./axe-in-page";
+import { setupStep } from "./setup-steps";
 
 test.skip(!/^postgres(?:ql)?:\/\/[^@]*@(?:localhost|127\.0\.0\.1):\d+\/jitm_design_/.test(process.env.DATABASE_URL ?? ""), "Requires a disposable loopback database.");
 test.setTimeout(120_000);
@@ -29,6 +30,7 @@ async function enterPerson(page: Page, name = "Riley Retry", phone = "+1 (202) 5
   await page.getByLabel("Name", { exact: true }).fill(name);
   await page.getByLabel("Mobile phone").fill(phone);
   // The follow-up starts from below its preview (D73), once the preview has loaded.
+  await setupStep(page, "The follow-up");
   await expect(prepare(page)).toBeEnabled();
 }
 
@@ -52,7 +54,7 @@ test("a lost onboarding response recovers once by keyboard and the tester can re
   const alert = form.getByRole("alert");
   await expect(alert).toContainText("couldn’t confirm this save");
   await expect(alert).toBeFocused();
-  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Riley Retry");
+  await expect(page.locator("#contactName")).toHaveValue("Riley Retry");
   expect(await prisma.contact.count({ where: { workspaceId } })).toBe(1);
   await mkdir(".artifacts/tester-onboarding/captures", { recursive: true });
   for (const theme of ["light", "dark"]) {
@@ -70,7 +72,7 @@ test("a lost onboarding response recovers once by keyboard and the tester can re
   await prepare(page).focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/jumps\?.*welcome=1/);
-  await expect(page.getByText("Your first follow-up for Riley Retry is ready.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Riley’s plan is ready", exact: true })).toBeVisible();
   expect(submissions).toBe(2);
   expect(await prisma.contact.count({ where: { workspaceId } })).toBe(1);
   expect(await prisma.jumpDate.count({ where: { workspaceId } })).toBe(1);
