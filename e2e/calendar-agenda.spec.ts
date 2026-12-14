@@ -45,11 +45,13 @@ async function labelsAbove(page: Page) {
   const form = page.locator(".calendar-entry-form");
   for (const selector of [".calendar-title", ".calendar-kind", ".calendar-with", ".calendar-form-row:has(.when-picker)", ".when-duration", "label:has(input[name=location])", ".when-duration-custom"]) {
     const row = form.locator(selector);
-    const label = row.locator(":scope > span, :scope > label").first();
-    const control = row.locator(":scope > input, :scope > select, :scope > div").first();
-    await expect(label).toBeVisible();
-    const a = await label.boundingBox(), b = await control.boundingBox();
-    expect(a!.y + a!.height).toBeLessThanOrEqual(b!.y);
+    await expect(row.locator(":scope > span, :scope > label").first()).toBeVisible();
+    // One look at both: two can fall on either side of a reflow.
+    const gap = await row.evaluate(element => {
+      const label = element.querySelector(":scope > span, :scope > label")!, control = element.querySelector(":scope > input, :scope > select, :scope > div")!;
+      return control.getBoundingClientRect().top - label.getBoundingClientRect().bottom;
+    });
+    expect(gap, selector).toBeGreaterThanOrEqual(0);
   }
   const zone = form.locator(".timezone-current > span");
   const a = await zone.locator("small").boundingBox(), b = await zone.locator("strong").boundingBox();
@@ -83,6 +85,14 @@ test("agenda is the default with events, New event has history, and Cancel and f
     await expect(editor).not.toBeVisible();
     await expect(page.getByText("No events or follow-ups in these dates.", { exact: false })).toBeVisible();
   }
+});
+
+test("Calendar stays centered beside the rail on a very wide screen (JITM-07 §2.28)", async ({ page }) => {
+  await page.setViewportSize({ width: 3110, height: 1147 });
+  await page.goto("/calendar?date=2027-10-15"); await ready(page);
+  const gaps = await page.locator(".calendar-page").evaluate(element => { const own = element.getBoundingClientRect(), main = element.closest("main")!.getBoundingClientRect(); return [own.left - main.left, main.right - own.right]; });
+  expect(gaps[0]).toBeGreaterThan(200);
+  expect(Math.abs(gaps[0] - gaps[1])).toBeLessThanOrEqual(2);
 });
 
 test("an empty agenda stays deliberate, and the requested form keeps entries through an availability failure", async ({ page }) => {
@@ -147,7 +157,9 @@ for (const theme of ["light", "dark"] as const) {
     for (const size of sizes) {
       await applyRenderedTheme(page, theme, size);
       await labelsAbove(page);
-      await navigationFits(page);
+      // The form has the screen to itself until the agenda fits beside it (JITM-07 §2.21).
+      if (size.width >= 1100) await navigationFits(page);
+      else await expect(page.locator(".calendar-agenda")).not.toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.locator(".calendar-editor-panel > h2").scrollIntoViewIfNeeded();
       await page.screenshot({ path: `.artifacts/uxa09/${info.project.name}-${theme}-${size.width}x${size.height}-form.png` });
@@ -155,7 +167,7 @@ for (const theme of ["light", "dark"] as const) {
     for (const width of [320, 375, 1024, 1440]) {
       await applyRenderedTheme(page, theme, { width, height: 900 });
       const zoom = await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
-      await labelsAbove(page); await navigationFits(page);
+      await labelsAbove(page); if (width >= 1100) await navigationFits(page);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.screenshot({ path: `.artifacts/uxa09/${info.project.name}-${theme}-${width}-text200.png` });
       await zoom.evaluate(node => node.parentNode?.removeChild(node));

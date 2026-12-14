@@ -34,6 +34,8 @@ async function capture(page: Page, review = true) {
 }
 
 test("Calendar warns before filters replace a draft and preserves it during contact search", async ({ page }) => {
+  // The agenda's filters stand beside an open event only from the two-column width; below it the event is its own screen.
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/calendar?new=1&date=2027-10-15"); await ready(page);
   const title = page.getByRole("textbox", { name: "Title", exact: true });
   // Text typed before the form guard takes its first snapshot counts as the saved state, so type until it reports the draft.
@@ -170,6 +172,6 @@ for (const stop of ["button", "timeout"]) test(`Quick Add recovers from ${stop} 
     await expect(dialog.getByLabel("Name or search for someone")).toBeEnabled();
   } finally { release(); }
   await dialog.getByRole("button", { name: "Save all 2", exact: true }).click();
-  await expect(dialog.getByText("Saved together", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: / is saved$/ })).toBeVisible();
   expect(keys).toHaveLength(2); expect(keys[0]).toBe(keys[1]);
 });

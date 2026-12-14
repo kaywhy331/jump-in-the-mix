@@ -65,10 +65,15 @@ test.describe("contact name length", () => {
     await page.goto("/contacts/new"); await ready(page);
     const firstName = page.getByLabel("First name", { exact: true }), company = page.getByLabel("Company", { exact: true });
     const save = page.getByRole("button", { name: "Save contact", exact: true });
+    // Company waits in More details; the check opens that section again if it is closed.
+    const more = page.locator(".contact-more-details");
+    await more.locator("> summary").click();
     // Typed or pasted, the whole entry stays in the field; nothing is cut short.
     await firstName.fill(OVER); await company.fill(OVER);
     await expect(firstName).toHaveValue(OVER);
+    await more.locator("> summary").click();
     await save.click();
+    await expect(more).toHaveJSProperty("open", true);
     await expectFieldError(firstName, "Shorten the first name to 120 characters or fewer.");
     await expectFieldError(company, "Shorten the company name to 120 characters or fewer.");
     await expect(firstName).toBeFocused();

@@ -15,7 +15,7 @@ import { customFieldPlaceholder } from "@/lib/contact-custom-fields";
 import { prisma } from "@/lib/prisma";
 import { BackLink } from "@/components/BackLink";
 
-export const metadata: Metadata = { title: "Contact custom fields" };
+export const metadata: Metadata = { title: "Custom contact fields" };
 
 type SearchParams = {
   created?: string;

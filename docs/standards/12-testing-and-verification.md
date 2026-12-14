@@ -195,7 +195,7 @@ Open or partially resolved finding IDs and owners (details and landed evidence: 
 
 - V-01, V-02, V-04 — UXC-01 (job_1d216b599b31).
 - V-03, V-09 — UXC-02 (job_1412bc339852).
-- V-05 — UXC-03 (job_04680345bf95).
+- V-05 — built (PR #220).
 - V-06 — UXC-04 (job_7d38cfe7c13b).
 - V-07 — UXB-01 (job_fe7761baec35).
 - V-08 — UXA-06 (job_e5a211855a70).

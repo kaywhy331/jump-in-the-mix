@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { MixLibraryHeader } from "@/components/MixLibraryHeader";
 import { MixLibraryShell } from "@/components/MixLibraryShell";
 import { MixWorkspace } from "@/components/MixWorkspace";
 import { MixLibraryNav } from "@/components/MixLibraryNav";
@@ -12,7 +13,6 @@ import { UrlErrorNotice } from "@/components/UrlErrorNotice";
 import { requireWorkspace } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
-import { BrandTermsHelp } from "@/components/BrandTermsHelp";
 import { MarketplaceNotices } from "@/components/MarketplaceShare";
 
 export const metadata: Metadata = { title: "Mixes" };
@@ -37,40 +37,30 @@ export default async function MixesPage({ searchParams }: { searchParams: Promis
   const mixes = await prisma.mix.findMany({ where, include: { steps: { where: { isActive: true }, select: { dayOffset: true, anchor: true }, orderBy: { sortOrder: "asc" } }, favorites: { where: { workspaceId: workspace.id, userId: user.id }, select: { id: true } } }, orderBy: [{ name: "asc" }, { id: "asc" }], take: pageSize, skip: (page - 1) * pageSize });
   const requested = params.mix ? await prisma.mix.findFirst({ where: { id: params.mix, workspaceId: workspace.id, status: { not: "ARCHIVED" }, source: { not: "ONE_TIME" } }, select: { id: true } }) : null;
   if (params.mix && !requested) notFound();
-  const selected = requested?.id ?? mixes[0]?.id;
+  const selected = requested?.id ?? mixes[0]?.id, filterCount = [status, favorites].filter(Boolean).length;
   return <div className="page mixes-page mix-workspace-page">
     <UrlErrorNotice params={params} viewer={session} />
     <MarketplaceNotices workspaceId={workspace.id} />
     {(params.activated || params.paused || params.archived) && <Notice type="success">{params.activated ? "Mix started." : params.paused ? "Mix paused." : archivedNotice(params.archived)}</Notice>}
     <MixLibraryShell selectedMixId={selected} explicitSelection={Boolean(params.mix)}>
       <aside className="mix-library-directory" aria-label="Mix library">
-        <header className="mix-directory-header">
-          <h1>Mixes</h1>
-          <div className="mix-directory-actions">
-            <BrandTermsHelp />
-            <Link className="icon-button" href="/mixes/new?custom=1" aria-label="Create a Mix" title="Create a Mix"><AppIcon name="plus" /></Link>
-            <Sheet trigger={<button className="icon-button" type="button" aria-label="More Mix tools" title="More Mix tools"><AppIcon name="more" /></button>} title="Mix tools">
-              <nav className="contact-tools-links"><Link href="/templates"><AppIcon name="import" />Ready-made Mixes</Link><Link href="/mixes/system"><AppIcon name="people" />My invitations</Link></nav>
-            </Sheet>
-          </div>
-        </header>
-        <nav className="mix-library-tabs" aria-label="Mix collection"><Link href="/mixes" aria-current="page"><AppIcon name="mixes" />My Mixes</Link><Link href="/mixes/mega"><AppIcon name="journey" />Mega-Mixes</Link><Link href="/marketplace"><AppIcon name="store" />Marketplace</Link></nav>
-        <Link className="mix-clear-filters" href="/templates/journeys"><AppIcon name="journey" />Choose a complete Mega-Mix</Link>
+        <MixLibraryHeader current="mixes" quiet={!mixes.length} tools={[{ href: "/mixes/system", icon: "people", label: "My invitations" }]}
+          add={[{ href: "/templates", icon: "import", label: "Ready-made Mixes" }, { href: "/templates/journeys", icon: "journey", label: "Choose a complete Mega-Mix" }, { href: "/mixes/new?custom=1", icon: "edit", label: "Create a Mix" }]} />
         <div className="mix-directory-search">
           <form className="mix-library-search" key={`${q}:${status}:${favorites}`} action="/mixes">
             <button className="icon-button" type="submit" aria-label="Search Mixes"><AppIcon name="search" /></button><label className="sr-only" htmlFor="mix-search">Search Mixes</label><input id="mix-search" type="search" name="q" defaultValue={q} placeholder="Search Mixes" />
             {favorites && <input type="hidden" name="favorites" value="1" />}{status && <input type="hidden" name="status" value={status} />}
           </form>
-          <Sheet trigger={<button className="icon-button" type="button" aria-label="Filter Mixes" title="Filter Mixes"><AppIcon name="filter" />{status && <span className="mix-filter-count">1</span>}</button>} title="Filter Mixes" description="Choose filters, then apply them.">
-            <form className="form-grid" action="/mixes"><input name="q" type="hidden" value={q} />{favorites && <input name="favorites" type="hidden" value="1" />}
+          <Sheet trigger={<button className="icon-button" type="button" aria-label="Filter Mixes" title="Filter Mixes"><AppIcon name="filter" />{filterCount > 0 && <span className="mix-filter-count">{filterCount}</span>}</button>} title="Filter Mixes" description="Choose filters, then apply them.">
+            <form className="form-grid" action="/mixes" key={`${status}:${favorites}`}><input name="q" type="hidden" value={q} />
               <label className="field full"><span>Status</span><select name="status" defaultValue={status}><option value="">All statuses</option><option value="ACTIVE">On</option><option value="PAUSED">Paused</option><option value="DRAFT">Draft</option></select></label>
+              <label className="checkbox-label full"><input type="checkbox" name="favorites" value="1" defaultChecked={favorites} /><span>Favorites only</span></label>
               <button className="button primary" type="submit"><AppIcon name="check" />Apply filters</button>
             </form>
           </Sheet>
         </div>
-        <div className="mix-library-total"><span role="status">{total} {total === 1 ? "Mix" : "Mixes"}</span><Link className="mix-favorites-filter" href={href({ favorites: favorites ? undefined : "1", page: undefined })} aria-current={favorites ? "page" : undefined}><AppIcon name="heart" />Favorites</Link></div>
-        {(q || status || favorites) && <Link className="mix-clear-filters" href="/mixes"><AppIcon name="close" />Clear filters</Link>}
-        {mixes.length ? <MixLibraryNav showTabs={false} mixes={mixes.map(mix => ({ ...mix, favorite: mix.favorites.length > 0 }))} selected={selected} href={id => `${href({ mix: id })}#selected-mix`} canEdit={!impersonation} /> : <p className="muted-copy">{favorites ? "Favorite a Mix to find it here." : "No Mixes found."}</p>}
+        <div className="mix-library-total"><span role="status">{total} {total === 1 ? "Mix" : "Mixes"}</span>{(q || status || favorites) && <Link className="mix-clear-filters" href="/mixes"><AppIcon name="close" />Clear filters</Link>}</div>
+        {mixes.length ? <MixLibraryNav mixes={mixes.map(mix => ({ ...mix, favorite: mix.favorites.length > 0 }))} selected={selected} href={id => `${href({ mix: id })}#selected-mix`} canEdit={!impersonation} /> : <p className="muted-copy">{favorites ? "Favorite a Mix to find it here." : "No Mixes found."}</p>}
         {pages > 1 && <nav className="mix-library-pagination" aria-label="Mix result pages">{page > 1 && <Link className="icon-button" href={href({ page: String(page - 1) })} aria-label="Previous Mixes"><AppIcon name="arrowLeft" /></Link>}<span>{page} / {pages}</span>{page < pages && <Link className="icon-button" href={href({ page: String(page + 1) })} aria-label="Next Mixes"><AppIcon name="arrowLeft" style={{ transform: "rotate(180deg)" }} /></Link>}</nav>}
       </aside>
       {selected ? <MixWorkspace key={selected} mixId={selected} embedded query={params} libraryHref={href({ mix: selected })} /> : <EmptyState title={q || status || favorites ? "No matching Mixes" : "Create your first Mix"} description={q || status || favorites ? "Try another search or clear your filters." : "Choose a ready-made Mix or create your own."} actionHref={q || status || favorites ? "/mixes" : "/templates"} actionLabel={q || status || favorites ? "Clear filters" : "Browse ready-made Mixes"} />}

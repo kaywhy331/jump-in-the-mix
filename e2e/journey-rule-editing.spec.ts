@@ -37,6 +37,8 @@ test.afterAll(async () => { if (workspaceId) await prisma.workspace.deleteMany({
 async function visit(page: Page, path = "/settings/journey") {
   await page.goto(path);
   await expect(page.locator("[data-browser-scope]")).not.toHaveAttribute("inert", "", { timeout: 60_000 });
+  // The page can still be behind its loading screen, where focus and Enter reach nothing.
+  await expect(page.locator("[data-skeleton]:visible")).toHaveCount(0);
 }
 async function open(summary: Locator) { if (!await summary.evaluate(element => element.parentElement?.hasAttribute("open"))) { await summary.focus(); await summary.press("Enter"); } }
 async function editor(page: Page) {

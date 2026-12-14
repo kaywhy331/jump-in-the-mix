@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { MixLibraryHeader } from "@/components/MixLibraryHeader";
 import { MixLibraryShell } from "@/components/MixLibraryShell";
 import { BackLink } from "@/components/BackLink";
 import { AppIcon } from "@/components/AppIcon";
 import { EmptyState } from "@/components/EmptyState";
 import { Notice } from "@/components/Notice";
 import { Sheet } from "@/components/Sheet";
-import { BrandTermsHelp } from "@/components/BrandTermsHelp";
 import { PortableOutline } from "@/components/PortableOutline";
 import { DuplicateMegaMixForm, ImportFileForm, MegaMixForm, RemoveMegaMixButton } from "@/components/MegaMixForms";
 import { requireWorkspace } from "@/lib/auth";
@@ -64,15 +64,8 @@ export default async function MegaMixesPage({ searchParams }: { searchParams: Pr
     <MixLibraryShell selectedMixId={selected?.id ?? (creating ? "new" : undefined)} explicitSelection={Boolean(params.megaMix || creating)} back={back}>
       <aside className="mix-library-directory" aria-label="Mega-Mix library">
         {back}
-        <header className="mix-directory-header"><h1>Mixes</h1><div className="mix-directory-actions">
-          <BrandTermsHelp />
-          {!impersonation && <Link className="icon-button" href="/mixes/mega?new=1" aria-label="Create a Mega-Mix" title="Create a Mega-Mix"><AppIcon name="plus" /></Link>}
-          {!impersonation && <Sheet trigger={<button className="icon-button" type="button" aria-label="Import a Mix or Mega-Mix file" title="Import a file"><AppIcon name="import" /></button>} title="Import a file" description="Add a Mix or Mega-Mix that you or someone else exported.">
-            <ImportFileForm />
-          </Sheet>}
-        </div></header>
-        <nav className="mix-library-tabs" aria-label="Mix collection"><Link href="/mixes"><AppIcon name="mixes" />My Mixes</Link><Link href="/mixes/mega" aria-current="page"><AppIcon name="journey" />Mega-Mixes</Link><Link href="/marketplace"><AppIcon name="store" />Marketplace</Link></nav>
-        <Link className="mix-clear-filters" href="/templates/journeys"><AppIcon name="journey" />Add a ready-made Mega-Mix</Link>
+        <MixLibraryHeader current="mega" quiet={!pipelines.length} add={[{ href: "/templates/journeys", icon: "journey", label: "Add a ready-made Mega-Mix" }, ...(impersonation ? [] : [{ href: "/mixes/mega?new=1", icon: "edit" as const, label: "Create a Mega-Mix" }])]}
+          addExtra={!impersonation && <details className="workflow-options"><summary>Import a file</summary><p className="muted-copy">Add a Mix or Mega-Mix that you or someone else exported.</p><ImportFileForm /></details>} />
         <div className="mix-directory-search"><form className="mix-library-search" action="/mixes/mega" key={q}>
           <button className="icon-button" type="submit" aria-label="Search Mega-Mixes"><AppIcon name="search" /></button><label className="sr-only" htmlFor="mega-mix-search">Search Mega-Mixes</label><input id="mega-mix-search" name="q" type="search" defaultValue={q} placeholder="Search Mega-Mixes" />
         </form></div>

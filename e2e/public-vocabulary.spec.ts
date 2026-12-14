@@ -35,7 +35,9 @@ for (const theme of themes) {
           await test.step(`${route} ${signedIn ? "signed in" : "signed out"} ${width}`, async () => {
             await page.goto(route);
             const header = page.locator(".public-header");
-            await expect(header.getByRole("link", { name: "Join the waitlist", exact: true })).toBeVisible();
+            // On a phone, the homepage and profession pages ask for the demo first: their waitlist link sits under it (JITM-06 §2.37).
+            const join = width === 375 && landingRoutes.includes(route) ? page.locator("main .hero") : header;
+            await expect(join.getByRole("link", { name: /^Join the waitlist/ }).first()).toBeVisible();
             const menu = header.locator(".public-mobile-menu > summary");
             // Use the native summary's keyboard path in desktop and touch Chromium.
             if (width === 375) { await menu.focus(); await page.keyboard.press("Enter"); }

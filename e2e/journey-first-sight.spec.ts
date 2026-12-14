@@ -4,6 +4,7 @@ import { prisma } from "../src/lib/prisma";
 import { installMegaMix } from "../src/lib/mega-mix-service";
 import { processWorkflowInstance, startWorkflowInstance } from "../src/lib/mix-workflow";
 import { textBelowFloor } from "./text-floor";
+import { openMapOptions, openMixes } from "./journey-panes";
 
 // Journey is readable at first sight, and pages say where you are (JITM-UXA-10; JITM-10 §2.2, §2.22; JITM-07 §2.20).
 test.skip(!/^postgres(?:ql)?:\/\/[^@]*@(?:localhost|127\.0\.0\.1):\d+\/jitm_design_/.test(process.env.DATABASE_URL ?? ""), "Requires isolated local fixtures.");
@@ -80,6 +81,9 @@ for (const [width, height] of [[1440, 900], [375, 812]] as const) {
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
       await openJourney(page, width, height);
+      await openMixes(page);
+      // On a phone the counts, views and Journey numbers wait behind Options; open it so their text is measured too.
+      if (width < 768) await openMapOptions(page);
       for (const view of ["Map", "List"] as const) {
         await showAs(page, view).click();
         await expect(showAs(page, view)).toHaveAttribute("aria-pressed", "true");

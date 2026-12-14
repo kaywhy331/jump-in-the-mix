@@ -12,7 +12,7 @@ describe("Help and support boundaries", () => {
     expect(nav.split("const accountLinks")[1]).toContain('href: "/help", label: "Help"');
     expect(links).not.toContain('href: "/help", label: "Help"');
     expect(links).toContain('href: "/more", label: "More"');
-    expect(more).toContain('["/help", "Help"');
+    expect(more).toContain('<SettingsRow href="/help" icon="help" title="Help"');
     expect(help).toContain("<SupportFaq />");
     expect(help).toContain('id="contact-support"');
     expect(help).toContain("<SupportContact initiallyOpen={Boolean(query.error)}>");

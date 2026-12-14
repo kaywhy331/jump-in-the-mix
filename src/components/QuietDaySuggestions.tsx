@@ -52,7 +52,7 @@ export function QuietDaySuggestions({ initial, canResolve = true, compact = fals
   return <section className={`quiet-day-suggestions${compact ? " compact" : ""}`} aria-label="Quiet-day check-ins">
     <div className="section-label"><h2>{compact ? "Quiet-day check-ins" : "Just saying hello"}</h2><span>{data.total}</span></div>
     {data.enabled ? <p className="muted-copy">After {data.days} quiet days. A suggestion to reconnect; nobody changes stage.</p> : <p>Turn on quiet-day check-ins and choose an interval in your preferences.</p>}
-    {!compact && <p><Link href="/account/preferences#quiet-days">Check-in preferences</Link></p>}
+    {!compact && <p><Link href="/account/preferences/quiet-days">Check-in preferences</Link></p>}
     {data.enabled && <>
       {!compact && <label className="field quiet-day-search"><span className="sr-only">Search quiet-day check-ins</span><input type="search" value={query} maxLength={160} placeholder="Find someone" onChange={event => { setQuery(event.target.value); setPage(1); }} /></label>}
       <p ref={status} tabIndex={-1} role="status" className={notice ? "notice success" : "sr-only"}>{notice || (loading ? "Updating check-ins…" : "")}</p>

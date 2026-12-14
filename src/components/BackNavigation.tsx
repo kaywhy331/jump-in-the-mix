@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { allowFormNavigation } from "@/lib/form-navigation";
 import { useSwipe } from "@/lib/gestures/useSwipe";
 import {
-  BACK_CONTROL, arrived, beforePopState, browserMayHaveAnimated, edgeBackActive, goBack, goesBack, installedIosApp,
+  BACK_CONTROL, appShell, arrived, beforePopState, browserMayHaveAnimated, edgeBackActive, goBack, goesBack, installedIosApp,
   navigationApi, nextArrival, previousEntry, restoreScroll, shownBackControl, slide, slideFor, slides, takeOwnBack, wait
 } from "@/lib/back-navigation";
 
@@ -130,7 +130,7 @@ export function BackNavigation() {
   // and only while the page shows its Back control, whose return the swipe makes: back through history when the
   // control goes back (`goesBack`), as its click does, otherwise by activating the control itself. History alone never enables it.
   // The touch may land anywhere down the edge, on a short page or beside the rail; the page alone follows the finger.
-  useSwipe({ get current() { return document.querySelector<HTMLElement>(".app-shell"); } }, {
+  useSwipe({ get current() { return appShell(); } }, {
     axis: "x",
     direction: 1,
     fromLeftEdge: true,

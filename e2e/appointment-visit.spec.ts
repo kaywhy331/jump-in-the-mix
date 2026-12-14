@@ -34,7 +34,11 @@ test.afterAll(async () => {
 });
 
 async function ready(page: Page) { await expect(page.locator("[data-browser-scope]")).not.toHaveAttribute("inert", "", { timeout: 60_000 }); }
-async function audit(page: Page) { expect((await axeInPage(page).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]); }
+async function audit(page: Page) {
+  // The sticky Save bar covers part of a row anywhere but at the end of the form, and which row depends on the last scroll.
+  await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+  expect((await axeInPage(page).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
+}
 // The optional link, reminder details and overlap choice sit under the form's "More event details" disclosure.
 async function moreDetails(form: Locator) { const more = form.locator("details.calendar-extra-details"); if (!await more.evaluate(element => (element as HTMLDetailsElement).open)) await more.locator(":scope > summary").click(); }
 // An agenda event keeps its plan, hold and outcome controls under "Event details and actions".

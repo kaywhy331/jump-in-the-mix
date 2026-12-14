@@ -121,7 +121,7 @@ test("narrow journey controls and wide preference fields stay aligned", async ({
   await expect(search.getByRole("button", { name: "Search", exact: true })).toBeInViewport();
   expect((await search.boundingBox())!.width).toBeLessThanOrEqual(320);
   await page.setViewportSize({ width: 3840, height: 1100 });
-  await page.goto("/account/preferences");
+  await page.goto("/account/preferences/profile");
   const name = page.getByLabel("Display name", { exact: true });
   const locale = page.getByRole("combobox", { name: "Locale", exact: true });
   const original = await name.inputValue();

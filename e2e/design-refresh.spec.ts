@@ -3,6 +3,7 @@ import { axeInPage } from "./axe-in-page";
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { prisma } from "../src/lib/prisma";
 import { createPendingJumpFixture, removePendingJumpFixture } from "./pending-jump-fixture";
+import { openMixPane } from "./mix-panes";
 
 // These regressions mutate only synthetic records in a loopback database.
 const localDatabase = /^postgres(?:ql)?:\/\/[^@]+@(127\.0\.0\.1|localhost)(:|\/)/.test(process.env.DATABASE_URL ?? "");
@@ -25,18 +26,6 @@ async function hitTarget(locator: Locator) {
     const r = element.getBoundingClientRect();
     return [[r.left + 8, r.top + 8], [r.right - 8, r.top + 8], [r.left + 8, r.bottom - 8], [r.right - 8, r.bottom - 8], [r.x + r.width / 2, r.y + r.height / 2]].every(([x, y]) => element.contains(document.elementFromPoint(x, y)));
   })).toBe(true);
-}
-
-// The ready-made page streams in after the app shell is ready, and each new selection or page resets the phone
-// pane on its first render; a tap before React attaches to the pane button is replayed and then undone by that
-// reset. Choose a pane only once its button is hydrated and a frame has passed for its effects.
-async function choosePane(page: Page, name: "Mixes" | "Details") {
-  if ((page.viewportSize()?.width ?? 1200) >= 1200) return; // From 1200 px every pane is shown side by side.
-  const button = page.getByRole("navigation", { name: "Mix workspace panels", exact: true }).getByRole("button", { name, exact: true });
-  await expect.poll(() => button.evaluate(element => Object.keys(element).some(key => key.startsWith("__reactProps")))).toBe(true);
-  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-  await button.click();
-  await expect(button).toHaveAttribute("aria-pressed", "true");
 }
 
 async function checkModal(page: Page, trigger: Locator, confirmation: string) {
@@ -124,9 +113,9 @@ test("library selection preserves filters and keyboard tools stay accessible", a
   await expect(page.getByRole("region", { name: "Selected ready-made Mix" })).toContainText("Check in");
   await expect(page).toHaveURL(/category=New\+customers/);
   await expect(page).toHaveURL(new RegExp(`mix=${templateId}-0`));
-  // On a phone, choosing a Mix shows its Beats pane; the library tools are under the Mixes pane.
+  // On a phone, choosing a Mix shows its Beats; the library tools are with the list.
   await expect(page.locator("[data-browser-scope]")).not.toHaveAttribute("inert", "");
-  await choosePane(page, "Mixes");
+  await openMixPane(page, "Mixes");
   const filter = page.getByRole("button", { name: "Filter ready-made Mixes", exact: true });
   await filter.focus(); await page.keyboard.press("Enter");
   const goals = await page.getByLabel("Filter by goal").locator("option").allTextContents();
@@ -144,7 +133,7 @@ test("library selection preserves filters and keyboard tools stay accessible", a
   await expect(page).toHaveURL(/q=Question-led\+discovery|q=Question-led%20discovery/, { timeout: 60_000 });
   // The search loads a new page, which opens on the library pane; a phone shows the chosen Mix's details under Details.
   await expect(page.locator("[data-browser-scope]")).not.toHaveAttribute("inert", "");
-  await choosePane(page, "Details");
+  await openMixPane(page, "Details");
   await expect(page.getByRole("complementary", { name: "Ready-made Mix details" })).toContainText("Question-led discovery");
 });
 
@@ -166,7 +155,7 @@ test("collapsed contact details retain address identity and notes on save", asyn
   // Keep the click point visible while the disclosure's lower edge overlaps
   // Save. Focus must not scroll the target away between pointerdown and click.
   const edge = await disclosure.locator("summary").evaluate(element => {
-    const footer = element.closest("form")!.querySelector(".sticky-form-actions")!;
+    const footer = element.closest("form")!.querySelector(".save-bar")!;
     window.scrollBy({ top: element.getBoundingClientRect().bottom - footer.getBoundingClientRect().top - 2, behavior: "instant" });
     const bounds = element.getBoundingClientRect();
     return { bottom: bounds.bottom, footerTop: footer.getBoundingClientRect().top,
@@ -273,7 +262,8 @@ test("tablet contact controls stay reachable and dark settings hover stays reada
         return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === element;
       })).toBe(true);
     }
-    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    // At the end of the page the fixed Save covers nothing, so a half-covered row is not read as a small target.
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
     expect((await axeInPage(page).withRules(["target-size"]).analyze()).violations).toEqual([]);
   }
   await page.emulateMedia({ colorScheme: "dark" });

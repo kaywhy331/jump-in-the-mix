@@ -32,7 +32,8 @@ describe("design-system accessibility preferences", () => {
 
   it("defines canonical tokens and operating-system accessibility modes", () => {
     const css = read("src/styles/base.css");
-    for (const token of ["--font-size-sm", "--line-height-body", "--z-modal", "--motion-fast", "--status-danger-bg"]) expect(css).toContain(token);
+    expect(read("src/styles/design-tokens.css")).toContain("--type-support: .875rem");
+    for (const token of ["--line-height-body", "--z-modal", "--motion-fast", "--status-danger-bg"]) expect(css).toContain(token);
     expect(css).toContain("prefers-reduced-motion: reduce");
     expect(css).toContain("prefers-contrast: more");
     expect(css).toContain("forced-colors: active");

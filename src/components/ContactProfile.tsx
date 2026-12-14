@@ -18,6 +18,7 @@ import { ContactsBackLink } from "@/components/ContactsBackLink";
 import { FormSubmitButton } from "@/components/FormSubmitButton";
 import { Notice } from "@/components/Notice";
 import { PreparationNotice } from "@/components/PreparationNotice";
+import { ResultCard } from "@/components/ResultCard";
 import { ReviewRequestButton } from "@/components/ReviewRequestButton";
 import { Sheet } from "@/components/Sheet";
 import { UrlErrorNotice } from "@/components/UrlErrorNotice";
@@ -159,11 +160,12 @@ export async function ContactProfile({ contactId, query = {}, embedded = false, 
   const noMixChoice = mixStatus === "no-mix" || mixStatus === "no-mix-needed" ? <form action={setNoMixNeededAction} className="form-stack contact-no-mix-form" data-closes-menu><input type="hidden" name="contactIds" value={contact.id} /><input type="hidden" name="returnTo" value={returnTo} />{mixStatus === "no-mix" ? <><p className="muted-copy">Doesn’t need follow-ups from a Mix, such as a supplier? Confirm it so they leave the No Mix list. It clears itself if they join a Mix later.</p><button className="button" type="submit" disabled={Boolean(impersonation)}>Mark No Mix needed</button></> : <><input type="hidden" name="intent" value="clear" /><p className="muted-copy">You confirmed that {contact.displayName} needs no Mix.</p><button className="button" type="submit" disabled={Boolean(impersonation)}>Remove No Mix needed</button></>}</form> : null;
   // One way to put this person in a Mix (CON-17): "Add to a Mix" at the end of the Mixes section, and the No Mix
   // chip, which opens the same choices. Nothing is preselected, so a Mix starts only when the owner names it.
+  const planHref = `/contacts?intent=one-time-jump&people=${encodeURIComponent(contact.id)}&q=${encodeURIComponent(contact.displayName)}`;
   const mixChoices = <ClosesOnSubmit>
     <p>Choose a Mix, or schedule a one-time follow-up.</p>
     {plans.length > 0 && !state.doNotContact && <form action={assignMixToContactAction} className="form-stack" data-closes-menu><input type="hidden" name="contactId" value={contact.id} /><label className="field"><span>Choose a Mix</span><select name="mixId" required defaultValue=""><option value="" disabled>Choose a Mix</option>{plans.map(plan => <option value={plan.id} key={plan.id}>{plan.name}</option>)}</select></label>{startDateField}<button className="button primary" disabled={Boolean(impersonation)} type="submit">Add to the Mix</button></form>}
     {plans.length === 0 && <p>Create a Mix first. <Link href="/mixes">Go to Mixes</Link></p>}
-    {!state.doNotContact && <Link className="button" href={`/contacts?intent=one-time-jump&people=${encodeURIComponent(contact.id)}&q=${encodeURIComponent(contact.displayName)}`}>Schedule a one-time follow-up</Link>}
+    {!state.doNotContact && <Link className="button" href={planHref}>Schedule a one-time follow-up</Link>}
     {state.doNotContact && <p>Do not contact is on. Turn it off under More options beside their name before adding them to a Mix.</p>}
     {noMixChoice}
   </ClosesOnSubmit>;
@@ -184,7 +186,6 @@ export async function ContactProfile({ contactId, query = {}, embedded = false, 
   return (
     <div className={`page contact-detail-page${embedded ? " contact-profile-embedded" : ""}`}>
       <ContactAnchorReveal contactId={contact.id} />
-      {query.created && <Notice type="success">Contact added.{query.followUpScheduled && nextFollowUp && <> Their first follow-up is on Today for {formatDateTime(nextFollowUp.scheduledAt, displayPreferences)}.</>}{query.mixKept && <> They were already in the Mix you chose, so it didn’t start a second time.</>}</Notice>}
       {query.updated && <Notice type="success">Contact updated.</Notice>}
       {query.inlineUpdated && <Notice type="success">Contact saved.</Notice>}
       {query.stateUpdated && <Notice type="success">Saved.</Notice>}
@@ -236,6 +237,12 @@ export async function ContactProfile({ contactId, query = {}, embedded = false, 
         {(state.doNotContact || !primaryPhone || !primaryEmail) && <p className="contact-quick-action-hint">{state.doNotContact ? "Do not contact is on, so Text, Email and Call are off." : !primaryPhone && !primaryEmail ? "Add a phone number or email in Details to reach them." : !primaryPhone ? "Add a phone number in Details to text or call." : "Add an email address in Details to email."}</p>}
       </header>
 
+      {/* What saving just did, and the one next step it leaves open (JITM-08 §2.51). */}
+      {query.created && <ResultCard id="contact-created" title={`${contact.firstName || contact.displayName} is saved`} items={[
+        ...(nextFollowUp ? [{ id: "next", icon: "calendar" as const, title: query.followUpScheduled ? "First follow-up" : "Next follow-up", detail: `${formatDateTime(nextFollowUp.scheduledAt, displayPreferences)}, on Today` }] : []),
+        ...(query.mixKept ? [{ id: "kept", icon: "mixes" as const, title: "Already in the Mix you chose", detail: "It didn’t start a second time." }] : [])
+      ]}>{!nextFollowUp && preparation.state === "ready" && !state.doNotContact && <Link className="button primary" href={planHref}>Plan a follow-up</Link>}</ResultCard>}
+
         {/* Lasting context stays beside the work, with three lines visible before expansion. */}
         <section className="contact-notes" aria-labelledby="contact-notes-heading">
           <div className="contact-section-heading"><h2 id="contact-notes-heading">Notes to remember</h2><Link className="contact-inline-action" href={`/contacts/${contact.id}/edit#contact-notes`} aria-label={contact.publicNotes || contact.privateNotes ? "Edit notes to remember" : "Add notes to remember"}><AppIcon name="edit" />{contact.publicNotes || contact.privateNotes ? "Edit" : "Add"}</Link></div>
@@ -243,7 +250,8 @@ export async function ContactProfile({ contactId, query = {}, embedded = false, 
           {contact.privateNotes && <div className="private-note"><strong>Private</strong><ClampedText className="note-copy" text={contact.privateNotes} what="private notes" /></div>}
         </section>
 
-      <NextActionSummary projection={nextActions} displayPreferences={displayPreferences} restricted={state.doNotContact} retryHref={`/contacts/${contact.id}`} sequenceJumpId={nextFollowUp?.id}>
+      {/* Right after saving, the card above already says nothing is planned; anything else waiting still shows here. */}
+      {!(query.created && !nextFollowUp && nextActions.state === "ready" && !nextActions.items.length) && <NextActionSummary projection={nextActions} displayPreferences={displayPreferences} restricted={state.doNotContact} retryHref={`/contacts/${contact.id}`} sequenceJumpId={nextFollowUp?.id}>
         {nextFollowUp && nextFollowUp.mix.source !== "ONE_TIME" && <><span className="next-action-sequence-label">Beat {currentBeat} of {sequenceSteps.length}</span>
           <ol className="contact-beat-track" aria-label={`Beats in ${nextFollowUp.mix.name}`}>{sequenceSteps.map(step => {
             const beat = sequence.find(item => item.mixStepId === step.id);
@@ -251,7 +259,7 @@ export async function ContactProfile({ contactId, query = {}, embedded = false, 
             return <li key={step.id} className={current ? "is-current" : beat?.status === "DONE" ? "is-complete" : "is-upcoming"} aria-current={current ? "step" : undefined}>{beat ? <Link href={`/jumps?jump=${encodeURIComponent(beat.id)}&range=all`} aria-label={`${current ? "Current Beat" : beat.status === "DONE" ? "Completed Beat" : beat.status === "SKIPPED" ? "Skipped Beat" : "Upcoming Beat"}, ${formatDate(beat.scheduledAt, displayPreferences)}`}><i aria-hidden="true" /><time dateTime={beat.scheduledAt.toISOString()}>{shortDate(beat.scheduledAt)}</time></Link> : <span><i aria-hidden="true" /><small aria-label="Date unavailable" title="No date available for this Beat">—</small></span>}</li>;
           })}</ol>
         </>}
-      </NextActionSummary>
+      </NextActionSummary>}
       {nextMeeting && meetingLink && <Link className="contact-next-meeting" href={meetingLink}><AppIcon name="calendar" /><span>Meeting · <time dateTime={nextMeeting.startsAt.toISOString()}>{formatDateTime(nextMeeting.startsAt, displayPreferences)}</time> · <strong>{nextMeeting.title}</strong></span></Link>}
       <PreparationNotice key={contact.id} initial={preparation} contactId={contact.id} canRetry={!impersonation} />
       <ContactMixes contactId={contact.id} contactName={contact.displayName} rows={mixRowsView} unavailable={mixRows === null} displayPreferences={displayPreferences} viewOnly={Boolean(impersonation)} addControl={addToMix} nextActions={nextActions} />

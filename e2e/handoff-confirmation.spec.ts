@@ -179,13 +179,10 @@ for (const state of ["waiting", "unavailable"] as const) {
   });
 }
 
-test("each unavailable channel has its own reason without a warning about an unselected option", async ({ page }) => {
+test("a channel this person cannot receive is not offered", async ({ page }) => {
   await open(page);
-  const email = review(page).getByRole("button", { name: "Email", exact: true });
-  await expect(email).toBeDisabled();
-  await expect(email).toHaveAccessibleDescription("Needs an email address. Add email");
-  await expect(review(page).locator(".channel-missing")).toHaveCount(0);
-  await expect(review(page).getByRole("link", { name: "Add email", exact: true })).toBeVisible();
+  await expect(review(page).getByRole("button", { name: "Email", exact: true })).toHaveCount(0);
+  await expect(review(page).getByText("Needs an email address", { exact: false })).toHaveCount(0);
   await expect(review(page).locator(".review-action-bar .editable-follow-up-actions .review-outcome-actions")).toBeVisible();
 });
 
