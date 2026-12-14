@@ -107,6 +107,8 @@ for (const theme of ["light", "dark"] as const) {
     const paint = await thumb.evaluate(element => ({ border: getComputedStyle(element).borderTopColor, track: getComputedStyle(element.parentElement!).backgroundColor }));
     expect(paint.border).not.toBe(paint.track);
     const thumbOffset = () => thumb.evaluate(element => element.getBoundingClientRect().x - element.parentElement!.getBoundingClientRect().x);
+    // On a busy machine the knob can still be sliding to the device's side when the page is ready.
+    await thumb.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)).then(() => {}));
     const before = await thumbOffset();
     await page.screenshot({ path: testInfo.outputPath(`settings-system-${theme}.png`), fullPage: true });
     await page.keyboard.press("Tab");

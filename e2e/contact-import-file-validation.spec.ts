@@ -307,11 +307,11 @@ for (const theme of ["light", "dark"] as const) {
       await expect(details).toHaveJSProperty("open", false);
       for (const state of ["closed", "already-open", "reopened"]) {
         if (state === "reopened") {
-          // The page learns of the close from the toggle event, a task after the panel shuts.
-          const toggled = details.evaluate(element => new Promise<void>(resolve => element.addEventListener("toggle", () => setTimeout(resolve), { once: true })));
+          // The page learns of the close from the toggle event, a task after the panel shuts. Listen first, then press.
+          await details.evaluate(element => { (window as Window & { toggled?: Promise<void> }).toggled = new Promise(resolve => element.addEventListener("toggle", () => setTimeout(resolve), { once: true })); });
           await details.locator("summary").press("Enter");
           await expect(details).toHaveJSProperty("open", false);
-          await toggled;
+          await page.evaluate(() => (window as Window & { toggled?: Promise<void> }).toggled);
         }
         // Focus first so Playwright's keyboard activation cannot add its own scroll during sampling.
         await button.focus();
