@@ -7,7 +7,7 @@ import { AppIcon, type AppIconName } from "@/components/AppIcon";
 import { SkeletonRows } from "@/components/PageSkeleton";
 import { NAV_LINKS } from "@/lib/app-navigation";
 import { loadingPage } from "@/lib/page-loading";
-import { watchUnguardedChanges } from "@/lib/form-navigation";
+import { watchUnguardedForms } from "@/lib/form-navigation";
 import { revealObscuredFocus } from "@/lib/focus-visibility";
 
 const AccountScope = createContext<string | null>(null);
@@ -80,8 +80,8 @@ export function BrowserAccountBoundary({ scope, children }: { scope: string; chi
 
   useEffect(() => { setStandalone(window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true); }, []);
 
-  // The page shows as soon as this boundary is ready, which can be before a form's own guard has loaded.
-  useEffect(() => watchUnguardedChanges(), []);
+  // The page shows as soon as this boundary is ready, which can be before a form's own code has arrived.
+  useEffect(() => watchUnguardedForms(), []);
 
   // Each new state, and each finished check in place, moves the focus to the heading. Mid-check it stays on the control used.
   useEffect(() => { if (state !== "ready") present(!rechecking); }, [state, rechecking, present]);

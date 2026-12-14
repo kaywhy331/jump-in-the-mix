@@ -10,6 +10,7 @@ import { SchedulePreview } from "@/components/SchedulePreview";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useAudiencePreview } from "@/components/useAudiencePreview";
 import { FormGuard } from "@/components/FormGuard";
+import { fieldsChangedEarly } from "@/lib/form-navigation";
 import styles from "@/components/MixEditor.module.css";
 import { TimezonePicker } from "@/components/TimezonePicker";
 import { planGoalLabel } from "@/lib/business-taxonomy";
@@ -159,7 +160,8 @@ export function MixEditor({
     if (!formRef.current) return;
     const data = new FormData(formRef.current);
     const fields = new Map([...new Set(data.keys())].filter(key => key !== "activationConfirmed").map(key => [key, JSON.stringify(data.getAll(key))]));
-    if (!initialFields.current) { initialFields.current = fields; return; }
+    // A field changed before this code arrived has no starting value here, so it counts as changed.
+    if (!initialFields.current) { for (const name of fieldsChangedEarly(formRef.current)) fields.delete(name); initialFields.current = fields; return; }
     const changed = [...new Set([...initialFields.current.keys(), ...fields.keys()])].filter(key => initialFields.current?.get(key) !== fields.get(key)).sort();
     setChangedFields(previous => JSON.stringify(previous) === JSON.stringify(changed) ? previous : changed);
   };

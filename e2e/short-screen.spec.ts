@@ -122,10 +122,10 @@ async function closeSheetByKeyboard(dialog: Locator, trigger: Locator, key: stri
 async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
 }
-async function orientation(page: Page, expectedTitle?: string) {
+async function orientation(page: Page) {
   const heading = page.getByRole("heading", { level: 1 });
   await expect(heading).toHaveCount(1);
-  await expect(page).toHaveTitle(`${expectedTitle ?? await heading.innerText()} | Jump in the Mix`);
+  await expect(page).toHaveTitle(`${await heading.innerText()} | Jump in the Mix`);
   const skip = page.getByRole("link", { name: "Skip to content", exact: true });
   await skip.focus(); await page.keyboard.press("Enter");
   await expect(page.getByRole("main")).toBeFocused();
@@ -351,10 +351,8 @@ test("Add contact keeps fields and navigation reachable without losing entries o
   await page.goto("/contacts/new");
   await expect(page.locator("[data-browser-scope]")).not.toHaveAttribute("inert", "");
   const name = page.getByRole("textbox", { name: "First name", exact: true });
-  // Existing route wording differs: title "Add contact", H1 "Add a contact".
-  // This responsive patch preserves both; the discrepancy remains in its review.
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Add a contact");
-  await orientation(page, "Add contact");
+  await orientation(page);
   await name.fill("Synthetic short screen contact");
   for (const theme of ["light", "dark"] as const) for (const size of sizes) {
     await applyRenderedTheme(page, theme, size);
