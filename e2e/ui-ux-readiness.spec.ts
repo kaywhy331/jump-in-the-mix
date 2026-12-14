@@ -102,6 +102,23 @@ test.describe("with the form's own code held back", () => {
     await expect(page).toHaveURL(/saved=services/);
   });
 
+  test("typing on after a Save pressed too early keeps the text and sends nothing", async ({ page }) => {
+    const service = page.locator("main form input:visible").first();
+    await page.goto("/settings/business/services");
+    const original = await service.inputValue();
+    await changeEarly(page, "/settings/business/services", async () => {
+      await service.fill(`${original} one`);
+      await page.getByRole("button", { name: "Save services", exact: true }).click();
+      await service.press("End"); await page.keyboard.type(" two");
+    });
+    await expect(unsaved(page)).toBeVisible();
+    await expect(service).toHaveValue(`${original} one two`);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    page.once("dialog", dialog => dialog.accept());
+    await page.goto("/settings/business/services");
+    await expect(service).toHaveValue(original);
+  });
+
   test("a setting changed meanwhile reaches the form", async ({ page }) => {
     await changeEarly(page, "/settings/new-contacts", () => page.getByRole("radio", { name: /^Add them to a Mix automatically/ }).check());
     await expect(unsaved(page)).toBeVisible();

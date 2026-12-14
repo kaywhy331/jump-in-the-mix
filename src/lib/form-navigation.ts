@@ -8,10 +8,15 @@ const savedEarly = new WeakMap<HTMLFormElement, HTMLElement | null>();
 
 /** Note what happens in a form while its guard is still on its way. Returns the function that stops it. */
 export function watchUnguardedForms(): () => void {
-  const change = ({ target }: Event) => {
-    const form = (target as Partial<HTMLInputElement> | null)?.form;
+  const change = (event: Event) => {
+    const field = event.target as HTMLInputElement, { form } = field;
     if (!form) return;
-    if (guarded.has(form)) changedEarly.delete(target as Element); else changedEarly.add(target as Element);
+    // A save pressed before this change did not ask for it.
+    savedEarly.delete(form);
+    if (!guarded.has(form)) { changedEarly.add(field); return; }
+    // The form's own code hears this one, so nothing is left to report for the field, or for another choice of its question.
+    changedEarly.delete(field);
+    if (field.type === "radio") for (const other of form.elements) if ((other as HTMLInputElement).name === field.name) changedEarly.delete(other);
   };
   // Sent now, a save would carry what the page came with instead of what it shows, so it waits for the form's code.
   const save = (event: SubmitEvent) => {
@@ -31,9 +36,11 @@ export function startGuarding(form: HTMLFormElement): boolean {
   // After React's current work, so that each handler sees what the one before it saved. A field changed again by then has
   // left the list: its new value was heard.
   if (early.length || savedEarly.has(form)) setTimeout(() => {
-    for (const { field, report } of early) if (changedEarly.delete(field) && field.isConnected) report();
     const button = savedEarly.get(form);
-    if (savedEarly.delete(form) && form.isConnected) setTimeout(() => form.requestSubmit(button?.isConnected ? button : null));
+    for (const { field, report } of early) if (changedEarly.delete(field) && field.isConnected) report();
+    if (button === undefined) return;
+    savedEarly.set(form, button);
+    setTimeout(() => { if (savedEarly.delete(form) && form.isConnected) form.requestSubmit(button?.isConnected ? button : null); });
   });
   return early.length > 0;
 }
