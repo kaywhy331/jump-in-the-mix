@@ -58,6 +58,9 @@ export function StarterPreview({ reason, businessType, scenarioId, details, firs
     <h2>{person ? `${person}’s first follow-up` : "Their first follow-up"}</h2>
     {failed === key ? <p id="starter-preview-status" role="alert">The preview is unavailable. <button type="button" className="text-button" onClick={() => { setFailed(""); setRetry(value => value + 1); }}>Retry preview</button></p> : !preview || !first ? <p id="starter-preview-status" role="status">Preparing the preview…</p> : <>
       <h3>{preview.title}</h3>
+      {scenarioId && <p className="onboarding-preview-note">{later.length
+        ? `This Mix schedules ${preview.steps.length} follow-ups. Review the dates below.`
+        : "This schedules one follow-up. The other demo steps stay in the example."}</p>}
       <p className="onboarding-preview-when">{CHANNEL_LABEL[first.channel] ?? "Call"}<When at={dated ? first.at : null} timezone={timezone} locale={locale} /></p>
       {!dated && <p id="starter-preview-status" className="onboarding-preview-note" role="status">Updating the dates…</p>}
       {first.subject && <p className="onboarding-preview-subject">Subject: <Message source={first.subject} details={details} /></p>}

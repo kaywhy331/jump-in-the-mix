@@ -83,6 +83,48 @@ test("Today demo hands off straight to the native app, then asks for the outcome
 });
 
 const MARKER = "[DEMO — preview]";
+test("practice distinguishes handoff, QR and waitlist requests on every profession page", async ({ page }) => {
+  test.setTimeout(120_000);
+  await guardNativeLinks(page, { blockClipboard: true });
+  await page.addInitScript(() => {
+    const events: unknown[] = [];
+    Object.defineProperty(window, "practiceEvents", { value: events });
+    window.addEventListener("jitm:conversion", event => events.push((event as CustomEvent).detail));
+    document.addEventListener("click", event => {
+      if (event.target instanceof Element && event.target.closest('#sample a[href^="/waitlist"]')) event.preventDefault();
+    }, true);
+  });
+  for (const { slug, id } of MARKETING_SCENARIOS) {
+    await page.goto(`/for/${slug}`);
+    const demo = page.locator("#sample");
+    await expect(demo).toHaveAttribute("aria-busy", "false");
+    const draft = demo.locator("textarea:visible");
+    await draft.fill("Private example for a client");
+    await demo.getByRole("button", { name: "Copy example" }).click();
+    const fallback = demo.getByLabel("Select and copy this example");
+    await expect(fallback).toBeFocused();
+    await expect(fallback).toHaveValue(`${MARKER}\n\nPrivate example for a client`);
+    const expected: string[] = [];
+    for (const beat of DEMO_BEATS) {
+      await demo.locator(`[data-demo-beat="${beat.channel}"]`).click();
+      const href = await handOff(page, beat.channel, beat.action);
+      expected.push(href ? "handoff_requested" : "qr_requested");
+      await demo.getByRole("button", { name: beat.channel === "phone" ? "Connected" : "Sent", exact: true }).click();
+      if (beat.channel === "text") {
+        const join = demo.getByRole("link", { name: "Join the waitlist" });
+        await expect(join).toHaveAttribute("href", new RegExp(`^/waitlist\\?scenario=${id}~`));
+        await join.click();
+      }
+    }
+    const events = await page.evaluate(() => (window as Window & { practiceEvents?: Record<string, unknown>[] }).practiceEvents ?? []);
+    expect(events.filter(event => event.name === "signup_start")).toMatchObject([{ placement: "sample", route: slug }]);
+    expect(events.filter(event => event.name === "sample_engaged")).toHaveLength(1);
+    expect(events.filter(event => event.channel)).toMatchObject(DEMO_BEATS.map(({ channel }, i) => ({ channel, name: expected[i], route: slug })));
+    expect(events.every(event => Object.keys(event).every(key => ["name", "placement", "channel", "version", "viewport", "route"].includes(key)))).toBe(true);
+    expect(JSON.stringify(events)).not.toMatch(/Private example|scenario|555|@|~/);
+  }
+});
+
 const open = async (page: Page, channel: string) => {
   const demo = page.locator("#sample");
   await demo.locator(`[data-demo-beat="${channel}"]`).click();

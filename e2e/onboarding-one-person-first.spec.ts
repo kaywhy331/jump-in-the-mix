@@ -42,6 +42,32 @@ async function prepareFirstFollowUp(page: Page, choices: { businessType?: string
   await expect(page.getByRole("region", { name: "Riley’s plan is ready", exact: true })).toBeVisible();
 }
 
+test("the scenario preview accepts a missing email, preserves it through Back and starts once", async ({ page }) => {
+  await account(page, { scenario: "consulting~proposal-sent" });
+  await page.goto("/onboarding");
+  await page.getByLabel("Name", { exact: true }).fill("Riley Example");
+  await setupStep(page, "The follow-up");
+  const preview = page.getByRole("region", { name: "Preview of the first follow-up" });
+  await expect(preview).toContainText("This schedules one follow-up");
+  await expect(preview.locator(".onboarding-preview-when")).toContainText("Email");
+  const email = page.getByRole("textbox", { name: "Email for this follow-up" });
+  await email.fill("riley@example.test");
+  const back = page.getByRole("button", { name: "Back", exact: true });
+  await back.click();
+  await back.click();
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Riley Example");
+  await expect(page.getByRole("textbox", { name: "Email optional" })).toHaveValue("riley@example.test");
+  await setupStep(page, "The follow-up");
+  await expect(email).toHaveCount(0);
+  await page.getByRole("button", { name: "Start Riley’s follow-up" }).click();
+  await expect(page.getByRole("region", { name: "Riley’s plan is ready", exact: true })).toBeVisible();
+  const workspace = await prisma.workspace.findFirstOrThrow({ where: { ownerId: users.at(-1)! } });
+  expect(await prisma.contact.count({ where: { workspaceId: workspace.id } })).toBe(1);
+  const jumps = await prisma.jump.findMany({ where: { workspaceId: workspace.id } });
+  expect(jumps).toHaveLength(1);
+  expect(JSON.stringify(jumps[0].renderedSnapshot)).toContain("Do you have any questions about the proposal?");
+});
+
 /** The first follow-up is sent, so Today shows the day's result with the optional next step (JITM-09 §2.20). */
 async function finishTheDay(page: Page) {
   const workspace = await prisma.workspace.findFirstOrThrow({ where: { ownerId: users.at(-1)! } });
@@ -76,11 +102,20 @@ test.describe("on a slow connection", () => {
     await page.route("**/_next/static/**/*.js*", async route => { await held; await route.continue(); });
     await page.goto("/onboarding", { waitUntil: "commit" });
     const field = page.locator(saved ? 'select[name="contactId"]' : "#contactName"), value = saved?.id ?? "Riley Example";
-    if (saved) await field.selectOption(value); else await field.fill(value);
+    if (saved) await field.selectOption(value);
+    else {
+      await field.fill(value);
+      await page.locator("#contactPhone").fill("+15550100142");
+      await page.locator("#contactEmail").fill("riley@example.test");
+    }
     release();
     await setupStep(page, "Your business");
     await page.getByRole("button", { name: "Back", exact: true }).click();
     await expect(field).toHaveValue(value);
+    if (!saved) {
+      await expect(page.locator("#contactPhone")).toHaveValue("+15550100142");
+      await expect(page.locator("#contactEmail")).toHaveValue("riley@example.test");
+    }
   });
 });
 

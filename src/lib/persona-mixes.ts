@@ -45,7 +45,7 @@ export const PERSONAS: Persona[] = [
       {
         id: "not-ready", label: "Not ready yet", description: "A prospect who is interested but not ready · Reconnect at the timing they asked for.",
         steps: [
-          { title: "Note the timing they gave you", timing: "Immediate", channel: "text", message: "Hi {{First Name}}, it's {{Your Name}}. Really enjoyed talking today. No rush at all—I'll check back in the fall like you suggested. If anything changes before then, I'm a text away." },
+          { title: "Check the timing", timing: "Immediate", channel: "text", message: "Hi {{First Name}}, it’s {{Your Name}}. How is the timing looking for your move? Would you like to talk now or check back another time?" },
           { title: "Check back when you said you would", planned: true, timing: "Agreed month", channel: "text", message: "Hi {{First Name}}—last time we spoke, you were thinking about moving in the fall. Is that still the plan, or has the timing changed?" },
           { title: "Talk it through", timing: "Day 3 after", channel: "phone", message: "• Ask what's changed since the summer\n• Any neighbourhoods on the shortlist?\n• Offer a no-pressure look at two listings\n• Agree the next check-in" }
         ]
@@ -53,7 +53,7 @@ export const PERSONAS: Persona[] = [
       {
         id: "open-house", label: "After the open house", description: "Someone you met at an open house or introduction · Keep the conversation going.",
         steps: [
-          { title: "Thank them the same day", timing: "Immediate", channel: "text", message: "Hi {{First Name}}, {{Your Name}} here—great meeting you at the open house today. If it's useful, I can send over a couple of similar homes nearby. What matters most to you in the next place?" },
+          { title: "Ask about the open house", timing: "Immediate", channel: "text", message: "Hi {{First Name}}, it’s {{Your Name}}. What did you think of the home? Is there anything you’d like to know about it?" },
           { title: "Send something useful", timing: "Day 2", channel: "email", subject: "Two homes like the one you saw", message: "Hi {{First Name}},\n\nThanks again for stopping by on Saturday. Based on what you mentioned, here are two homes worth a look, plus a quick note on what each one would mean for commute and schools.\n\nHappy to set up a viewing whenever suits—no pressure either way.\n\n{{Your Name}}" },
           { title: "Light check-in", timing: "Day 14", channel: "text", message: "Hi {{First Name}}, it's {{Your Name}}. How's the search going? If you'd like, I can keep an eye out for anything new in the areas you liked." }
         ]
@@ -61,7 +61,7 @@ export const PERSONAS: Persona[] = [
       {
         id: "after-closing", label: "After closing", description: "A client who just closed · Stay useful long after the keys are handed over.",
         steps: [
-          { title: "Settling in", timing: "Day 7", channel: "text", message: "Hi {{First Name}}, {{Your Name}} here. How's the first week in the new place? If anything's come up with the house, I'm happy to point you to people I trust." },
+          { title: "Settling in", timing: "Day 7", channel: "text", message: "Hi {{First Name}}, it’s {{Your Name}}. How are you settling in? Is there anything about the new place I can help with?" },
           { title: "Anything you need", timing: "Day 30", channel: "email", subject: "A month in—anything I can help with?", message: "Hi {{First Name}},\n\nA month in already. If you need a recommendation for a painter, electrician or anyone else, just say the word—I keep a short list of people my clients have been happy with.\n\nAnd if you know someone starting their own search, I'd be glad to help them too.\n\n{{Your Name}}" },
           { title: "Closing anniversary", timing: "1 year", channel: "text", message: "Hi {{First Name}}, it's {{Your Name}}. Hard to believe it's been a year since closing. Hope the house has been good to you—happy anniversary!" }
         ]
@@ -83,7 +83,7 @@ export const PERSONAS: Persona[] = [
       {
         id: "proposal-sent", label: "Proposal sent", description: "A prospect reviewing your proposal · Give the decision a next step, at their pace.",
         steps: [
-          { title: "Confirm the review date", timing: "Immediate", channel: "email", subject: "Next steps on the proposal", message: "Hi {{First Name}},\n\nThanks for the conversation today—I’m following up on the proposal we discussed. You mentioned reviewing it with your colleagues this week, so I'll check in after that rather than before. If a question comes up sooner, just reply.\n\n{{Your Name}}" },
+          { title: "Ask about the proposal", timing: "Immediate", channel: "email", subject: "A question about the proposal", message: "Hi {{First Name}},\n\nDo you have any questions about the proposal? When would be a good time to talk it through?\n\n{{Your Name}}" },
           { title: "Check in after the review", planned: true, timing: "Agreed date", channel: "email", subject: "Any questions before you decide?", message: "Hi {{First Name}}—you mentioned reviewing the proposal this week. What questions would be useful to work through before you decide? Happy to clarify the scope or the timing." },
           { title: "Still the right time?", timing: "Day 10 after", channel: "email", subject: "Still the right time?", message: "Hi {{First Name}},\n\nChecking whether the project is still on your calendar. If the timing has changed, no problem at all—just let me know, and I'll check back when it suits you better.\n\n{{Your Name}}" }
         ]
@@ -91,7 +91,7 @@ export const PERSONAS: Persona[] = [
       {
         id: "milestone", label: "Revisit a milestone", description: "A prospect who wants to talk again after a business milestone · Reconnect at the right moment.",
         steps: [
-          { title: "Confirm the plan", timing: "Immediate", channel: "email", subject: "Picking this up once the managers are in place", message: "Hi {{First Name}},\n\nThanks for the conversation today. It makes sense to revisit onboarding once the new managers are in place—I'll reach out then rather than fill your inbox in the meantime.\n\n{{Your Name}}" },
+          { title: "Check the timing", timing: "Immediate", channel: "email", subject: "When would it help to reconnect?", message: "Hi {{First Name}},\n\nHow are things going with your team’s plans? Is this a good time to pick up the conversation, or would later work better?\n\n{{Your Name}}" },
           { title: "Reconnect around the milestone", planned: true, timing: "Agreed date", channel: "email", subject: "Picking up our conversation", message: "Hi {{First Name}}—when we spoke, you wanted to revisit onboarding once the new managers were in place. Has that timing changed, or would it be useful to pick up the conversation?" },
           { title: "Scope the next step", timing: "Day 7 after", channel: "phone", message: "• What's changed since the managers started?\n• Where is onboarding still slow?\n• Offer a short working session, not a proposal\n• Agree who owns the next step" }
         ]
@@ -99,7 +99,7 @@ export const PERSONAS: Persona[] = [
       {
         id: "handover", label: "After the handover", description: "A client whose engagement just ended · Check the process is holding up.",
         steps: [
-          { title: "Three-week check", timing: "Day 21", channel: "email", subject: "How the new intake process is holding up", message: "Hi {{First Name}}—it's been a few weeks since we handed over the new intake process. What's working well, and where is the team still getting stuck?" },
+          { title: "Check in after handover", timing: "Day 21", channel: "email", subject: "Checking in after the handover", message: "Hi {{First Name}},\n\nHow are things going since the handover? Is there anything the team would like to go over again?\n\n{{Your Name}}" },
           { title: "Quarter review", timing: "Day 90", channel: "email", subject: "A quarter in", message: "Hi {{First Name}},\n\nA quarter in—I'd be curious how the process has settled. If it's useful, I can spend half an hour looking at what's drifted and what to leave alone.\n\n{{Your Name}}" },
           { title: "Referral conversation", timing: "Day 100", channel: "phone", message: "• Ask what they'd do differently next time\n• Is there another team facing the same problem?\n• Ask for one introduction, not a testimonial" }
         ]
@@ -107,7 +107,7 @@ export const PERSONAS: Persona[] = [
       {
         id: "went-quiet", label: "Went quiet", description: "Someone who already understands what you do · A reason to reconnect, not a pitch.",
         steps: [
-          { title: "Share something useful", timing: "Immediate", channel: "email", subject: "Thought of you", message: "Hi {{First Name}},\n\nSaw this and thought of the conversation we had about handoffs between teams—no reply needed, just thought it was worth passing along.\n\n{{Your Name}}" },
+          { title: "Offer to reconnect", timing: "Immediate", channel: "email", subject: "Checking in about the project", message: "Hi {{First Name}},\n\nIs the project still on your mind? If it would help, we can go over any open questions together.\n\n{{Your Name}}" },
           { title: "Light check-in", timing: "Day 30", channel: "email", subject: "How's the quarter going?", message: "Hi {{First Name}},\n\nHow's the quarter treating you? If anything on the operations side has become a headache, I'm happy to think it through with you—no engagement required.\n\n{{Your Name}}" }
         ]
       }
@@ -128,7 +128,7 @@ export const PERSONAS: Persona[] = [
       {
         id: "pricing-sent", label: "Pricing sent", description: "An inquiry comparing packages · A useful clarification while they decide.",
         steps: [
-          { title: "Send the pricing", timing: "Immediate", channel: "email", subject: "Your coverage options", message: "Hi {{First Name}},\n\nLovely to talk today. Here are the two options we discussed—shorter coverage and the full day—with what each includes. Happy to walk through either one.\n\n{{Your Name}}" },
+          { title: "Ask about pricing", timing: "Immediate", channel: "email", subject: "Questions about coverage", message: "Hi {{First Name}},\n\nDo you have any questions about pricing or what’s included in the coverage?\n\n{{Your Name}}" },
           { title: "Help them compare", timing: "Day 3", channel: "email", subject: "Any questions about the options?", message: "Hi {{First Name}}—when we spoke, you were deciding between shorter coverage and the full-day package. Is there anything I can clarify to help you compare them?" },
           { title: "Date still open (only if it’s true)", timing: "Day 10", channel: "text", message: "Hi {{First Name}}, {{Your Name}} here. No pressure at all—just letting you know your date is still open on my side. Happy to hold it for a few days if that helps." }
         ]
@@ -136,7 +136,7 @@ export const PERSONAS: Persona[] = [
       {
         id: "after-gallery", label: "After the gallery", description: "A client whose photos are delivered · Don't let a great experience end with the gallery.",
         steps: [
-          { title: "Gallery delivered", timing: "Day 2", channel: "email", subject: "Your gallery is ready", message: "Hi {{First Name}},\n\nYour gallery is live—I've marked a few favourites from the day. Take your time with it, and let me know if anything needs a second look.\n\n{{Your Name}}" },
+          { title: "Check on the gallery", timing: "Day 2", channel: "email", subject: "How did the photos turn out?", message: "Hi {{First Name}},\n\nHave you had a chance to look through the gallery? Let me know if there’s anything you’d like me to check.\n\n{{Your Name}}" },
           { title: "Prints and albums", timing: "Day 14", channel: "text", message: "Hi {{First Name}}, it's {{Your Name}}. If you'd like any of the images as prints or an album, I can put a few options together—just say which ones you keep coming back to." },
           { title: "Planned dates", planned: true, timing: "Seasonal", channel: "text", message: "Hi {{First Name}}—you asked me to check back when I planned the autumn portrait dates. They're ready now. Would you like me to send the options?" },
           { title: "One year on", timing: "1 year", channel: "email", subject: "A year since your session", message: "Hi {{First Name}},\n\nA year since we shot together—I still love those images. If you'd like to mark the anniversary with a session, I'd be glad to.\n\n{{Your Name}}" }
@@ -145,7 +145,7 @@ export const PERSONAS: Persona[] = [
       {
         id: "vendor-thanks", label: "Vendor thank-you", description: "A planner, florist or venue you worked alongside · Share the work and keep the referral warm.",
         steps: [
-          { title: "Share their work", timing: "Day 2", channel: "email", subject: "A few images of your arrangements", message: "Hi {{First Name}}—it was great working with you on Saturday. I've selected a few images of the floral arrangements. What's the best email to send them to?" },
+          { title: "Thank a collaborator", timing: "Day 2", channel: "email", subject: "Photos of your work", message: "Hi {{First Name}},\n\nThanks for working with me. Would you like any photos of your work? If so, which details would you like to see?\n\n{{Your Name}}" },
           { title: "Share the feature (only if it’s true)", timing: "Day 30", channel: "email", subject: "The day was featured", message: "Hi {{First Name}},\n\nThe wedding was just featured—your arrangements look wonderful in it. I've credited you throughout; feel free to share.\n\n{{Your Name}}" }
         ]
       }
@@ -166,7 +166,7 @@ export const PERSONAS: Persona[] = [
       {
         id: "estimate-sent", label: "Estimate sent", description: "An open estimate · Clarify the scope while they're still deciding.",
         steps: [
-          { title: "Estimate on its way", timing: "Immediate", channel: "text", message: "Hi {{First Name}}, it's {{Your Name}}. Your estimate is in your inbox—two options in there like we discussed. Any questions, just text me." },
+          { title: "Ask about the estimate", timing: "Immediate", channel: "text", message: "Hi {{First Name}}, it’s {{Your Name}}. Do you have any questions about the estimate? I’m happy to walk through it with you." },
           { title: "Help them choose", timing: "Day 2", channel: "text", message: "Hi {{First Name}}—it's {{Your Name}}. You mentioned wanting to compare the smaller scope with the full project. Is there anything I can clarify about the two options?" },
           { title: "Walk it through", timing: "Day 5", channel: "phone", message: "• Which option are they leaning to?\n• Any rooms to add or drop?\n• Confirm start dates you have open\n• Agree when they'll decide" },
           { title: "Dates filling up (only if it’s true)", timing: "Day 10", channel: "text", message: "Hi {{First Name}}, {{Your Name}} here. No pressure—just letting you know the dates we talked about are starting to fill. Happy to pencil you in if you'd like." }
@@ -175,7 +175,7 @@ export const PERSONAS: Persona[] = [
       {
         id: "deferred", label: "Waiting on the flooring", description: "A project that depends on another trade finishing · Check back when they asked.",
         steps: [
-          { title: "Note the plan", timing: "Immediate", channel: "text", message: "Hi {{First Name}}, it's {{Your Name}}. Makes sense to wait until the flooring is in. I'll check back after it's installed—if the timing shifts, just let me know." },
+          { title: "Check on the flooring", timing: "Immediate", channel: "text", message: "Hi {{First Name}}, it’s {{Your Name}}. How’s the flooring coming along? When would it make sense to talk about the painting schedule?" },
           { title: "Check back", planned: true, timing: "Agreed date", channel: "text", message: "Hi {{First Name}}—you asked me to check back after the flooring was installed. Has that timing changed, or would it be useful to revisit the plan?" },
           { title: "Confirm the scope", timing: "Day 7 after", channel: "phone", message: "• Is the flooring done?\n• Same rooms, or has the plan grown?\n• Offer to re-walk the space\n• Give two start dates" }
         ]
@@ -183,7 +183,7 @@ export const PERSONAS: Persona[] = [
       {
         id: "job-done", label: "Job done", description: "A finished job · Check in, thank them, and stay on the list for next time.",
         steps: [
-          { title: "A few days later", timing: "Day 3", channel: "text", message: "Hi {{First Name}}—now that you've had a few days back in the space, is there anything from the project you'd like me to take another look at?" },
+          { title: "Check on the finished work", timing: "Day 3", channel: "text", message: "Hi {{First Name}}, it’s {{Your Name}}. How does everything look? Is there anything from the project you’d like me to take another look at?" },
           { title: "Thanks and a review", timing: "Day 14", channel: "email", subject: "Thanks from {{Your Name}}", message: "Hi {{First Name}},\n\nThanks again for having us in. If you were happy with the work, a short review helps more than you'd think—and if you know anyone planning a project, I'd be glad to help them too.\n\n{{Your Name}}" },
           { title: "Next project", timing: "6 months", channel: "text", message: "Hi {{First Name}}, it's {{Your Name}}. If there's another project on your list this year, I'd be happy to take a look." }
         ]
@@ -205,7 +205,7 @@ export const PERSONAS: Persona[] = [
       {
         id: "candidate-timing", label: "Candidate's timing", description: "A candidate who is happy where they are, for now · Reconnect when they asked you to.",
         steps: [
-          { title: "Respect the timing", timing: "Immediate", channel: "email", subject: "After your planning cycle", message: "Hi {{First Name}},\n\nThanks for the candid conversation. I'll reach out once your planning cycle wraps up, as you suggested—nothing before then unless you get in touch first.\n\n{{Your Name}}" },
+          { title: "Ask when to reconnect", timing: "Immediate", channel: "email", subject: "Is this a good time to talk?", message: "Hi {{First Name}},\n\nWould you like to talk about potential roles now, or would another time work better for you?\n\n{{Your Name}}" },
           { title: "Reconnect as agreed", planned: true, timing: "Agreed date", channel: "email", subject: "Is this still a useful time?", message: "Hi {{First Name}}—you asked me to reconnect after your planning cycle wrapped up. Is this still a useful time for a conversation, or would you prefer to leave it for later?" },
           { title: "Catch up properly", timing: "Day 7 after", channel: "phone", message: "• What's changed in their role since planning?\n• What would make a move worth it?\n• Nothing to pitch—just listen\n• Agree how they'd like to be contacted next" }
         ]
@@ -213,7 +213,7 @@ export const PERSONAS: Persona[] = [
       {
         id: "client-plans", label: "Client's hiring plans", description: "A hiring manager whose search depends on budget · Revisit when the timing is clearer.",
         steps: [
-          { title: "Revisit the timing", timing: "Day 30", channel: "email", subject: "The controller search", message: "Hi {{First Name}}—when we last spoke, the controller search depended on next quarter's budget. Has the timing become clearer, or should we revisit it another time?" },
+          { title: "Ask about hiring plans", timing: "Day 30", channel: "email", subject: "Timing for the search", message: "Hi {{First Name}},\n\nIs hiring for this role still a priority? I’d be glad to talk about the timing whenever it works for you.\n\n{{Your Name}}" },
           { title: "Quarter check", timing: "Day 90", channel: "email", subject: "Checking in on the quarter", message: "Hi {{First Name}},\n\nNew quarter—if the controller role is back on the table, I'd be glad to talk through candidates. If not, no problem at all; I'll check back later in the year.\n\n{{Your Name}}" },
           { title: "Plan the search", timing: "Day 100", channel: "phone", message: "• Confirm budget and start date\n• What's changed in the brief?\n• Agree the shortlist timeline" }
         ]
@@ -221,7 +221,7 @@ export const PERSONAS: Persona[] = [
       {
         id: "honest-update", label: "Honest update", description: "A candidate waiting on a client decision · Keep your word, even when nothing has changed.",
         steps: [
-          { title: "The update you promised", timing: "Immediate", channel: "email", subject: "Update, as promised", message: "Hi {{First Name}}—I said I'd update you today. I'm still waiting for the client's feedback and don't have a decision to share yet. I'll contact you again on Thursday, even if the position is unchanged." },
+          { title: "Check in about the role", timing: "Immediate", channel: "email", subject: "Checking in about the role", message: "Hi {{First Name}},\n\nI’m checking in about the role. Are there any questions or timing changes you’d like me to take into account?\n\n{{Your Name}}" },
           { title: "Thursday, as promised", timing: "Day 2", channel: "email", subject: "Thursday update", message: "Hi {{First Name}},\n\nAs promised: I've chased the client and expect their decision early next week. Nothing has changed on your side. I'll be in touch the moment I hear.\n\n{{Your Name}}" },
           { title: "Close the loop", timing: "Day 14", channel: "text", message: "Hi {{First Name}}, it's {{Your Name}}. Whatever the outcome, thank you for your patience through this one. I'd like to stay in touch either way—if that's welcome, let me know how you prefer to hear from me." }
         ]

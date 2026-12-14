@@ -23,8 +23,8 @@ export function PublicLanding({ persona }: { persona?: Pick<Persona, "id" | "hea
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero-copy">
           <h1 id="hero-title">{persona ? <KeepHyphens>{persona.headline}</KeepHyphens> : <>You meant to follow up. <em>Then work happened.</em></>}</h1>
-          <p>{persona?.supporting ?? "A client follow-up app for independent professionals. Put the next check-in on a simple plan, with a message ready to make your own. You choose the timing. You review, edit, and send."}</p>
-          <p className="hero-vocabulary">A Mix is a reusable follow-up plan. Each Beat is one planned text, email or call in a Mix. Today is your daily list of follow-ups and other items that need you.</p>
+          <p>{persona?.supporting ?? "A client follow-up app for independent professionals. Choose when to check in, edit the draft and send it yourself."}</p>
+          <p className="hero-vocabulary">A Mix is a reusable follow-up plan. Each Beat is one text, email or call. Today lists what’s due.</p>
           <div className="hero-actions"><a className="button primary" href="#sample" data-demo-trigger>{persona?.demoCta ?? "Try the demo"}</a><WaitlistLink className="hero-waitlist" scenarioId={persona?.id}>Join the waitlist</WaitlistLink></div>
           <DemoNote />
         </div>
