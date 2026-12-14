@@ -156,7 +156,10 @@ test("a failed Undo transaction rolls back its archive and can be retried", asyn
 async function completeInBrowser(page: Page) {
   await page.goto("/contacts/import");
   await expect(page.locator("[data-browser-scope]")).not.toHaveAttribute("inert", "");
-  await page.locator('input[type="file"]').setInputFiles({ name: "synthetic-people.csv", mimeType: "text/csv", buffer: Buffer.from("First Name,Last Name,Email\nSynthetic,Person,synthetic@example.test") });
+  // The page is readable before its wizard listens; a file chosen before then would be lost.
+  const input = page.locator('input[type="file"]');
+  await expect.poll(() => input.evaluate(element => Object.keys(element).some(key => key.startsWith("__reactProps")))).toBe(true);
+  await input.setInputFiles({ name: "synthetic-people.csv", mimeType: "text/csv", buffer: Buffer.from("First Name,Last Name,Email\nSynthetic,Person,synthetic@example.test") });
   const queued = page.waitForResponse(response => response.url().endsWith(endpoint) && response.request().postDataJSON()?.mode === "queue");
   await page.getByRole("button", { name: "Import 1 person", exact: true }).click();
   const { batch } = await (await queued).json();

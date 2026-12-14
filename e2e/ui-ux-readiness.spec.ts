@@ -57,10 +57,10 @@ test("contact navigation asks before discarding edits", async ({ page }) => {
   await page.goto(`/contacts/${contactId}/edit`);
   await page.getByLabel("First name", { exact: true }).fill("Keep my edit");
   page.once("dialog", dialog => dialog.dismiss());
-  await page.getByRole("link", { name: "Back to Contact", exact: true }).click();
+  await page.locator("[data-back-link]:visible").filter({ hasText: name }).first().click();
   await expect(page.getByLabel("First name", { exact: true })).toHaveValue("Keep my edit");
   page.once("dialog", dialog => dialog.accept());
-  await page.getByRole("link", { name: "Back to Contact", exact: true }).click();
+  await page.locator("[data-back-link]:visible").filter({ hasText: name }).first().click();
   await expect(page).toHaveURL(new RegExp(`/contacts/${contactId}$`));
 });
 
@@ -84,7 +84,7 @@ test("a template can be saved as a draft before choosing people", async ({ page 
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
-  await page.waitForURL(/\/mixes\/[^/]+\/edit\?imported=1/);
+  await page.waitForURL(/\/mixes\?mix=[^&]+&imported=1/);
   const saved = await prisma.mix.findFirstOrThrow({ where: { workspaceId, name: `Audience-free draft ${suffix}` }, include: { assignments: true } });
   expect(saved.status).toBe("DRAFT");
   expect(saved.assignments).toHaveLength(0);

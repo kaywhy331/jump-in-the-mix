@@ -65,7 +65,7 @@ export default async function NewContactPage({ searchParams }: { searchParams: P
 
   return (
     <div className="page page--form">
-      <BackLink href={continuation ?? "/contacts"} label={continuation ? "Journey" : "Contacts"} /><header className="page-header"><div><h1>Add a contact</h1><p>Add the essentials now, then schedule the first follow-up without returning to the Contacts list.</p></div></header>
+      <BackLink href={continuation ?? "/contacts"} label={continuation ? "Journey" : "Contacts"} /><header className="page-header"><div><h1>Add a contact</h1><p>A phone number or email lets you prepare messages.</p></div></header>
       <UrlErrorNotice params={query} viewer={session} />
       {query.quickAddFallback && <Notice type="info">Your browser does not expose the native Contact Picker. Use this compact form instead; supported browsers also offer optional voice dictation for Public Notes.</Notice>}
       {continuation && <Notice type="info">Save this person to return to your selected Mix. You will choose when to start it.</Notice>}
