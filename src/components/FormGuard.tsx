@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { ACCOUNT_SHIELD_CLASS, useAccountConfirmation } from "@/components/BrowserAccountBoundary";
-import { BEFORE_FORM_NAVIGATION, startGuarding, stopGuarding } from "@/lib/form-navigation";
+import { useFormHold } from "@/components/useFormHold";
+import { BEFORE_FORM_NAVIGATION } from "@/lib/form-navigation";
 import { isOwnBack } from "@/lib/back-navigation";
 
 // A save whose account its guard has just confirmed, sent again. No guard holds it or asks about it a second time.
@@ -77,8 +78,7 @@ export function FormGuard({ forceDirty, guardOtherForms = false, preservedQuery,
     };
     // Changes count from the person's first action on the page. Until then the page is still filling the form in (a detected
     // timezone, today's date in that timezone), and each of those values becomes part of the starting point.
-    // A change made before this guard ran counts too: nothing then equals the starting point until a save or a reset.
-    let acted = startGuarding(form), initial = acted ? "" : snapshot();
+    let initial = snapshot(), acted = false;
     const act = (event: Event) => {
       if (acted || !(event.isTrusted || event.type === "input" || event.type === "change")) return;
       acted = true;
@@ -147,12 +147,12 @@ export function FormGuard({ forceDirty, guardOtherForms = false, preservedQuery,
     form.addEventListener("submit", save);
     form.addEventListener("submit", submit);
     document.addEventListener("input", associated); document.addEventListener("change", associated); form.addEventListener("reset", reset);
-    if (acted) update();
     const observer = new MutationObserver(update); observer.observe(form, { childList: true, subtree: true, attributes: true, attributeFilter: ["value", "checked"] });
     document.addEventListener("submit", otherSubmit, true);
     document.addEventListener("click", click, true); window.addEventListener("beforeunload", unload); navigation?.addEventListener("navigate", navigate);
     window.addEventListener(BEFORE_FORM_NAVIGATION, programmatic); window.addEventListener("pageshow", restored);
-    return () => { stopGuarding(form); holding = false; form.removeEventListener("submit", save); form.removeEventListener("submit", submit); window.removeEventListener("pageshow", restored); for (const type of actions) document.removeEventListener(type, act, true); observer.disconnect(); document.removeEventListener("submit", otherSubmit, true); document.removeEventListener("input", associated); document.removeEventListener("change", associated); form.removeEventListener("reset", reset); document.removeEventListener("click", click, true); window.removeEventListener("beforeunload", unload); navigation?.removeEventListener("navigate", navigate); window.removeEventListener(BEFORE_FORM_NAVIGATION, programmatic); };
+    return () => { holding = false; form.removeEventListener("submit", save); form.removeEventListener("submit", submit); window.removeEventListener("pageshow", restored); for (const type of actions) document.removeEventListener(type, act, true); observer.disconnect(); document.removeEventListener("submit", otherSubmit, true); document.removeEventListener("input", associated); document.removeEventListener("change", associated); form.removeEventListener("reset", reset); document.removeEventListener("click", click, true); window.removeEventListener("beforeunload", unload); navigation?.removeEventListener("navigate", navigate); window.removeEventListener(BEFORE_FORM_NAVIGATION, programmatic); };
   }, [guardOtherForms, nativeSubmit]);
-  return <span ref={marker} className="form-guard-status muted-copy" role="status">{pending || confirming ? "Saving…" : notSent ? NOT_SENT : (forceDirty ?? changed) ? "Unsaved changes. Save before leaving this page." : ""}</span>;
+  useFormHold(marker);
+  return <span ref={marker} data-form-hold className="form-guard-status muted-copy" role="status">{pending || confirming ? "Saving…" : notSent ? NOT_SENT : (forceDirty ?? changed) ? "Unsaved changes. Save before leaving this page." : ""}</span>;
 }

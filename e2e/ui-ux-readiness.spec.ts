@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { prisma } from "../src/lib/prisma";
 
 // These regressions mutate only disposable local fixtures.
@@ -64,122 +64,104 @@ test("contact navigation asks before discarding edits", async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`/contacts/${contactId}$`));
 });
 
-// On a slow connection a page shows before its own code arrives: the code that asks before leaving is held back here. The
-// service worker is off, because it would serve that code itself.
+// On a slow connection a page shows before its own code arrives. A form must wait for that code (JITM-08 §2.24): a change made
+// before it would be lost, or saved as the old value. The service worker is off, because it would serve the code itself.
 test.describe("with the form's own code held back", () => {
   test.use({ serviceWorkers: "block" });
-  /** Opens the page, makes the change while the form's code is on its way, then lets the code through. */
-  async function changeEarly(page: Page, path: string, change: () => Promise<unknown>) {
+  /** Opens the page and runs `meanwhile` while the form's code is on its way, then lets the code through. */
+  async function beforeItsCode(page: Page, path: string, meanwhile: () => Promise<unknown>) {
     let release = () => {}, holding = 0;
     const held = new Promise<void>(resolve => { release = resolve; });
     await page.route("**/_next/static/**/*.js*", async route => {
       const response = await route.fetch(), body = await response.text();
-      if (body.includes("Leave without saving your changes?")) { holding++; await held; }
+      if (body.includes("Leave without saving your changes?") || body.includes("Try this rule with fictional Alex")) { holding++; await held; }
       await route.fulfill({ response, body });
     });
     await page.goto(path, { waitUntil: "commit" });
-    await change();
+    await meanwhile();
     expect(holding, "the form's code is still on its way").toBeGreaterThan(0);
     release();
   }
-  const unsaved = (page: Page) => page.locator(".form-guard-status").filter({ hasText: "Unsaved changes." }).first();
+  const isHeld = (field: Locator) => field.evaluate((element: HTMLInputElement) => element.matches("[inert], [inert] *"));
+  const formValues = (field: Locator) => field.evaluate((element: HTMLInputElement) => JSON.stringify([...new FormData(element.form!)]));
 
-  test("a service changed meanwhile is the one that is saved, also when Save was pressed first", async ({ page }) => {
-    const service = page.locator("main form input:visible").first(), save = page.getByRole("button", { name: "Save services", exact: true });
-    await page.goto("/settings/business/services");
-    const original = await service.inputValue();
-    for (const pressedFirst of [false, true]) {
-      const changed = `${original} ${randomUUID().slice(0, 8)}`;
-      await changeEarly(page, "/settings/business/services", async () => { await service.fill(changed); if (pressedFirst) await save.click(); });
-      if (!pressedFirst) { await expect(unsaved(page)).toBeVisible(); await save.click(); }
-      await expect(page).toHaveURL(/saved=services/);
+  test("a form can't be changed or sent until its code is there, and then it can", async ({ page }) => {
+    const stage = await prisma.journeyStage.create({ data: { workspaceId, name: `Stage ${suffix}`, position: 9_998 } });
+    try {
+    for (const [path, name] of [
+      ["/settings/business/services", null], ["/settings/business/signatures", "emailSignature"], ["/settings/new-contacts", null], ["/account/preferences/scheduling?journeySetup=1", null],
+      ["/mixes/new?custom=1", "name"], ["/mixes/mega?new=1", "name"], [`/contacts/${contactId}/edit`, "firstName"], ["/settings/journey", "eventType"]
+    ] as const) await test.step(path, async () => {
+      const field = page.locator("main form:has([data-form-hold])").locator(name ? `[name="${name}"]` : "input:visible, select:visible").first();
+      let before = "";
+      await beforeItsCode(page, path, async () => {
+        await field.evaluate(element => { for (let part = element.parentElement; part; part = part.parentElement) if (part instanceof HTMLDetailsElement) part.open = true; });
+        await expect(field).toBeVisible();
+        expect(await isHeld(field)).toBe(true);
+        before = await formValues(field);
+        await field.scrollIntoViewIfNeeded();
+        const box = (await field.boundingBox())!;
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        await page.keyboard.type("early");
+        await field.evaluate((element: HTMLInputElement) => element.focus());
+        await page.keyboard.type("early");
+        expect(await formValues(field), "nothing changed").toBe(before);
+        await expect(page.locator("main form[inert]").first()).toHaveCSS("opacity", "0.6");
+      });
+      await expect.poll(() => isHeld(field)).toBe(false);
+      expect(await formValues(field), "the same form as it came").toBe(before);
+      await expect(page.locator("main form:has([data-form-hold])").first()).toHaveCSS("opacity", "1");
       await page.unrouteAll({ behavior: "ignoreErrors" });
-      await page.goto("/settings/business/services");
-      await expect(service, pressedFirst ? "Save pressed before the code arrived" : "Save pressed after it").toHaveValue(changed);
-    }
-    await expect.poll(() => service.evaluate(element => Object.keys(element).some(key => key.startsWith("__reactProps")))).toBe(true);
-    await service.fill(original); await save.click();
-    await expect(page).toHaveURL(/saved=services/);
+    });
+    } finally { await prisma.journeyStage.delete({ where: { id: stage.id } }); }
   });
 
-  test("typing on after a Save pressed too early keeps the text and sends nothing", async ({ page }) => {
-    const service = page.locator("main form input:visible").first();
-    await page.goto("/settings/business/services");
-    const original = await service.inputValue();
-    await changeEarly(page, "/settings/business/services", async () => {
-      await service.fill(`${original} one`);
-      await page.getByRole("button", { name: "Save services", exact: true }).click();
-      await service.press("End"); await page.keyboard.type(" two");
-    });
-    await expect(unsaved(page)).toBeVisible();
-    await expect(service).toHaveValue(`${original} one two`);
+  test("an edit made once the code is there is saved, and asked about before leaving", async ({ page }) => {
+    const signature = page.locator('textarea[name="emailSignature"]'), path = "/settings/business/signatures";
+    await page.goto(path);
+    const original = await signature.inputValue(), changed = `${original} ${randomUUID().slice(0, 8)}`;
+    await beforeItsCode(page, path, () => expect(signature).toBeVisible());
+    await signature.fill(changed);
+    await expect(page.locator(".form-guard-status").filter({ hasText: "Unsaved changes." }).first()).toBeVisible();
+    let asked = "";
+    page.once("dialog", dialog => { asked = dialog.message(); return dialog.dismiss(); });
+    await page.locator("[data-back-link]:visible").first().click();
+    expect(asked).toBe("Leave without saving your changes?");
+    const save = page.locator('main form:has(textarea[name="emailSignature"]) button[type="submit"]').first();
+    await save.click();
+    await expect(page).toHaveURL(/saved=/);
     await page.unrouteAll({ behavior: "ignoreErrors" });
-    page.once("dialog", dialog => dialog.accept());
-    await page.goto("/settings/business/services");
-    await expect(service).toHaveValue(original);
+    await page.goto(path);
+    await expect(signature).toHaveValue(changed);
+    await expect.poll(() => isHeld(signature)).toBe(false);
+    await signature.fill(original); await save.click();
+    await expect(page).toHaveURL(/saved=/);
   });
 
-  test("a setting changed meanwhile reaches the form", async ({ page }) => {
-    await changeEarly(page, "/settings/new-contacts", () => page.getByRole("radio", { name: /^Add them to a Mix automatically/ }).check());
-    await expect(unsaved(page)).toBeVisible();
-    await expect(page.getByLabel("Mix for new contacts", { exact: true })).toBeVisible();
+  test("the rest of the page works meanwhile, and leaving asks nothing", async ({ page }) => {
+    page.on("dialog", dialog => { throw new Error(`asked: ${dialog.message()}`); });
+    await beforeItsCode(page, "/settings/business/services", async () => {
+      await expect(page.locator("main form input:visible").first()).toBeVisible();
+      await page.locator("[data-back-link]:visible").first().click();
+      await expect(page).toHaveURL(/\/settings\/business$/);
+    });
     await page.unrouteAll({ behavior: "ignoreErrors" });
-    page.once("dialog", dialog => dialog.accept());
-    await page.goto("/more");
-    // Three changes in one set of preferences: none may undo another, nor may the next press undo any.
-    const day = (name: string) => page.getByRole("checkbox", { name, exact: true });
-    const before = { Saturday: false, Sunday: false }, spacing = page.getByLabel("Space between follow-ups", { exact: true });
-    let chosen = "";
-    await changeEarly(page, "/account/preferences/scheduling?journeySetup=1", async () => {
-      for (const name of ["Saturday", "Sunday"] as const) { before[name] = await day(name).isChecked(); await day(name).setChecked(!before[name]); }
-      await page.getByText("Messages and spacing", { exact: true }).click();
-      chosen = await spacing.evaluate((select: HTMLSelectElement) => [...select.options].find(option => !option.selected)!.value);
-      await spacing.selectOption(chosen);
-    });
-    await expect(unsaved(page)).toBeVisible();
-    await day("Monday").click();
-    for (const name of ["Saturday", "Sunday"] as const) await expect(day(name)).toBeChecked({ checked: !before[name] });
-    await expect(spacing).toHaveValue(chosen);
-    page.once("dialog", dialog => dialog.accept());
-    await page.goto("/more");
   });
+});
 
-  test("a tag ticked and unticked meanwhile stays unticked", async ({ page }) => {
-    const tag = page.locator('main form input[name="groupIds"]').first();
-    await changeEarly(page, "/mixes/new?custom=1", async () => {
-      await tag.evaluate(element => { for (let part = element.parentElement; part; part = part.parentElement) if (part instanceof HTMLDetailsElement) part.open = true; });
-      await tag.click(); await expect(tag).toBeChecked();
-      await tag.click(); await expect(tag).not.toBeChecked();
-    });
-    await expect.poll(() => tag.evaluate(element => Object.keys(element).some(key => key.startsWith("__reactProps")))).toBe(true);
-    await expect(tag).not.toBeChecked();
-    // The form agrees: the next press ticks it.
-    await tag.click();
-    await expect(tag).toBeChecked();
-    await expect(unsaved(page)).toBeVisible();
-    page.once("dialog", dialog => dialog.accept());
-    await page.goto("/more");
+test("a form that the app opens itself is never held", async ({ page }) => {
+  await page.goto(`/contacts/${contactId}`);
+  await page.evaluate(() => {
+    const seen = window as Window & { heldForms?: number }; seen.heldForms = 0;
+    new MutationObserver(records => { seen.heldForms! += records.filter(record => (record.target as HTMLElement).matches("form[inert]")).length; }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["inert"] });
   });
-
-  test("an edit typed meanwhile is still asked about", async ({ page }) => {
-    for (const [path, field, leave] of [
-      [`/contacts/${contactId}/edit`, page.getByLabel("First name", { exact: true }), page.locator("[data-back-link]:visible").first()],
-      ["/settings/business/services", page.locator("main form input:visible").first(), page.locator("[data-back-link]:visible").first()],
-      ["/mixes/demo_mix_relationship/edit", page.locator('input[name="inlineName-0"]'), page.locator('a[href="/more"]:visible, a[href="/calendar"]:visible').first()]
-    ] as const) {
-      await changeEarly(page, path, async () => { await field.click(); await page.keyboard.press("End"); await page.keyboard.type("x"); });
-      await expect(unsaved(page)).toBeVisible();
-      await expect(field).toHaveValue(/x$/);
-      let asked = "";
-      page.once("dialog", dialog => { asked = dialog.message(); return dialog.dismiss(); });
-      await leave.click();
-      expect(asked, path).toBe("Leave without saving your changes?");
-      await expect(field).toHaveValue(/x$/);
-      await page.unrouteAll({ behavior: "ignoreErrors" });
-      page.once("dialog", dialog => dialog.accept());
-      await page.goto("/more");
-    }
-  });
+  await page.locator(`a[href="/contacts/${contactId}/edit"]:visible`).first().click();
+  const first = page.getByLabel("First name", { exact: true });
+  await first.fill(`${name} again`);
+  await expect(first).toHaveValue(`${name} again`);
+  expect(await page.evaluate(() => (window as Window & { heldForms?: number }).heldForms)).toBe(0);
+  page.once("dialog", dialog => dialog.accept());
+  await page.goto("/more");
 });
 
 test("overlapping tags count one recipient and only that audience's missing methods", async ({ page }) => {

@@ -10,7 +10,6 @@ import { SchedulePreview } from "@/components/SchedulePreview";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useAudiencePreview } from "@/components/useAudiencePreview";
 import { FormGuard } from "@/components/FormGuard";
-import { fieldsChangedEarly } from "@/lib/form-navigation";
 import styles from "@/components/MixEditor.module.css";
 import { TimezonePicker } from "@/components/TimezonePicker";
 import { planGoalLabel } from "@/lib/business-taxonomy";
@@ -160,8 +159,7 @@ export function MixEditor({
     if (!formRef.current) return;
     const data = new FormData(formRef.current);
     const fields = new Map([...new Set(data.keys())].filter(key => key !== "activationConfirmed").map(key => [key, JSON.stringify(data.getAll(key))]));
-    // A field changed before this code arrived has no starting value here, so it counts as changed.
-    if (!initialFields.current) { for (const name of fieldsChangedEarly(formRef.current)) fields.delete(name); initialFields.current = fields; return; }
+    if (!initialFields.current) { initialFields.current = fields; return; }
     const changed = [...new Set([...initialFields.current.keys(), ...fields.keys()])].filter(key => initialFields.current?.get(key) !== fields.get(key)).sort();
     setChangedFields(previous => JSON.stringify(previous) === JSON.stringify(changed) ? previous : changed);
   };
@@ -215,9 +213,9 @@ export function MixEditor({
     [next[from], next[to]] = [next[to], next[from]];
     return next;
   });
-  const chooseGroup = (groupId: string, chosen: boolean) => setSelectedGroupIds((current) => {
+  const toggleGroup = (groupId: string) => setSelectedGroupIds((current) => {
     const next = new Set(current);
-    if (chosen) next.add(groupId); else next.delete(groupId);
+    if (next.has(groupId)) next.delete(groupId); else next.add(groupId);
     return next;
   });
   const [saveError, setSaveError] = useState("");
@@ -286,7 +284,7 @@ export function MixEditor({
         <label className="checkbox-card"><input type="checkbox" name="assignAllContacts" checked={assignAllContacts} onChange={(event) => setAssignAllContacts(event.target.checked)} /><span><strong>Everyone</strong><small>{activeContactCount.toLocaleString()} active {activeContactCount === 1 ? "person" : "people"}, and anyone you add later</small></span></label>
         {groups.length > 0 && <div className="group-choice-grid">{groups.map((group) => {
           const selected = selectedGroupIds.has(group.id);
-          return <label className={`checkbox-card ${group.isActive ? "" : "inactive"}`} key={group.id}><input type="checkbox" name={group.isActive ? "groupIds" : undefined} value={group.id} checked={selected} onChange={(event) => chooseGroup(group.id, event.target.checked)} disabled={!group.isActive} /><span className="group-dot" style={{ background: group.color ?? "#dfe4ee" }} /><span><strong>{group.name}</strong><small>{group.contactCount} {group.contactCount === 1 ? "person" : "people"}</small></span></label>;
+          return <label className={`checkbox-card ${group.isActive ? "" : "inactive"}`} key={group.id}><input type="checkbox" name={group.isActive ? "groupIds" : undefined} value={group.id} checked={selected} onChange={() => toggleGroup(group.id)} disabled={!group.isActive} /><span className="group-dot" style={{ background: group.color ?? "#dfe4ee" }} /><span><strong>{group.name}</strong><small>{group.contactCount} {group.contactCount === 1 ? "person" : "people"}</small></span></label>;
         })}</div>}
         <small>{triggerMode === "MANUAL_START" ? "You can also start it from one person’s page, or line it up with a visit from the calendar. No one needs to be enrolled here first." : "You can also start a Mix from one person’s page."}</small>
       </div>

@@ -74,6 +74,9 @@ a.inline-action:not(:has(> svg)) { color: var(--link); }
 .form-guard-status, .form-grid > .notice { grid-column: 1 / -1; }
 /* Keep the live region mounted without letting an empty status take a form cell. */
 .form-guard-status:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* A form whose own code is still on its way can't be used yet (JITM-08 §2.24). It fades only when that takes a while. */
+form[inert], [form][inert] { animation: form-hold 1ms 400ms forwards; }
+@keyframes form-hold { to { opacity: .6; } }
 .status-pill, .channel-pill, .due-pill { font-weight: 500; }
 .notice.info { background: var(--violet-wash); color: var(--violet-ink); border-color: var(--border); }
 .notice.success, .status-pill.done { background: var(--status-success-bg); color: var(--status-success-ink); border-color: var(--success-border); }
