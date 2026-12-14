@@ -29,6 +29,9 @@
 .rhythm button[aria-current="step"] { color: var(--violet-text); }
 .rhythm button[aria-current="step"] .node { background: var(--violet); color: var(--on-violet); border-color: var(--violet); box-shadow: 0 0 0 4px var(--violet-wash); }
 .reviews { display: grid; }
+.manual { display: grid; gap: var(--space-1); font-size: var(--type-support); }
+.manual textarea { width: 100%; min-width: 0; font-size: var(--type-body); }
+.review a:global(.text-button) { display: inline-flex; align-items: center; margin-top: var(--space-2); }
 .review[aria-hidden="true"] { visibility: hidden; }
 .review { grid-area: 1 / 1; min-width: 0; border-top: 1px solid var(--line); padding-top: var(--space-2); }
 .review .beat { margin: 0 0 4px; font-size: var(--type-caption); color: var(--text-3); }

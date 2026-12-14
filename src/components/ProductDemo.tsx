@@ -7,10 +7,33 @@ import { DEMO_BEATS, demoContact, demoDrafts, demoSituations } from "@/lib/demo-
 import { MARKETING_SCENARIOS } from "@/lib/marketing-scenarios";
 import { DemoPhoneQr } from "@/components/DemoPhoneQr";
 import { KeepHyphens } from "@/components/KeepHyphens";
-import { demoActionUrl, demoHandoff, demoQrPayload, isAppleMobile } from "@/lib/product-demo";
+import { DEMO_MARKER, demoActionUrl, demoHandoff, demoQrPayload, isAppleMobile } from "@/lib/product-demo";
 import styles from "./ProductDemo.module.css";
 
 type Practice = { drafts: ReturnType<typeof demoDrafts>; beat: number; view: "edit" | "returned" | "recorded"; done: number[] };
+
+// Never put an unmarked example on the clipboard. The fallback selects the same marked text.
+function CopyExample({ message }: { message: string }) {
+  const [status, setStatus] = useState<"copied" | "manual" | null>(null);
+  const manual = useRef<HTMLTextAreaElement>(null);
+  const text = `${DEMO_MARKER}\n\n${message}`;
+  useEffect(() => {
+    if (status === "manual") { manual.current?.focus(); manual.current?.select(); }
+  }, [status]);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus("copied");
+    } catch {
+      setStatus("manual");
+      manual.current?.select();
+    }
+  }
+  return <>
+    <button type="button" className="text-button" onClick={copy}>{status === "copied" ? "Example copied" : "Copy example"}</button>
+    {status === "manual" && <label className={styles.manual}>Select and copy this example<textarea ref={manual} readOnly rows={4} value={text} onFocus={event => event.currentTarget.select()} /></label>}
+  </>;
+}
 
 // Memory-only practice: no storage, account actions or delivery claims. Like a Beat in the app, the
 // action is an ordinary anchor to the visitor's own app; a click only proves a handoff was requested,
@@ -116,11 +139,12 @@ export function ProductDemo({ scenarioId, heading = "Try a 3-step Mix" }: { scen
           {beat.channel === "email" && <label className="field"><span>Subject</span><input value={draft.subject} maxLength={200} disabled={!active || !ready || recorded} onChange={event => edit({ subject: event.target.value })} /></label>}
           <label className={styles.draft}><span className="sr-only">{beat.channel === "phone" ? "Call notes" : "Message"} to {example.person}</span><textarea ref={active ? field : undefined} value={draft.message} onChange={event => edit({ message: event.target.value })} maxLength={1500} rows={beat.channel === "email" ? 7 : 4} disabled={!active || !ready || recorded} /></label>
           {recorded ? <><p>This Beat is already recorded in the demo.</p><button className="button" type="button" onClick={undo}>Undo recorded outcome</button></> : nativeUrl && desktop && beat.channel !== "email"
-            ? <button className={`button primary ${styles.primary}`} type="button" aria-haspopup="dialog" onClick={() => setScanning(true)}><AppIcon name={beat.icon} />{beat.action}</button>
+            ? <button className={`button primary ${styles.primary}`} type="button" aria-haspopup="dialog" data-demo-scan={beat.channel} onClick={() => setScanning(true)}><AppIcon name={beat.icon} />{beat.action}</button>
             : nativeUrl
             ? <a className={`button primary ${styles.primary}`} href={nativeUrl} data-demo-native={beat.channel} onClick={handOff}><AppIcon name={beat.icon} />{beat.action}</a>
             : <button className={`button primary ${styles.primary}`} type="button" disabled><AppIcon name={beat.icon} />{beat.action}</button>}
           {!recorded && <p className={styles.hint}>{desktop && beat.channel !== "email" ? "Shows a code to scan with your phone." : beat.channel === "phone" ? "Opens your calling app, ready to dial. Your notes stay here." : `Opens your ${beat.channel === "text" ? "messages" : "email"} app with this draft.`}</p>}
+          {active && !recorded && nativeUrl && beat.channel !== "phone" && <CopyExample key={draft.message} message={draft.message} />}
           {active && scanning && nativeUrl && beat.channel !== "email" && <DemoPhoneQr channel={beat.channel} person={example.person} phone={contact.phone} code={demoQrPayload(beat.channel, draft.message, contact) ?? nativeUrl}
             onDone={() => { setScanning(false); go("returned"); }} onClose={() => setScanning(false)} />}
         </div>;
@@ -135,7 +159,9 @@ export function ProductDemo({ scenarioId, heading = "Try a 3-step Mix" }: { scen
         {practice.view === "recorded" && <>
           <p className={styles.outcome} role="status"><AppIcon name="check" />{beat.label} marked {beat.channel === "phone" ? "called" : "sent"} in the demo. {beat.channel === "phone" ? "No call was placed by this demo." : "Nothing was sent by this demo."} Undo changes only this demo record; it cannot recall a message or call.</p>
           <button className="text-button" type="button" onClick={undo}>Undo recorded outcome</button>
-          {nextBeat >= 0 ? <><p className={styles.hint}>Still on the plan: {DEMO_BEATS[nextBeat].label.toLowerCase()} {DEMO_BEATS[nextBeat].due.toLowerCase()}. You can preview it now.</p><button className={`button primary ${styles.primary}`} type="button" onClick={() => go("edit", nextBeat)}>Review {DEMO_BEATS[nextBeat].label.toLowerCase()} · {DEMO_BEATS[nextBeat].due.toLowerCase()}</button></> : <><p>You tried all three Beats: text today, email tomorrow, and a call in one week.</p><Link className={`button primary ${styles.primary}`} href={selection ? `/waitlist?scenario=${encodeURIComponent(selection)}` : "/waitlist"}>Join the waitlist</Link><p className={styles.hint}>Confirm your email, then wait for an invitation. Free account; no card.</p></>}
+          {nextBeat >= 0 ? <><p className={styles.hint}>Still on the plan: {DEMO_BEATS[nextBeat].label.toLowerCase()} {DEMO_BEATS[nextBeat].due.toLowerCase()}. You can preview it now.</p><button className={`button primary ${styles.primary}`} type="button" onClick={() => go("edit", nextBeat)}>Review {DEMO_BEATS[nextBeat].label.toLowerCase()} · {DEMO_BEATS[nextBeat].due.toLowerCase()}</button></> : <p>You tried all three Beats in this example.</p>}
+          <Link className={nextBeat >= 0 ? "text-button" : `button primary ${styles.primary}`} href={selection ? `/waitlist?scenario=${encodeURIComponent(selection)}` : "/waitlist"}>Join the waitlist</Link>
+          <p className={styles.hint}>Confirm your email, then wait for an invitation. Free account, no card.</p>
         </>}
       </div>}
       </div>

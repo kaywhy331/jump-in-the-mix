@@ -17,7 +17,7 @@ import { signedInHome } from "@/lib/signed-in-home";
 import { appleSignInConfigured, googleSignInConfigured } from "@/lib/social-auth";
 import { transactionalEmailConfigured } from "@/lib/transactional-email";
 
-export const metadata: Metadata = { title: "Sign in" };
+export const metadata: Metadata = { title: "Welcome back" };
 export const dynamic = "force-dynamic";
 
 type SearchParams = {

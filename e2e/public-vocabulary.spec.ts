@@ -89,6 +89,11 @@ for (const theme of themes) {
         expect(firstUses.Mix).toMatch(/^Mix, your reusable follow-up plan/);
         expect(firstUses.Beat).toMatch(/^Beat: one scheduled message or call step inside a Mix/);
         expect(firstUses.Today).toMatch(/^Today list, the daily list of what needs you/);
+      } else if (landingRoutes.includes(route)) {
+        await expect(main.locator(".hero-vocabulary")).toBeVisible();
+        expect(firstUses.Mix).toMatch(/^Mix is a reusable follow-up plan/);
+        expect(firstUses.Beat).toMatch(/^Beat is one text, email or call/);
+        expect(firstUses.Today).toMatch(/^Today lists what’s due/);
       } else if (copyRoutes.includes(route)) {
         await expect(main.getByText(definitions, { exact: true })).toBeVisible();
         expect(firstUses.Mix).toMatch(/^Mix is a reusable follow-up plan/);
