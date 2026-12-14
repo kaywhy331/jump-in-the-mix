@@ -67,6 +67,7 @@ test("Today resolves completed suggestions and real follow-ups", async ({ page }
   await closeReview.click();
   const card = page.locator(`#jump-${jumpId}`);
   await card.getByRole("button", { name: "More options for Devon Stone", exact: true }).click();
+  await card.locator(".later-more > summary").click();
   await card.getByRole("button", { name: "Mark done for Devon Stone", exact: true }).click();
   await expect(suggestions.getByRole("listitem").filter({ hasText: "Devon Stone" })).toHaveCount(0);
   expect((await prisma.jump.findUniqueOrThrow({ where: { id: jumpId } })).status).toBe("DONE");
@@ -96,12 +97,12 @@ test("notes are distinct from logged conversations and conversation links presel
   await expect(page.getByText("Check in with Rae Taylor", { exact: true })).toHaveCount(0);
 });
 test("preferences can disable suggestions or change the interval", async ({ page }) => {
-  await page.goto("/account/preferences#quiet-days");
+  await page.goto("/account/preferences/quiet-days");
   await page.getByLabel("Suggest check-ins after quiet days").uncheck();
   await page.getByRole("button", { name: "Save check-in preferences", exact: true }).click();
   await expect(page.getByText("Quiet-day check-in preferences saved.", { exact: true })).toBeVisible();
   await page.goto("/jumps"); await expect(page.getByRole("region", { name: "Quiet-day check-ins", exact: true })).toHaveCount(0);
-  await page.goto("/account/preferences#quiet-days");
+  await page.goto("/account/preferences/quiet-days");
   await page.getByLabel("Suggest check-ins after quiet days").check();
   await page.getByLabel("Quiet days before a suggestion").fill("120");
   await page.getByRole("button", { name: "Save check-in preferences", exact: true }).click();

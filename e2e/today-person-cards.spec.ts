@@ -254,6 +254,7 @@ test("a quick action from the list keeps focus: on the person's next row, or els
   // Pat has nothing else due, so Mark done under "•••" leaves focus on its Undo.
   await card(page, id.pat).getByRole("button", { name: "More options for Pat Single", exact: true }).focus();
   await page.keyboard.press("Enter");
+  await card(page, id.pat).locator(".later-more > summary").click();
   await pressOutcome(page, page.getByRole("button", { name: "Mark done for Pat Single", exact: true }), id.pat);
   await expect(page.locator(`[data-follow-up-undo][data-jump-workflow="${id.pat}"]`).getByRole("button", { name: "Undo", exact: true })).toBeFocused();
 });
@@ -346,6 +347,7 @@ test.describe("on a wider screen", () => {
     await review.evaluate(element => element.setAttribute("data-kept", ""));
     // Her call, marked done from its "•••" options: a quick action, so focus goes to her text's row (D70).
     await card(page, id.gwenCall).getByRole("button", { name: "More options for Gwen Group: Call at 12:02 AM", exact: true }).click();
+    await card(page, id.gwenCall).locator(".later-more > summary").click();
     await record(page, card(page, id.gwenCall).getByRole("button", { name: "Mark done for Gwen Group", exact: true }), id.gwenCall);
     const trigger = card(page, id.gwenText).getByRole("button", { name: /^Review message for Gwen Group/ });
     await expect(trigger).toBeFocused();
@@ -463,7 +465,8 @@ test("work categories and real task lines remain usable at 320px with 200% text"
     }
     // A real outcome and Undo update categories along with the established headline counts.
     await card(page, id.gwenText).getByRole("button", { name: /^Review message for Gwen Group/ }).click();
-    await record(page, openReview(page).getByRole("button", { name: "Skip Beat", exact: true }), id.gwenText);
+    await openReview(page).getByRole("button", { name: "Later", exact: true }).click();
+    await record(page, page.getByRole("dialog", { name: "Do this later", exact: true }).getByRole("button", { name: "Skip Beat", exact: true }), id.gwenText);
     await expect(categories.locator("li")).toHaveText(["Overdue · 1", "Due today · 3", "Needs your input · 1", "Upcoming · 1"]);
     await page.locator(`[data-follow-up-undo][data-jump-workflow="${id.gwenText}"]`).getByRole("button", { name: "Undo", exact: true }).click();
     await expect(categories.locator("li")).toHaveText(["Overdue · 2", "Due today · 3", "Needs your input · 1", "Upcoming · 1"]);

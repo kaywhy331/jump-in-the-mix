@@ -93,14 +93,16 @@ test("future appointments precede later follow-ups on both surfaces in the accou
   const appointment = await prisma.calendarEntry.create({ data: { workspaceId, contactId: contact.id, kind: "MEETING", title: "Site visit", startsAt: new Date("2099-11-03T17:00:00Z"), endsAt: new Date("2099-11-03T18:00:00Z"), timezone: "UTC" } });
   for (const route of [`/contacts/${contact.id}`, "/jumps"]) {
     await visit(page, route);
-    await expect(next(page).locator(".contact-review-button")).toHaveText("View appointment");
+    await expect(next(page).locator(".next-action-link").first()).toHaveText("View appointment");
     await expect(next(page)).toContainText("9:00 AM");
     await expect(next(page)).not.toContainText("Nothing scheduled");
   }
   await prisma.calendarEntry.delete({ where: { id: appointment.id } });
   for (const route of [`/contacts/${contact.id}`, "/jumps"]) {
     await visit(page, route);
-    await expect(next(page).locator(".contact-review-button")).toHaveText("Review message");
+    await expect(next(page).locator(".next-action-link").first()).toHaveText("Review message");
+    // A date still to come is not Today's main button (JITM-06 §2.37).
+    await expect(next(page).locator(".button.primary")).toHaveCount(route === "/jumps" ? 0 : 1);
     await expect(next(page)).toContainText("Nov 4");
     await expect(next(page)).not.toContainText("Nothing scheduled");
   }
@@ -133,7 +135,7 @@ test("a Next link to another view looks pressed at once and stays so until that 
   await page.setViewportSize({ width: 375, height: 667 });
   await visit(page, "/jumps");
   // Nothing is due, so Today lists no card for it and Next leads with it (UXA-02).
-  const link = next(page).locator(".contact-review-button");
+  const link = next(page).locator(".next-action-link").first();
   await expect(link).toHaveAttribute("href", `/jumps?jump=${pending.id}&range=all`);
   await expect.poll(() => link.evaluate(element => Object.keys(element).some(key => key.startsWith("__reactProps")))).toBe(true);
   const resting = await link.evaluate(element => getComputedStyle(element).filter);
