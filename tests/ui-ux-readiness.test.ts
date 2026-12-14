@@ -37,6 +37,17 @@ describe("selected public example survives invitation onboarding", () => {
       expect([step.body, step.subject].join(" ")).not.toMatch(/in your inbox|two options|in the fall|as (you suggested|promised)|on Thursday|on Saturday|your planning cycle|talking today|I’ll reach out|I’ve selected|{{Your Name}}/i);
     }
   });
+  it("keeps older profession-only invitations usable without inventing a commitment", () => {
+    for (const { id } of PERSONAS) {
+      const plan = starterPlanForMarketingScenario(id)!;
+      expect(plan.steps).toHaveLength(1);
+      const [step] = plan.steps;
+      expect(step.body).toContain("{{First Name}}");
+      expect(step.body).toContain("?");
+      expect(step.body).toContain(step.channel === "EMAIL" ? "{{Email Signature}}" : "{{SMS Signature}}");
+      expect([step.subject, step.body].join(" ")).not.toMatch(/you asked|you wanted|in your inbox|two options|as promised|on (Monday|Thursday)|we spoke/i);
+    }
+  });
   it("rejects unknown and prototype-property choices", () => {
     for (const value of ["painting~unknown", "painting~constructor", "painting~estimate-sent~anything", "unknown~quote"]) expect(marketingScenarioId(value)).toBeNull();
   });
