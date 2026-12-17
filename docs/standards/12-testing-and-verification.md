@@ -2,9 +2,9 @@
 id: JITM-12
 title: Testing and verification
 status: active
-version: 4.0.0
+version: 4.1.0
 owner: Kevin
-last_reviewed: 2026-12-05
+last_reviewed: 2026-12-17
 applies_to: [tests, e2e, checks, ci, screenshots, reports]
 supersedes: []
 sources:
@@ -134,6 +134,8 @@ A failure seen only in batch, one that passes every time alone, is not yet order
 
 **2.21** Suites that write data run only against a loopback database named `jitm_design_*`. Deterministic test credentials and demo data MUST NOT be created in production, and no test uses a real customer's account; production checks use the temporary synthetic owner in JITM-14 §2.17. [SOURCE docs/BROWSER_E2E.md:31,39] [SOURCE docs/LOCAL_TESTING.md:16] [SHIPPED 9439fd6 scripts/test-isolated-database.mjs:11]
 
+**2.29** Before any `db:` or seed command during development or verification, agents MUST set `DATABASE_URL` to their own disposable loopback `jitm_design_*` database in the same shell. Never rely on the application's development fallback or use a shared local database for these writes. Database write entry points MUST load the worktree's `.env` without overriding the process environment and refuse a missing or blank `DATABASE_URL` and `NETLIFY_DB_URL` before any query or connection, including import-time effects; diagnostics name `DATABASE_URL` without printing its value. Prisma database commands MUST have no fixed fallback address, while client generation remains possible without an address. Unset-address and deliberately broken-guard probes MUST run with connection interception or isolation that prevents access to shared or real databases; tests prove the detector catches an unguarded entry point. [PROPOSED]
+
 **2.22** Tests MUST NOT depend on the wall clock or the time of day: pin the clock or build times from a fixed instant. [SOURCE docs/HOMEPAGE_RELEASE_AND_ROLLBACK_2026-09-10.md:61] [SOURCE docs/BETA_BLOCKERS_RELEASE_2026-09-26.md:29]
 
 **2.23** Direct API calls in tests send the same-origin headers production requires, so they exercise the real origin check. [SOURCE docs/MARKETPLACE_PRODUCTION_RELEASE_2026-09-24.md:52]
@@ -229,3 +231,4 @@ Open or partially resolved finding IDs and owners (details and landed evidence: 
 - 3.1.0 — 2026-11-09 — Base ef7a02c7b86d29d9c3ed5cab4928758166e24740. Add §2.26 states/touch/orientation evidence; §2.18 points to the full JITM-07 §5 matrix instead of an export-only shortcut.
 - 3.2.0 — 2026-11-20 — Base a7b8316. New §2.27: app-route speed is measured as the content reveal and blocking time from navigation start, with `npm run test:app-reveal` (UXD-04's gaps). §6: the UXD checks are done and their open findings have owners. Recorded in `docs/UXD_FOLLOWUP_STANDARDS_DECISION_2026-11-20.md`.
 - 4.0.0 — 2026-12-05 — Base 134edf7d0302c0194b915a3e12b556fbad22f055. Add §2.28 for task scratch under the worktree's `.artifacts/`, temporary-folder variables, server shutdown and evidence preservation; change §2.25 to require one reusable browser cache per Playwright version outside temporary folders and worktrees, replacing the historical temporary-folder example. This changes the existing rule's meaning and requires a major version under JITM-17 §2.3. §2.28 includes a named full-Chromium socket-path exception for Lighthouse, app-reveal and native browser zoom; reports and transform caches stay in the worktree.
+- 4.1.0 — 2026-12-17 — Add proposed §2.29 beside §2.21: explicit disposable database addresses for verification, early write-command refusal, worktree-anchored dotenv precedence, and isolated negative probes after an unset-address seed wrote partial synthetic rows to a shared local database on 2026-12-03.

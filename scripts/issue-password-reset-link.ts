@@ -1,3 +1,4 @@
+import "./lib/require-database-url";
 import { AUTH_TOKEN_PURPOSES, issueAuthToken } from "../src/lib/auth-tokens";
 import { env } from "../src/lib/env";
 import { prisma } from "../src/lib/prisma";

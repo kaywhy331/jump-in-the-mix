@@ -1,3 +1,4 @@
+import "../scripts/lib/require-database-url";
 import bcrypt from "bcryptjs";
 import { prisma } from "../src/lib/prisma";
 import { generateJumps } from "../src/lib/jump-engine";
