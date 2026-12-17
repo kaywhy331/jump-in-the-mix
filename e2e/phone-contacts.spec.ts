@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { createHash, randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { prisma } from "../src/lib/prisma";
 
@@ -155,4 +156,173 @@ test("Add from your phone passes automated accessibility checks in both themes a
   } finally {
     await prisma.contactShareKey.deleteMany({ where: { userId: owner.id } });
   }
+});
+
+test.describe("Contacts directory and History", () => {
+  test.skip(!/^postgres(?:ql)?:\/\/[^@]*@(?:localhost|127\.0\.0\.1):\d+\/jitm_design_/.test(process.env.DATABASE_URL ?? ""), "Disposable local database only");
+  const token = randomUUID();
+  let workspaceId: string, ownerId: string, contactId: string;
+  const wording = "New project inquiry: decision recorded.";
+
+  test.beforeAll(async () => {
+    const owner = await prisma.user.create({ data: { email: `contacts-${token}@example.com`, name: "Sample owner", passwordHash: "fixture-only", emailVerifiedAt: new Date() } });
+    ownerId = owner.id;
+    const workspace = await prisma.workspace.create({ data: { ownerId, slug: `contacts-${token}`, name: "Sample workspace", members: { create: { userId: ownerId, role: "OWNER" } }, profile: { create: { onboardingDone: true } } } });
+    workspaceId = workspace.id;
+    await prisma.userPreference.create({ data: { userId: ownerId, timezone: "America/Los_Angeles" } });
+    await prisma.session.create({ data: { userId: ownerId, tokenHash: createHash("sha256").update(token).digest("hex"), expiresAt: new Date(Date.now() + 3_600_000) } });
+    for (const name of ["Alex Sample", "Blair Sample", "Casey Sample", "Drew Sample", "Ellis Sample"]) {
+      const contact = await prisma.contact.create({ data: { workspaceId, displayName: name } });
+      if (name === "Alex Sample") contactId = contact.id;
+    }
+    await prisma.contactActivity.createMany({ data: [
+      ...Array.from({ length: 6 }, (_, index) => ({ workspaceId, contactId, kind: "CUSTOMER_NOTE" as const, summary: wording, occurredAt: new Date(`2026-12-04T${18 + index}:00:00Z`), metadata: { workflowInstanceId: "sample-workflow" } })),
+      { workspaceId, contactId, kind: "CUSTOMER_NOTE", summary: wording, occurredAt: new Date("2026-12-04T17:00:00Z"), metadata: { conversation: false } },
+      { workspaceId, contactId, kind: "CUSTOMER_NOTE", summary: wording, occurredAt: new Date("2026-12-04T16:00:00Z"), metadata: { unrecognized: true } }
+    ] });
+  });
+
+  test.afterAll(async () => {
+    if (workspaceId) await prisma.workspace.delete({ where: { id: workspaceId } });
+    if (ownerId) await prisma.user.delete({ where: { id: ownerId } });
+  });
+
+  test.beforeEach(async ({ context, baseURL }) => {
+    await context.addCookies([{ name: "jitm_session", value: token, url: baseURL! }]);
+  });
+
+  test("Contacts route shows skeleton rows while its data is loading", async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    // Hold this disposable database's contact read until the route fallback paints.
+    let release!: () => void;
+    let locked!: () => void;
+    const ready = new Promise<void>(resolve => { locked = resolve; });
+    const hold = new Promise<void>(resolve => { release = resolve; });
+    const transaction = prisma.$transaction(async tx => {
+      await tx.$executeRaw`LOCK TABLE "Contact" IN ACCESS EXCLUSIVE MODE`;
+      locked();
+      await hold;
+    }, { timeout: 30_000 });
+    await ready;
+    let navigation: Promise<unknown> | undefined;
+    try {
+      navigation = page.goto("/contacts", { waitUntil: "commit" });
+      const loading = page.getByRole("status", { name: "Loading contacts", exact: true });
+      await expect(loading).toBeVisible();
+      await expect(loading.getByRole("heading", { name: "Contacts", exact: true })).toBeVisible();
+      await expect(loading.locator('[class*="row"]')).toHaveCount(6);
+      if (process.env.CONTACTS_ARTIFACTS) await page.screenshot({ path: `${process.env.CONTACTS_ARTIFACTS}/loading-${testInfo.project.name}.png`, fullPage: true });
+    } finally {
+      release();
+      await transaction;
+      await navigation;
+    }
+    await expect(page.locator(".contact-select-row")).toHaveCount(5);
+    await expect(page.getByRole("status", { name: "Loading contacts", exact: true })).toBeHidden();
+  });
+
+  test("whole rows navigate by tap and keyboard while selection and pagination stay intact", async ({ page, isMobile }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/contacts");
+    const row = page.locator(".contact-select-row").filter({ has: page.getByRole("heading", { name: "Alex Sample", exact: true }) });
+    await expect(row).toBeVisible();
+    if (process.env.CONTACTS_ARTIFACTS) await page.screenshot({ path: `${process.env.CONTACTS_ARTIFACTS}/directory-${testInfo.project.name}.png`, fullPage: true });
+    await expect(page.getByRole("navigation", { name: "Contact result pages" })).toHaveCount(0);
+    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(56);
+    if (isMobile) await row.tap({ position: { x: 4, y: 30 } });
+    else await row.click({ position: { x: 4, y: 30 } });
+    await expect(page).toHaveURL(new RegExp(`/contacts/${contactId}$`));
+    await page.goto("/contacts");
+    await row.getByRole("link", { name: "Alex Sample", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(new RegExp(`/contacts/${contactId}$`));
+    await page.goto("/contacts");
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await row.getByRole("checkbox").check();
+    await expect(row.getByRole("checkbox")).toBeChecked();
+    await row.click({ position: { x: 70, y: 30 } });
+    await expect(row.getByRole("checkbox")).not.toBeChecked();
+    await row.getByRole("checkbox").focus();
+    await page.keyboard.press("Space");
+    await expect(row.getByRole("checkbox")).toBeChecked();
+    await expect(page).toHaveURL(/\/contacts$/);
+    await page.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(row.getByRole("checkbox")).toBeHidden();
+
+    await prisma.contact.createMany({ data: Array.from({ length: 46 }, (_, index) => ({ workspaceId, displayName: `Pagination sample ${index}` })) });
+    try {
+      await page.goto("/contacts");
+      const pages = page.getByRole("navigation", { name: "Contact result pages" });
+      await expect(pages).toContainText("Page 1 of 2");
+      await pages.getByRole("link", { name: "Next", exact: true }).click();
+      await expect(pages).toContainText("Page 2 of 2");
+      await expect(page.locator(".contact-select-row")).toHaveCount(1);
+    } finally {
+      await prisma.contact.deleteMany({ where: { workspaceId, displayName: { startsWith: "Pagination sample" } } });
+    }
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/contacts?person=" + contactId);
+    const other = page.locator(".contact-select-row").filter({ has: page.getByRole("heading", { name: "Blair Sample", exact: true }) });
+    await other.click({ position: { x: 4, y: 30 } });
+    await expect(page.locator("#contact-profile-heading")).toHaveText("Blair Sample");
+    await expect(page.locator("#contact-profile-heading")).toBeFocused();
+  });
+
+  test("History groups only generated events and More precedes History", async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/contacts/${contactId}`);
+    const response = await page.request.get(`/api/contacts/${contactId}/activity`);
+    expect(response.ok()).toBe(true);
+    const payload = await response.json();
+    expect(payload.items.filter((item: { isGeneratedEvent: boolean }) => item.isGeneratedEvent)).toHaveLength(6);
+    expect(payload.items.filter((item: { isGeneratedEvent: boolean }) => item.isGeneratedEvent === false)).toHaveLength(2);
+    for (const item of payload.items) expect(item).not.toHaveProperty("metadata");
+    const history = page.locator("#contact-history");
+    await expect(history.getByText(wording, { exact: true }).first()).toBeVisible();
+    if (process.env.CONTACTS_ARTIFACTS) await page.screenshot({ path: `${process.env.CONTACTS_ARTIFACTS}/history-${testInfo.project.name}.png`, fullPage: true });
+    expect(await page.locator(".contact-detail-more").evaluate(node => Boolean(node.compareDocumentPosition(document.getElementById("contact-history")!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+    const group = history.locator("details").filter({ has: page.locator("summary", { hasText: "6 events" }) });
+    await expect(group).toHaveCount(1);
+    await expect(history.locator('p[class*="personalWords"]')).toHaveCount(2);
+    await expect(group.locator("ol")).toBeHidden();
+    await group.locator("summary").focus();
+    await page.keyboard.press("Enter");
+    await expect(group.locator("ol > li")).toHaveCount(6);
+    await expect(group.getByText(wording, { exact: true })).toHaveCount(6);
+    expect(await group.locator("p").first().evaluate(node => getComputedStyle(node).fontFamily)).not.toMatch(/Newsreader/);
+    expect(await history.locator('p[class*="personalWords"]').first().evaluate(node => getComputedStyle(node).fontFamily)).toMatch(/Newsreader/);
+    await group.locator("summary").click();
+    for (const width of [320, 360, 390, 430, 1440]) for (const theme of ["light", "dark"]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      if (process.env.CONTACTS_ARTIFACTS) await page.screenshot({ path: `${process.env.CONTACTS_ARTIFACTS}/history-${width}-${theme}-${testInfo.project.name}.png`, fullPage: true });
+    }
+  });
+
+  test("directory targets and History remain readable at phone and desktop widths", async ({ page }, testInfo) => {
+    await page.goto("/contacts");
+    for (const width of [320, 360, 390, 430, 1440]) for (const theme of ["light", "dark"]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      const row = page.locator(".contact-select-row").first();
+      await row.scrollIntoViewIfNeeded();
+      const box = (await row.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(56);
+      expect(await row.evaluate(node => {
+        const box = node.getBoundingClientRect();
+        return document.elementFromPoint(box.x + 4, box.y + box.height / 2)?.closest("a")?.getAttribute("href");
+      })).toMatch(/^\/contacts\//);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      if (process.env.CONTACTS_ARTIFACTS) await page.screenshot({ path: `${process.env.CONTACTS_ARTIFACTS}/directory-${width}-${theme}-${testInfo.project.name}.png`, fullPage: true });
+    }
+    await page.goto(`/contacts/${contactId}`);
+    await expect(page.locator("#contact-history").getByText(wording, { exact: true }).first()).toBeVisible();
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      const scan = await new AxeBuilder({ page }).include("#contact-history").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+      expect(scan.violations).toEqual([]);
+    }
+  });
 });

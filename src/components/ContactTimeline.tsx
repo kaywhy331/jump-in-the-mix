@@ -9,6 +9,7 @@ import { formatDate, formatDateTime, type DisplayFormatPreferences } from "@/lib
 import { channelName } from "@/lib/display-labels";
 
 type TimelineItem = {
+  isGeneratedEvent?: boolean;
   conversation?: boolean;
   id: string;
   source: "activity" | "jump";
@@ -32,6 +33,7 @@ function requestId(): string {
 }
 
 function label(item: TimelineItem): string {
+  if (item.isGeneratedEvent) return "System update";
   if (item.conversation) return item.visibility === "PRIVATE" ? "Private conversation" : "Conversation";
   if (item.kind === "CUSTOMER_NOTE") return "Note";
   if (item.kind === "PRIVATE_UPDATE") return "Private note";
@@ -45,6 +47,22 @@ function label(item: TimelineItem): string {
   if (item.outcome === "SKIPPED") return "Follow-up skipped";
   if (item.outcome === "REOPENED") return "Follow-up reopened";
   return "Marked complete";
+}
+
+/** Keep the newest entry's position; compare full local dates, including the year. */
+export function groupTimelineItems(items: TimelineItem[], timeZone: string): TimelineItem[][] {
+  const date = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
+  const groups: TimelineItem[][] = [];
+  const generated = new Map<string, TimelineItem[]>();
+  for (const item of items) {
+    if (item.isGeneratedEvent !== true) { groups.push([item]); continue; }
+    const key = JSON.stringify([date.format(new Date(item.occurredAt)), item.source, item.kind, item.summary,
+      item.outcome, item.channel, item.visibility, Boolean(item.conversation), item.nextCommitmentAt]);
+    const group = generated.get(key);
+    if (group) group.push(item);
+    else { const entries = [item]; generated.set(key, entries); groups.push(entries); }
+  }
+  return groups;
 }
 
 export function ContactTimeline({
@@ -98,6 +116,8 @@ export function ContactTimeline({
     if (filter === "NOTES") return item.kind === "CUSTOMER_NOTE" || item.kind === "PRIVATE_UPDATE";
     return true;
   }), [filter, items]);
+
+  const groupedItems = useMemo(() => groupTimelineItems(visibleItems, displayPreferences.timeZone), [visibleItems, displayPreferences.timeZone]);
 
   const correctNote = async (item: TimelineItem, remove = false) => {
     if (remove && !(await confirm({ title: "Remove this note from the timeline?", description: "This cannot be undone.", confirmLabel: "Remove note", danger: true }))) return;
@@ -161,7 +181,10 @@ export function ContactTimeline({
       {!loading && !visibleItems.length && <p className={styles.loading}>{filter === "ALL" ? "No history yet. Complete a follow-up or add the first note above." : "No events match this filter. Choose All to see other history."}</p>}
       {visibleItems.length > 0 && (
         <ol className={styles.timelineList}>
-          {visibleItems.map((item) => (
+          {groupedItems.map((group) => {
+            const item = group[0];
+            const personalNote = !item.isGeneratedEvent && (item.kind === "CUSTOMER_NOTE" || item.kind === "PRIVATE_UPDATE");
+            return (
             <li className={styles.timelineItem} key={item.id}>
               <time className={styles.timelineDate} dateTime={item.occurredAt} title={formatDateTime(item.occurredAt, displayPreferences)}>{formatDate(item.occurredAt, displayPreferences, { year: undefined })}</time>
               <div className={styles.timelineBody}>
@@ -171,12 +194,19 @@ export function ContactTimeline({
                   {item.visibility === "PRIVATE" && <span className={styles.privateBadge}>Private</span>}
 
                 </div>
-                {item.summary && <p className={item.kind === "CUSTOMER_NOTE" || item.kind === "PRIVATE_UPDATE" ? styles.personalWords : undefined}>{item.summary}</p>}
-                {(item.kind === "CUSTOMER_NOTE" || item.kind === "PRIVATE_UPDATE") && <div>{editing === item.id ? <form onSubmit={event => { event.preventDefault(); void correctNote(item); }}><label className="field"><span>Correct note</span><textarea value={correction} onChange={event => setCorrection(event.target.value)} maxLength={4000} required /></label><button className="button primary" type="submit" disabled={saving}>{saving ? "Saving…" : "Save correction"}</button><button className="button" type="button" onClick={() => setEditing(null)}>Cancel correction</button></form> : <details className={`disclosure-menu ${styles.noteActions}`}><summary aria-label={`Options for note from ${formatDateTime(item.occurredAt, displayPreferences)}`}><AppIcon name="more" /></summary><div><button type="button" className="text-button" onClick={() => { setEditing(item.id); setCorrection(item.summary ?? ""); }}>Edit note</button><button type="button" className="text-button" disabled={saving} onClick={() => void correctNote(item, true)}>Remove note</button></div></details>}</div>}
+                {item.summary && <p className={personalNote ? styles.personalWords : undefined}>{item.summary}</p>}
+                {group.length > 1 && <details>
+                  <summary>{group.length} events<span className="sr-only"> · {item.summary}</span></summary>
+                  <ol>{group.map(entry => <li key={entry.id}>
+                    <time className={styles.timelineDate} dateTime={entry.occurredAt}>{formatDateTime(entry.occurredAt, displayPreferences)}</time>
+                    <p>{entry.summary}</p>
+                  </li>)}</ol>
+                </details>}
+                {personalNote && <div>{editing === item.id ? <form onSubmit={event => { event.preventDefault(); void correctNote(item); }}><label className="field"><span>Correct note</span><textarea value={correction} onChange={event => setCorrection(event.target.value)} maxLength={4000} required /></label><button className="button primary" type="submit" disabled={saving}>{saving ? "Saving…" : "Save correction"}</button><button className="button" type="button" onClick={() => setEditing(null)}>Cancel correction</button></form> : <details className={`disclosure-menu ${styles.noteActions}`}><summary aria-label={`Options for note from ${formatDateTime(item.occurredAt, displayPreferences)}`}><AppIcon name="more" /></summary><div><button type="button" className="text-button" onClick={() => { setEditing(item.id); setCorrection(item.summary ?? ""); }}>Edit note</button><button type="button" className="text-button" disabled={saving} onClick={() => void correctNote(item, true)}>Remove note</button></div></details>}</div>}
                 {item.nextCommitmentAt && <p><strong>Next follow-up:</strong> {formatDateTime(item.nextCommitmentAt, displayPreferences)}</p>}
               </div>
             </li>
-          ))}
+          ); })}
         </ol>
       )}
       <p className="sr-only" role="status">Showing {items.length} events in this view.</p>
