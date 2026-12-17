@@ -66,12 +66,12 @@ export function buildSupportReplyEmail(input: {
             <p style="margin:0 0 16px;line-height:1.65;">Hello ${safeName},</p>
             <p style="margin:0 0 20px;line-height:1.65;color:#647089;">We added a response to ticket <strong style="color:#172036;">${safeReference}</strong>.</p>
             <div style="margin:0 0 22px;padding:18px;border:1px solid #dfe4ee;border-radius:14px;background:#f8f9fc;">
-              <div style="font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#647089;">Ticket title</div>
+              <div style="font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#647089;">Ticket title</div>
               <h2 style="margin:6px 0 18px;font-size:19px;line-height:1.35;color:#172036;">${safeTitle}</h2>
               <div style="height:1px;background:#dfe4ee;margin:0 0 18px;"></div>
               ${bodyHtml(input.responseBody)}
             </div>
-            <a href="${safeUrl}" style="display:inline-block;padding:12px 18px;border-radius:11px;background:#5d4cf2;color:#ffffff;text-decoration:none;font-weight:750;">View and reply to ticket</a>
+            <a href="${safeUrl}" style="display:inline-block;padding:12px 18px;border-radius:11px;background:#5d4cf2;color:#ffffff;text-decoration:none;font-weight:700;">View and reply to ticket</a>
             <p style="margin:22px 0 0;line-height:1.6;color:#647089;font-size:14px;">Reply inside the ticket so your full support conversation and timestamps remain together.</p>
           </td></tr>
           <tr><td style="padding:18px 26px;border-top:1px solid #dfe4ee;background:#fbfcfe;color:#647089;font-size:12px;line-height:1.55;">

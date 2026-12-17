@@ -8,6 +8,7 @@ import { newContactStage } from "@/lib/journey";
 import { everyoneMixesForNewPeople, newContactPlacementSetting, placeableMixFilter } from "@/lib/new-contact-placement";
 import { prisma } from "@/lib/prisma";
 import { BackLink } from "@/components/BackLink";
+import { ViewOnlySupportNotice } from "@/components/ViewOnlySupportNotice";
 
 export const metadata: Metadata = { title: "Import Contacts" };
 
@@ -15,7 +16,7 @@ export default async function ImportContactsPage({ searchParams }: { searchParam
   const query = await searchParams;
   const onboarding = query.onboarding === "1";
   const returnTo = workflowContinuation(query.returnTo);
-  const { workspace } = await requireWorkspace();
+  const { workspace, impersonation } = await requireWorkspace();
   const [rawGroups, groupStates, customFields, dateTypes, activeContacts, placement, placeableMixes, everyoneMixes, stage] = await Promise.all([
     prisma.group.findMany({
       where: { workspaceId: workspace.id },
@@ -49,13 +50,14 @@ export default async function ImportContactsPage({ searchParams }: { searchParam
 
   return (
     <div className="page import-contacts-page">
+      {impersonation && <ViewOnlySupportNotice />}
       <BackLink href="/contacts" label="Contacts" /><header className="page-header">
         <div><h1>Import Contacts</h1><p>Choose a file, check anything that needs a decision, then import. You can leave while it finishes.</p></div>
         
       </header>
       {onboarding && <p>After importing, return to your setup tab; saved people refresh automatically and your other choices stay there. <Link href="/onboarding">Open setup</Link> if you closed it.</p>}
       {returnTo && <p className="notice">After importing, <Link href={returnTo}>return to your selected Mix and choose a person</Link>. Importing does not start this Mix.</p>}
-      <ContactImportWizardV2
+      <fieldset disabled={Boolean(impersonation)} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}><ContactImportWizardV2
         groups={groups.map((group) => ({ id: group.id, name: group.name, contactCount: group._count.memberships }))}
         customFields={customFields}
         dateTypes={dateTypes}
@@ -65,7 +67,7 @@ export default async function ImportContactsPage({ searchParams }: { searchParam
         stageNote={stageMix}
         stageMixId={stage?.mix?.id ?? null}
         everyoneMixes={everyoneMixes.map((mix) => mix.name)}
-      />
+      /></fieldset>
     </div>
   );
 }

@@ -7,15 +7,20 @@ import { EMAIL_FIELD_MESSAGES } from "@/lib/field-validation";
 import { verifiedErrorMessage } from "@/lib/form-errors";
 import { requestStopInvitationsAction, stopInvitationsAction } from "@/lib/invitation-preference-actions";
 
-export const metadata: Metadata = { title: "Manage invitation emails", robots: { index: false, follow: false }, referrer: "no-referrer" };
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ stopped?: string }> }): Promise<Metadata> {
+  const { stopped } = await searchParams;
+  return { title: stopped ? "Invitation emails stopped" : "Leave the waitlist", robots: { index: false, follow: false }, referrer: "no-referrer" };
+}
 
 export default async function LeaveWaitlistPage({ searchParams }: { searchParams: Promise<{ token?: string; error?: string; sig?: string; submitted?: string; stopped?: string }> }) {
   const params = await searchParams;
   const error = verifiedErrorMessage(params);
   const token = params.token && /^[A-Za-z0-9_-]{43}$/.test(params.token) ? params.token : null;
+  const invalidToken = Boolean(params.token && !token);
   return <AuthCard>
     <h1>{params.stopped ? "Invitation emails stopped" : "Leave the waitlist"}</h1>
     {error && <Notice type="error">{error}</Notice>}
+    {invalidToken && <Notice type="error">This link is incomplete or invalid. Enter your email below for a new confirmation link.</Notice>}
     {params.submitted && <Notice>If this email has a waitlist request or an unused invitation, we’ve sent a link to confirm your choice. Already stopped? You don’t need to do anything else.</Notice>}
     {params.stopped ? <>
       <Notice type="success">You’re off the waitlist. Your unused invitations have been canceled, and members cannot send you new invitations.</Notice>

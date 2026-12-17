@@ -1,7 +1,7 @@
 /* The logo's speech outline belongs to messages and a few welcoming moments. */
 :root {
-  --conversation-stroke: #273044;
-  --conversation-shadow: #dcd6f6;
+  --conversation-stroke: var(--border);
+  --conversation-shadow: var(--violet-wash);
 }
 
 .speech-bubble {

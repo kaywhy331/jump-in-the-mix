@@ -8,8 +8,13 @@ import { CONTACT_REVISION_INCLUDE, contactRevision } from "@/lib/contact-revisio
 import { mergeGroupActivity } from "@/lib/group-activity";
 import { prisma } from "@/lib/prisma";
 import { customerReturnPath } from "@/lib/customer-return-path";
+import { ViewOnlySupportNotice } from "@/components/ViewOnlySupportNotice";
 
-export const metadata: Metadata = { title: "Edit contact" };
+export async function generateMetadata({ params }: { params: Promise<{ contactId: string }> }): Promise<Metadata> {
+  const [{ contactId }, { workspace }] = await Promise.all([params, requireWorkspace()]);
+  const contact = await prisma.contact.findFirst({ where: { id: contactId, workspaceId: workspace.id, archivedAt: null }, select: { displayName: true } });
+  return { title: contact ? `Edit ${contact.displayName}` : "Page not found" };
+}
 
 export default async function EditContactPage({
   params,
@@ -18,7 +23,7 @@ export default async function EditContactPage({
   params: Promise<{ contactId: string }>;
   searchParams: Promise<{ error?: string; at?: string; sig?: string; returnTo?: string }>;
 }) {
-  const [{ contactId }, query, { session, workspace }] = await Promise.all([params, searchParams, requireWorkspace()]);
+  const [{ contactId }, query, { session, workspace, impersonation }] = await Promise.all([params, searchParams, requireWorkspace()]);
   const [contact, rawGroups, groupStates, customFields] = await Promise.all([
     prisma.contact.findFirst({
       where: { id: contactId, workspaceId: workspace.id, archivedAt: null },
@@ -37,7 +42,9 @@ export default async function EditContactPage({
     <div className="page page--form">
       <BackLink href={returnTo ?? `/contacts/${contact.id}`} label={returnTo ? "Follow-up" : contact.displayName} />
       <header className="page-header"><div><h1>Edit {contact.displayName}</h1><p>Primary contact details are used in prepared follow-ups.</p></div></header>
+      {impersonation && <ViewOnlySupportNotice />}
       <UrlErrorNotice params={query} viewer={session} />
+      <fieldset disabled={Boolean(impersonation)} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
       <ContactForm
         mode="edit"
         revision={contactRevision(contact)}
@@ -57,7 +64,7 @@ export default async function EditContactPage({
           groupIds: contact.groupMemberships.map((membership) => membership.groupId),
           customFieldValues: contact.customFieldValues.map((item) => ({ definitionId: item.definitionId, value: item.value }))
         }}
-      />
+      /></fieldset>
     </div>
   );
 }

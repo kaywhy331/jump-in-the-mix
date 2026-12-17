@@ -23,7 +23,7 @@ button.settings-hub-card.device-contact-picker:disabled { cursor: progress; opac
   line-height: 1.42;
 }
 .quick-add-result span { color: var(--muted); }
-.quick-add-result a { color: var(--brand-dark); font-weight: 800; }
+.quick-add-result a { color: var(--brand-dark); font-weight: 700; }
 .quick-add-result.error { border-color: var(--danger-border); background: var(--status-danger-bg); }
 .duplicate-review { margin-top: 3px; }
 .duplicate-review > div { display: grid; gap: var(--space-1); margin: 7px 0; }

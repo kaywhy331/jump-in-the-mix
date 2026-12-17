@@ -100,7 +100,7 @@ test("adding a Mega-Mix offers its stage labels and links its Mixes", async ({ p
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/templates/journeys?journey=real-estate");
   await expect(page.getByText("Stage: New lead").first()).toBeVisible();
-  await page.getByRole("button", { name: "Set up this journey", exact: true }).click();
+  await page.getByRole("button", { name: "Set up this Mega-Mix", exact: true }).click();
   await page.getByRole("button", { name: "Review my setup", exact: true }).click();
   // The review's heading takes the focus one frame later; the keyboard goes on from there.
   await expect.poll(() => page.evaluate(() => document.activeElement?.tagName ?? "")).toMatch(/^H[2-4]$/);
@@ -282,7 +282,7 @@ test("the stage choices fit 320px with 200% text and work from the keyboard (EVD
   await capture(page, "contact-stages-320-200");
 
   await page.goto("/templates/journeys?journey=contractor");
-  await page.getByRole("button", { name: "Set up this journey", exact: true }).click();
+  await page.getByRole("button", { name: "Set up this Mega-Mix", exact: true }).click();
   await page.getByRole("button", { name: "Review my setup", exact: true }).click();
   // The review's heading takes the focus one frame later; the keyboard goes on from there.
   await expect.poll(() => page.evaluate(() => document.activeElement?.tagName ?? "")).toMatch(/^H[2-4]$/);

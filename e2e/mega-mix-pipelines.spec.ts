@@ -214,7 +214,7 @@ test("reviewing a ready-made Mega-Mix setup with no edits warns of no unsaved ch
   await page.goto("/templates/journeys?journey=contractor");
   // On a phone the setup is a pane of its own, opened from the preview.
   const review = page.getByRole("button", { name: "Review my setup", exact: true });
-  const setUp = page.getByRole("button", { name: "Set up this journey", exact: true });
+  const setUp = page.getByRole("button", { name: "Set up this Mega-Mix", exact: true });
   await expect(review.or(setUp).first()).toBeVisible();
   if (!await review.isVisible()) await setUp.click();
   await review.click();

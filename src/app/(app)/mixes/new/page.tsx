@@ -12,11 +12,12 @@ import { prisma } from "@/lib/prisma";
 import { timezoneForUser } from "@/lib/display-preferences";
 import { workflowEditorData } from "@/lib/mix-workflow";
 import { contactStageChoices } from "@/lib/mix-stage";
+import { ViewOnlySupportNotice } from "@/components/ViewOnlySupportNotice";
 
 export const metadata: Metadata = { title: "Create a Mix" };
 
 export default async function NewMixPage({ searchParams }: { searchParams: Promise<{ error?: string; at?: string; sig?: string; custom?: string }> }) {
-  const [query, { session, workspace, user }] = await Promise.all([searchParams, requireWorkspace()]);
+  const [query, { session, workspace, user, impersonation }] = await Promise.all([searchParams, requireWorkspace()]);
   const [timezone, activationPreference] = await Promise.all([timezoneForUser(user.id), prisma.userPreference.findUnique({ where: { userId: user.id }, select: { reviewMixActivation: true } })]);
   if (query.custom !== "1" && !query.error) redirect("/templates");
   const [dateTypes, rawGroups, groupStates, jumps, categories, industries, activeContactCount, missingEmailCount, missingPhoneCount] = await Promise.all([
@@ -39,7 +40,9 @@ export default async function NewMixPage({ searchParams }: { searchParams: Promi
       {/* Reached from several places: Back returns to the page the owner came from, or opens Mixes (JITM-BACK-03). */}
       <BackLink {...MIXES_FAMILY_BACK} />
       <header className="page-header"><div><h1>Create a Mix</h1><p>Every relationship starts with a first Beat. Add messages and reminders, then set their timing.</p></div></header>
+      {impersonation && <ViewOnlySupportNotice />}
       <UrlErrorNotice params={query} viewer={session} />
+      <fieldset disabled={Boolean(impersonation)} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
       <MixEditor customFields={customFields.map(field => ({ token: customFieldPlaceholder(field.key), label: field.name }))} reviewBeforeActivation={activationPreference?.reviewMixActivation ?? true}
         workflowSources={workflow.mixes.filter(item => item.status !== "ARCHIVED" && item.source !== "ONE_TIME").map(({ id, name }) => ({ id, name }))}
         workflowRevision={workflow.revision}
@@ -54,6 +57,7 @@ export default async function NewMixPage({ searchParams }: { searchParams: Promi
         missingPhoneCount={missingPhoneCount}
         contactStages={contactStages}
       />
+      </fieldset>
     </div>
   );
 }

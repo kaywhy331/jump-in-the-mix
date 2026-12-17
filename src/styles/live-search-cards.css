@@ -106,7 +106,7 @@ form[data-live-pending="true"]::after {
   background: transparent;
   color: var(--muted);
   font-size: var(--type-caption);
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.2;
   white-space: nowrap;
 }

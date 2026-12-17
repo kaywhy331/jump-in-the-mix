@@ -12,6 +12,7 @@ import { newContactStage } from "@/lib/journey";
 import { afterAnotherMixIds, newContactPlacementSetting, placeableMixWhere } from "@/lib/new-contact-placement";
 import { prisma } from "@/lib/prisma";
 import { BackLink } from "@/components/BackLink";
+import { ViewOnlySupportNotice } from "@/components/ViewOnlySupportNotice";
 
 export const metadata: Metadata = { title: "Add a contact" };
 
@@ -25,7 +26,7 @@ type SearchParams = {
 };
 
 export default async function NewContactPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const [query, { session, workspace, user }] = await Promise.all([searchParams, requireWorkspace()]);
+  const [query, { session, workspace, user, impersonation }] = await Promise.all([searchParams, requireWorkspace()]);
   const [rawGroups, groupStates, customFields, followUpType, placement, timezone, afterAnotherMix, stage] = await Promise.all([
     prisma.group.findMany({ where: { workspaceId: workspace.id }, orderBy: { name: "asc" } }),
     prisma.contactGroupState.findMany({ where: { workspaceId: workspace.id }, select: { groupId: true, isActive: true } }),
@@ -67,10 +68,11 @@ export default async function NewContactPage({ searchParams }: { searchParams: P
     <div className="page page--form">
       <BackLink href={continuation ?? "/contacts"} label={continuation ? "Journey" : "Contacts"} /><header className="page-header"><div><h1>Add a contact</h1><p>A phone number or email lets you prepare messages.</p></div></header>
       <UrlErrorNotice params={query} viewer={session} />
+      {impersonation && <ViewOnlySupportNotice />}
       {query.quickAddFallback && <Notice type="info">Your browser does not expose the native Contact Picker. Use this compact form instead; supported browsers also offer optional voice dictation for Public Notes.</Notice>}
       {continuation && <Notice type="info">Save this person to return to your selected Mix. You will choose when to start it.</Notice>}
       {!continuation && !query.quickAddFallback && <DeviceContactQuickAdd placement="new-contact" />}
-      <NewContactForm
+      <fieldset disabled={Boolean(impersonation)} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}><NewContactForm
         returnTo={continuation}
         draftId={query.draft?.slice(0, 100)}
         groups={groups.map((group) => ({ id: group.id, name: group.name, color: group.color, isActive: group.isActive }))}
@@ -82,7 +84,7 @@ export default async function NewContactPage({ searchParams }: { searchParams: P
           ...opening,
           ...(stage && stageMix ? { stageNote: `Your ${stage.name} stage starts ${stageMix.name} for new people.` } : {})
         } : null}
-      />
+      /></fieldset>
     </div>
   );
 }

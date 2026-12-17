@@ -35,3 +35,20 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   }
   return NextResponse.json({ outcome: status === "HAPPY" ? "happy" : "attention" });
 }
+
+export async function PATCH(_request: Request, { params }: { params: Promise<{ token: string }> }) {
+  const token = (await params).token.slice(0, 200);
+  const tokenHash = hashReviewToken(token);
+  const metadata = await getRequestMetadata();
+  const limit = await consumeRateLimit({ scope: "review-request.open", identifiers: [tokenHash, metadata.ipAddress], limit: 30, windowMs: 60 * 60_000 });
+  if (!limit.allowed) return NextResponse.json({ error: "Too many attempts. Try again later." }, { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } });
+  const record = await prisma.reviewRequest.findUnique({ where: { tokenHash } });
+  if (!record || record.expiresAt <= new Date()) return NextResponse.json({ error: "This feedback link is invalid or expired." }, { status: 404 });
+  if (record.status === "READY") {
+    await prisma.$transaction(async (tx) => {
+      const opened = await tx.reviewRequest.updateMany({ where: { id: record.id, status: "READY", openedAt: null }, data: { status: "OPENED", openedAt: new Date() } });
+      if (opened.count) await tx.contactActivity.create({ data: { workspaceId: record.workspaceId, contactId: record.contactId, kind: "SYSTEM", visibility: "WORKSPACE", summary: "Opened the private review check-in.", metadata: { reviewRequestId: record.id } } });
+    });
+  }
+  return NextResponse.json({ opened: true });
+}

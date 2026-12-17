@@ -16,7 +16,7 @@
 }
 .impersonation-banner > div { min-width: 0; display: grid; gap: 2px; }
 .impersonation-banner strong { font-size: .88rem; }
-.impersonation-banner span { font-size: .83rem; font-weight: 720; overflow-wrap: anywhere; }
+.impersonation-banner span { font-size: .83rem; font-weight: 700; overflow-wrap: anywhere; }
 .impersonation-banner small { color: var(--status-danger-ink); font-size: .75rem; }
 .impersonation-banner form { flex: 0 0 auto; }
 .app-shell.impersonating .sidebar { border-right-color: var(--danger-border); }
@@ -80,7 +80,7 @@
   border-radius: 11px;
   color: var(--muted);
   font-size: .8rem;
-  font-weight: 800;
+  font-weight: 700;
   white-space: nowrap;
 }
 .admin-nav a.active { background: var(--brand-soft); color: var(--brand-dark); }
@@ -88,7 +88,7 @@
 .admin-metric-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 11px; margin-bottom: 18px; }
 .admin-overview-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .admin-metric-card { min-height: 136px; margin: 0; display: grid; align-content: center; gap: 5px; }
-.admin-metric-card span { color: var(--muted); font-size: .78rem; font-weight: 800; }
+.admin-metric-card span { color: var(--muted); font-size: .78rem; font-weight: 700; }
 .admin-metric-card strong { font-size: 1.75rem; line-height: 1; }
 .admin-metric-card small { color: var(--muted); line-height: 1.45; }
 .admin-metric-card.healthy { border-color: var(--line); background: var(--status-success-bg); color: var(--status-success-ink); }

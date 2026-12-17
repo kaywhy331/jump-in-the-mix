@@ -51,7 +51,7 @@ export default async function NewContactsSettingsPage({ searchParams }: { search
     </section>
     <details className="card"><summary>Where this applies and what can override it</summary><ul className="new-contacts-rules">
       <li>Add a contact and Quick Add show the choice before you save. With Choose when adding, Add a contact starts with a follow-up ticked and Quick Add offers a Mix.</li>
-      <li>People from your phone and from <Link className="inline-action" href="/settings/connections">lead connections</Link> use this setting without a prompt. With Choose when adding, they wait on <Link className="inline-action" href="/jumps">Today</Link>’s No Mix line if no other rule starts a Mix. Each lead connection can follow this setting, choose its own Mix or start none.</li>
+      <li>People from your phone and from <Link className="inline-action" href="/settings/connections">lead sources</Link> use this setting without a prompt. With Choose when adding, they wait on <Link className="inline-action" href="/jumps">Today</Link>’s No Mix line if no other rule starts a Mix. Each lead connection can follow this setting, choose its own Mix or start none.</li>
       <li>Imports ask in their review step, with the default Mix already chosen when it applies. Nothing starts from an import without your confirmation.</li>
       <li>If a <Link className="inline-action" href="/settings/journey">Contact stage</Link> starts its own Mix for someone, the default Mix isn’t added on top. A Mix you pick while adding them still starts.</li>
       <li>Mixes for Everyone include new contacts whatever you choose here.</li>

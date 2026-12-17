@@ -34,7 +34,7 @@ beforeEach(() => {
 describe("errors on /account are signed for the person who caused them", () => {
   it("shows the refusal to its viewer and the fixed sentence to anyone else", async () => {
     const location = await redirectOf(revokeSessionAction(form({ sessionId: "session-current" })));
-    expect(location.startsWith("/account?error=")).toBe(true);
+    expect(location.startsWith("/account?section=security&error=")).toBe(true);
     expect(viewerErrorMessage(params(location), session)).toBe("Use Sign out to end the current session.");
     expect(viewerErrorMessage(params(location), { authUser: { id: "user-other" } })).toBe("Something went wrong. Please try again.");
   });

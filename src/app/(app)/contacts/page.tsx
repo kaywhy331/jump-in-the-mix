@@ -24,6 +24,7 @@ import { displayPreferencesForUser } from "@/lib/display-preferences";
 import { mergeGroupActivity } from "@/lib/group-activity";
 import { phoneQueryKeys } from "@/lib/phone-number";
 import { prisma } from "@/lib/prisma";
+import { ViewOnlySupportNotice } from "@/components/ViewOnlySupportNotice";
 
 export const metadata: Metadata = { title: "Contacts" };
 
@@ -134,7 +135,7 @@ function pageHref(input: {
 
 export default async function ContactsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
-  const { session, user, workspace } = await requireWorkspace();
+  const { session, user, workspace, impersonation } = await requireWorkspace();
   const reviewCount = await readIntakeReviewCount(workspace.id);
   const displayPreferences = await displayPreferencesForUser(user.id);
   const savedViews = await prisma.contactSavedView.findMany({
@@ -355,6 +356,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
       <UrlErrorNotice params={params} viewer={session} />
       <p className="sr-only" role="status" aria-live="polite">{resultMessage}</p>
       <div className="contacts-workspace"><section className="contacts-directory" aria-label="Contact directory">
+      {impersonation && <ViewOnlySupportNotice />}
       <NeedsReviewLink count={reviewCount} />
       <ContactsBulkWorkspace
         savedViews={<ContactSavedViewsBar
@@ -379,6 +381,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
         listHref={listHref}
         noMixHref={noMixHref}
         intent={intent}
+        viewOnly={Boolean(impersonation)}
       />
       {totalPages > 1 && <nav className="pagination-bar" aria-label="Contact result pages">
         <span>{resultMessage}</span>
