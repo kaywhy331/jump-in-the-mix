@@ -145,7 +145,7 @@ describe.skipIf(!local)("contact edit and create integrity with PostgreSQL", () 
   it("looks up both keys: a number saved before the key change, and a swept one typed any way", async () => {
     const dana = await person("Dana Legacy", { phone: "(555) 010-0006" });
     await prisma.contact.create({ data: { workspaceId, displayName: "Eli Swept", firstName: "Eli", phones: { create: { phone: "(555) 010-0007", normalized: "+15550100007", isPrimary: true } } } });
-    const conflict = (name: string) => `That phone already belongs to ${name}. Use Find duplicates if these are the same person.`;
+    const conflict = (name: string) => `That phone already belongs to ${name}. Open their contact to review it.`;
     // A row that still holds its format-based key is found through that key (any punctuation, same digits)...
     expect(await saveContactFormAction({}, form({ firstName: "Copy", phoneValue: "555.010.0006" }))).toMatchObject({ error: conflict("Dana Legacy"), field: "phoneValue:0" });
     // ...and a swept row through its canonical key, however the number is typed.
