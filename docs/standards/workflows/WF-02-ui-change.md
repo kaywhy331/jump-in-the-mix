@@ -2,9 +2,9 @@
 id: WF-02
 title: UI change
 status: active
-version: 1.1.0
+version: 1.1.1
 owner: Kevin
-last_reviewed: 2026-11-09
+last_reviewed: 2026-12-04
 standards: [JITM-03, JITM-05, JITM-06, JITM-07, JITM-08, JITM-09, JITM-10, JITM-12]
 skills: [jitm-ui-change, jitm-copy]
 ---
@@ -35,7 +35,7 @@ skills: [jitm-ui-change, jitm-copy]
    - draw icons through `AppIcon` with explicit dimensions;
    - keep one responsive structure rather than separate mobile and desktop copies.
 5. **Verify** (JITM-12 §2):
-   - Run tier 1 and the UI tier-2 row (JITM-12 §2.9–§2.10); compare failures with the baseline (JITM-12 §2.14).
+   - Run tier 1 and the UI tier-2 row (JITM-12 §2.9–§2.10); compare failures with the baseline (JITM-12 §2.14). List a targeted set of affected browser specs with `node scripts/related-e2e.mjs` and run at least those on both projects before the change is pushed to a pull request; give the command and its result in the pull request. The list is a minimum, and hosted CI stays the merge gate (JITM-12 §2.12).
    - Run the full applicable JITM-07 §5 size matrix in both themes, including every layout boundary on both sides, fractional width, sideways phones/short heights, narrow and ultrawide screens; record omitted rows.
    - Run JITM-12 §2.26: validation, empty, filtered-empty, loading, error/recovery, offline, not-found and signed-in/out states; hover/shortcut hints, phone input size and sheet focus; document title/H1, skip link and focus after navigation. Record inapplicable states with reasons.
    - Capture screenshots per JITM-12 §2.18.
@@ -67,3 +67,4 @@ skills: [jitm-ui-change, jitm-copy]
 - 1.0.0 — 2026-09-28 — Initial version.
 
 - 1.1.0 — 2026-11-09 — Base ef7a02c7b86d29d9c3ed5cab4928758166e24740. Adopt archetype kits and drift check; verify the shared size/states/touch/orientation protocol.
+- 1.1.1 — 2026-12-04 — Base 3aaf9439f4c5ec793c6bc803c0fd202e88a44ee8. Clarify how agents list a targeted set of affected browser specs before a push; hosted CI remains the merge gate.
