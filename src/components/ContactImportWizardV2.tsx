@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppIcon } from "@/components/AppIcon";
 import { Notice } from "@/components/Notice";
+import { ProgressBar } from "@/components/ProgressBar";
 import { useConfirmDialog } from "@/components/useConfirmDialog";
 import { importStatusLabel, recurrenceLabel } from "@/lib/display-labels";
 import {
@@ -59,8 +60,15 @@ type ImportBatch = {
   createdAt: string;
   startedAt: string | null;
   completedAt: string | null;
-  undo?: { expiresAt: string; archivedCount: number | null } | null;
+  /** `until` is when Undo ends on this page's own running clock (`withUndoEnd`). */
+  undo?: { expiresAt: string; remainingMs: number; until?: number; archivedCount: number | null } | null;
 };
+
+/**
+ * The server says how long is left. That is counted from when the page asked, on a clock that never jumps, so a slow
+ * answer or a changed device clock can't offer Undo after the server has closed it.
+ */
+const withUndoEnd = (batch: ImportBatch, asked: number): ImportBatch => batch.undo ? { ...batch, undo: { ...batch.undo, until: asked + batch.undo.remainingMs } } : batch;
 
 type Stage = "CHOOSE" | "REVIEW" | "RESULTS";
 
@@ -246,10 +254,11 @@ export function ContactImportWizardV2({
 
   const loadRecent = async () => {
     try {
+      const asked = performance.now();
       const response = await fetch("/api/contacts/import", { cache: "no-store" });
       const payload = await response.json() as { batches?: ImportBatch[] };
       if (!response.ok) throw new Error("Recent imports are unavailable. Reload to try again.");
-      const batches = payload.batches ?? [];
+      const batches = (payload.batches ?? []).map(item => withUndoEnd(item, asked));
       setRecentBatches(batches);
       const active = batches.find((item) => !terminal(item.status));
       if (active && !batch) { setBatch(active); setStage("RESULTS"); }
@@ -263,8 +272,7 @@ export function ContactImportWizardV2({
   }, [batch?.id]);
 
   useEffect(() => {
-    const remaining = batch?.undo && batch.undo.archivedCount === null
-      ? Date.parse(batch.undo.expiresAt) - Date.now() : 0;
+    const remaining = batch?.undo && batch.undo.archivedCount === null ? (batch.undo.until ?? 0) - performance.now() : 0;
     setUndoAvailable(remaining > 0);
     if (remaining <= 0) return;
     const timer = setTimeout(() => {
@@ -315,11 +323,12 @@ export function ContactImportWizardV2({
     const check = async () => {
       const timeout = setTimeout(() => controller.abort(), 10000);
       try {
+        const asked = performance.now();
         const response = await fetch(`/api/contacts/import?batchId=${encodeURIComponent(batch.id)}`, { cache: "no-store", signal: controller.signal });
         const payload = await response.json() as { batch?: ImportBatch };
         if (!response.ok || !payload.batch) throw new Error("Status unavailable");
         if (!alive) return;
-        setLastChecked(new Date().toISOString()); setBatch(payload.batch); setPollError(null);
+        setLastChecked(new Date().toISOString()); setBatch(withUndoEnd(payload.batch, asked)); setPollError(null);
         if (terminal(payload.batch.status)) void loadRecent();
         else timer = setTimeout(check, 1500);
       } catch {
@@ -415,7 +424,7 @@ export function ContactImportWizardV2({
         contactId: null,
         message: row.errors.join("; ")
       }));
-      const nextImportId = onlyFailed ? makeImportId() : importId;
+      const nextImportId = onlyFailed ? makeImportId() : importId, asked = performance.now();
       const response = await importRequest<{ batch: ImportBatch }>({
         mode: "queue",
         importId: nextImportId,
@@ -425,7 +434,7 @@ export function ContactImportWizardV2({
         mixId: mixChoice || null
       });
       setImportId(nextImportId);
-      setBatch(response.batch);
+      setBatch(withUndoEnd(response.batch, asked));
       setStage("RESULTS");
       requestFocus("heading");
       void loadRecent();
@@ -473,27 +482,23 @@ export function ContactImportWizardV2({
 
   return (
     <div className="import-wizard">
-      <ol className="import-stepper" aria-label="Contact import progress">
-        {["Choose file", "Review issues", "Results"].map((label, index) => {
-          const active = stage === "CHOOSE" ? 0 : stage === "REVIEW" ? 1 : 2;
-          return <li className={index < active ? "complete" : index === active ? "active" : ""} key={label} aria-current={index === active ? "step" : undefined}><span>{index < active ? <AppIcon name="check" /> : index + 1}</span><strong>{label}</strong></li>;
-        })}
-      </ol>
+      {/* Opening the page is the start of the import, so the first part is half filled before a file is chosen. */}
+      <ProgressBar label="Contact import progress" steps={["Choose file", "Review", "Import"]}
+        done={stage === "CHOOSE" ? 0.5 : stage === "REVIEW" ? 1.5 : batch && terminal(batch.status) ? 3 : 2 + (batch?.progress ?? 0) / 100} />
 
       {error && <div ref={errorRef}><Notice type="error">{error}</Notice></div>}
 
       {stage === "CHOOSE" && (
         <section className="card import-stage">
           <div className="import-stage-heading">
-            <div><h2 ref={headingRef}>Choose a Contact file</h2><p>Clean files move directly to review. Mapping and duplicate details appear only when a decision is needed.</p></div>
-            <button className="button" type="button" onClick={() => downloadText("jump-in-the-mix-contact-import-sample.csv", createSampleImportCsv())}>Download sample CSV</button>
+            <div><h2 ref={headingRef}>Choose a Contact file</h2><p>A CSV or vCard file, up to 5,000 people and 10 MB.</p></div>
           </div>
           <label className="import-drop-zone" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); void selectFile(event.dataTransfer.files?.[0] ?? null); }}>
             <input ref={fileInputRef} type="file" accept=".csv,.vcf,.vcard,text/csv,text/vcard" onChange={(event) => void selectFile(event.target.files?.[0] ?? null)} disabled={busy} />
-            <span className="import-drop-icon"><AppIcon name="import" /></span>
-            <strong>{busy ? "Analyzing file…" : "Choose a CSV or VCF file"}</strong>
-            <small>Up to 5,000 rows and 10 MB. You can leave once the import starts.</small>
+            <span className="import-drop-hint"><AppIcon name="import" />Drop a file here, or</span>
+            <span className="button primary" aria-disabled={busy || undefined}>{busy ? "Reading the file…" : "Choose a file"}</span>
           </label>
+          <button className="text-button import-sample" type="button" onClick={() => downloadText("jump-in-the-mix-contact-import-sample.csv", createSampleImportCsv())}>Download a sample file</button>
           <div className="import-privacy-note"><strong>Only your account can access the contacts you import.</strong><span>We check for matching email addresses and phone numbers. You decide what to do with possible duplicates.</span></div>
           <p className="import-phone-link"><Link className="inline-action" href="/contacts/from-phone">Adding people from your phone?</Link></p>
         </section>
@@ -503,7 +508,7 @@ export function ContactImportWizardV2({
         <section className="card import-stage">
           <div className="import-stage-heading">
             <div><h2 ref={headingRef}>Review issues</h2><p>{table.fileName} · {table.rows.length.toLocaleString()} rows · {cleanRows.toLocaleString()} clean rows require no additional decision.</p></div>
-            <button className="button" type="button" onClick={reset}>Choose another file</button>
+            <button className="text-button" type="button" onClick={reset}>Choose another file</button>
           </div>
 
           {rowsWithoutContactMethod > 0 && (
@@ -550,7 +555,7 @@ export function ContactImportWizardV2({
             {mixes.length > 0 && <div className="field"><label htmlFor="importMixChoice">Add the {planned.create.toLocaleString()} new {planned.create === 1 ? "person" : "people"} to a Mix</label><select id="importMixChoice" value={mixChoice} onChange={(event) => setMixChoice(event.target.value)} aria-describedby="importMixChoiceHint"><option value="">Don’t add them to a Mix</option>{mixes.map((mix) => <option key={mix.id} value={mix.id}>{mix.name}</option>)}</select><small id="importMixChoiceHint">{[stageNote, mixChoice ? (stageNote ? (mixChoice === stageMixId ? "" : "The Mix you choose here starts too, on the day they’re imported.") : "It starts for each of them on the day they’re imported.") : stageNote ? "" : "They’ll show as No Mix until you choose one."].filter(Boolean).join(" ")}</small></div>}
             {everyoneMixes.length > 0 && <p className="muted-copy">{everyoneMixNames(everyoneMixes)} {everyoneMixes.length === 1 ? "is for everyone, so it starts" : "are for everyone, so they start"} for the new people too.</p>}
           </fieldset>}
-          <div className="import-stage-actions"><button className="button" type="button" onClick={reset}>Back</button><button className="button primary" type="button" disabled={busy || !validRows.length} onClick={() => void queueImport()}>{busy ? "Starting the import…" : `Import ${validRows.length} ${validRows.length === 1 ? "person" : "people"}`}</button></div>
+          <div className="import-stage-actions"><button className="text-button" type="button" onClick={reset}>Back</button><button className="button primary" type="button" disabled={busy || !validRows.length} onClick={() => void queueImport()}>{busy ? "Starting the import…" : `Import ${validRows.length} ${validRows.length === 1 ? "person" : "people"}`}</button></div>
         </section>
       )}
 
@@ -567,14 +572,14 @@ export function ContactImportWizardV2({
             </Notice>
           </div>}
           {pollError && <Notice type="error">{pollError} {lastChecked && <span>Last checked: {batchDate(lastChecked)}.</span>} <button type="button" className="button" onClick={() => setPollVersion(value => value + 1)}>Retry status check</button></Notice>}
-          <progress className="import-results-progress" aria-label="Contact import completion" max={100} value={batch.progress} />
+          {!terminal(batch.status) && <progress className="import-results-progress" aria-label="Contact import completion" max={100} value={batch.progress} />}
           <p><strong>{batch.processedRows.toLocaleString()} of {batch.totalRows.toLocaleString()}</strong> rows processed · {batch.progress}%</p>
           <div className="import-summary-grid result"><div><strong>{batch.createdCount}</strong><span>Created</span></div><div><strong>{batch.mergedCount + batch.replacedCount}</strong><span>Updated</span></div><div><strong>{batch.skippedCount}</strong><span>Skipped</span></div><div className={batch.failedCount ? "failed" : ""}><strong>{batch.failedCount}</strong><span>Failed</span></div></div>
           {batch.errorSummary && <Notice type={batch.status === "FAILED" ? "error" : "info"}>{batch.errorSummary}</Notice>}
           {batch.failedCount > 0 && <div className="import-error-actions"><button className="button" type="button" onClick={downloadErrors}>Download error CSV</button>{table && terminal(batch.status) && <button className="button" type="button" disabled={busy || undoBusy} onClick={() => void queueImport(true)}>Retry failed rows</button>}</div>}
           {!table && batch.failedCount > 0 && <p className="notice info">To retry after reopening this page, download the error CSV, use its row numbers to make a file containing only failed rows from your original file, then choose Import another file. Review the duplicate decisions before importing again.</p>}
           <div className="import-result-list">{batch.results.filter((result) => result.status === "FAILED").slice(0, 20).map((result) => <div key={result.rowId}><strong>Row {result.sourceRow}</strong><span>{result.message}</span></div>)}</div>
-          <div className="import-stage-actions import-results-actions">{!terminal(batch.status) && <button className="button danger" type="button" disabled={busy} onClick={() => void cancelBatch()}>{busy ? "Canceling…" : "Cancel import"}</button>}<button className="button" type="button" disabled={undoBusy} onClick={reset}>Import another file</button>{(!terminal(batch.status) || batch.createdCount + batch.mergedCount + batch.replacedCount > 0) && <Link className="button primary" href={`/contacts?importBatch=${encodeURIComponent(batch.id)}`}>View imported Contacts</Link>}</div>
+          <div className="import-stage-actions import-results-actions">{(!terminal(batch.status) || (batch.undo?.archivedCount ? 0 : batch.createdCount) + batch.mergedCount + batch.replacedCount > 0) && <Link className="button primary" href={`/contacts?importBatch=${encodeURIComponent(batch.id)}`}>View imported Contacts</Link>}{!terminal(batch.status) && <button className="button danger" type="button" disabled={busy} onClick={() => void cancelBatch()}>{busy ? "Canceling…" : "Cancel import"}</button>}<button className="text-button" type="button" disabled={undoBusy} onClick={reset}>Import another file</button></div>
         </section>
       )}
 

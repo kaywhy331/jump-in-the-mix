@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { MixLibraryHeader } from "@/components/MixLibraryHeader";
 import { MixLibraryShell } from "@/components/MixLibraryShell";
 import { BackLink } from "@/components/BackLink";
 import { ReadyMadeMixWorkspace } from "@/components/ReadyMadeMixWorkspace";
@@ -76,7 +77,7 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
     const search = new URLSearchParams(Object.entries(values).filter((entry): entry is [string, string] => Boolean(entry[1])));
     return `/templates${search.size ? `?${search}` : ""}`;
   };
-  const filterCount = [category, industry, framework].filter(Boolean).length;
+  const filterCount = [category, industry, framework, favorites].filter(Boolean).length;
   // Reached from several places: Back returns to the page the owner came from, or opens Mixes (JITM-BACK-03). One
   // control, shown in the directory or the phone pane row, whichever the pane shows.
   const back = <BackLink {...MIXES_FAMILY_BACK} />;
@@ -87,32 +88,26 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
     <MixLibraryShell selectedMixId={selected?.id} explicitSelection={Boolean(params.mix)} back={back}>
       <aside className="mix-library-directory" aria-label="Ready-made Mix library">
         {back}
-        <header className="mix-directory-header"><h1>Mixes</h1><div className="mix-directory-actions">
-          <Link className="icon-button" href="/mixes/new?custom=1" aria-label="Create your own" title="Create your own"><AppIcon name="plus" /></Link>
-          <Sheet trigger={<button className="icon-button" type="button" aria-label="More ready-made Mix tools" title="More ready-made Mix tools"><AppIcon name="more" /></button>} title="Ready-made Mix tools">
-            <nav className="contact-tools-links"><Link href="/mixes/system"><AppIcon name="people" />My invitations</Link></nav>
-            <details className="workflow-options"><summary>Ideas for your business</summary><ProfessionExamples /></details>
-            <details className="workflow-options"><summary>Browse by task</summary><nav className="contact-tools-links" aria-label="Choose a follow-up task">{[["Follow up a new lead", "lead"], ["Check an estimate", "estimate"], ["Reconnect with someone", "reconnect"]].map(([label, q]) => <Link href={`/templates?q=${q}`} key={q}>{label}</Link>)}<Link href="/templates">Browse all Mixes</Link></nav></details>
-          </Sheet>
-        </div></header>
-        <nav className="mix-library-tabs" aria-label="Mix collection"><Link href="/mixes"><AppIcon name="mixes" />My Mixes</Link><Link href="/mixes/mega"><AppIcon name="journey" />Mega-Mixes</Link><Link href="/marketplace" aria-current="page"><AppIcon name="store" />Marketplace</Link></nav>
-        <Link className="mix-clear-filters" href="/templates/journeys"><AppIcon name="journey" />Choose a complete Mega-Mix</Link>
+        <MixLibraryHeader current="marketplace" tools={[{ href: "/mixes/new?custom=1", icon: "plus", label: "Create your own" }, { href: "/templates/journeys", icon: "journey", label: "Choose a complete Mega-Mix" }, { href: "/mixes/system", icon: "people", label: "My invitations" }]}>
+          <details className="workflow-options"><summary>Ideas for your business</summary><ProfessionExamples /></details>
+          <details className="workflow-options"><summary>Browse by task</summary><nav className="contact-tools-links" aria-label="Choose a follow-up task">{[["Follow up a new lead", "lead"], ["Check an estimate", "estimate"], ["Reconnect with someone", "reconnect"]].map(([label, q]) => <Link href={`/templates?q=${q}`} key={q}>{label}</Link>)}<Link href="/templates">Browse all Mixes</Link></nav></details>
+        </MixLibraryHeader>
         <div className="mix-directory-search">
           <form className="mix-library-search" action="/templates" key={`${query}:${category}:${industry}:${framework}:${favorites}`}>
             <button className="icon-button" type="submit" aria-label="Search ready-made Mixes"><AppIcon name="search" /></button><label className="sr-only" htmlFor="ready-made-search">Search ready-made Mixes</label><input id="ready-made-search" name="q" type="search" defaultValue={query} placeholder="Search Mixes" />
             {favorites && <input name="favorites" type="hidden" value="1" />}{category && <input name="category" type="hidden" value={category} />}{industry && <input name="industry" type="hidden" value={industry} />}{framework && <input name="framework" type="hidden" value={framework} />}
           </form>
           <Sheet trigger={<button className="icon-button" type="button" aria-label="Filter ready-made Mixes" title="Filter ready-made Mixes"><AppIcon name="filter" />{filterCount > 0 && <span className="mix-filter-count">{filterCount}</span>}</button>} title="Filter ready-made Mixes" description="Choose filters, then apply them.">
-            <form className="form-grid" action="/templates" key={`${category}:${industry}:${framework}`}><input name="q" type="hidden" value={query} />{favorites && <input name="favorites" type="hidden" value="1" />}
+            <form className="form-grid" action="/templates" key={`${category}:${industry}:${framework}:${favorites}`}><input name="q" type="hidden" value={query} />
               <label className="field full"><span>Goal</span><select name="category" defaultValue={category} aria-label="Filter by goal"><option value="">Every goal</option>{categories.map(item => <option key={item}>{item}</option>)}</select></label>
               <label className="field full"><span>Business type</span><select name="industry" defaultValue={industry} aria-label="Filter by business type"><option value="">Every business type</option>{industries.map(item => <option key={item}>{item}</option>)}</select></label>
               <label className="field full"><span>Approach</span><select name="framework" defaultValue={framework} aria-label="Filter by approach"><option value="">Every approach</option>{frameworks.map(item => <option key={item} value={item}>{item === "Ready-made" ? "Everyday follow-up" : approachLabel(item)}</option>)}</select></label>
+              <label className="checkbox-label full"><input type="checkbox" name="favorites" value="1" defaultChecked={favorites} /><span>Favorites only</span></label>
               <button className="button primary" type="submit"><AppIcon name="check" />Apply filters</button>
             </form>
           </Sheet>
         </div>
-        <div className="mix-library-total"><span role="status">{templates.length} {templates.length === 1 ? "Mix" : "Mixes"}</span><Link className="mix-favorites-filter" href={href({ favorites: favorites ? undefined : "1", page: undefined })} aria-current={favorites ? "page" : undefined}><AppIcon name="heart" />Favorites</Link></div>
-        {(query || filterCount || favorites) && <Link className="mix-clear-filters" href="/templates"><AppIcon name="close" />Clear filters</Link>}
+        <div className="mix-library-total"><span role="status">{templates.length} {templates.length === 1 ? "Mix" : "Mixes"}</span>{(query || filterCount > 0) && <Link className="mix-clear-filters" href="/templates"><AppIcon name="close" />Clear filters</Link>}</div>
         {industry && industry !== "Any business" && <p className="ready-made-directory-note">Includes Mixes for any business.</p>}
         {visible.length ? <nav className="mix-library-nav" aria-label="Ready-made Mixes">{visible.map(template => {
           const issue = sharedMixContentIssue(template.steps), steps = issue ? [] : normalizeSharedMixSteps(template.steps);

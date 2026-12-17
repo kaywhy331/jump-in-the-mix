@@ -14,7 +14,7 @@
   .jump-primary-action .jump-completion-actions {
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: var(--space-half);
   }
 
   .jump-completion-actions > form { display: block; }
@@ -34,7 +34,7 @@
     width: 100%;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: var(--space-2);
     margin: 0;
   }
 

@@ -13,7 +13,7 @@ import { EMAIL_FIELD_MESSAGES } from "@/lib/field-validation";
 import { verifiedErrorMessage } from "@/lib/form-errors";
 import { transactionalEmailConfigured } from "@/lib/transactional-email";
 
-export const metadata: Metadata = { title: "Reset password" };
+export const metadata: Metadata = { title: "Reset your password" };
 
 type SearchParams = { error?: string; sig?: string; sent?: string; devToken?: string; unavailable?: string; delivery?: string };
 

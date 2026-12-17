@@ -6,6 +6,7 @@ import { AppIcon } from "@/components/AppIcon";
 import { useFormStatus } from "react-dom";
 import { updateContactBasicsInlineAction, updateContactRelationshipStateAction } from "@/lib/contact-state-actions";
 import { useConfirmDialog } from "@/components/useConfirmDialog";
+import { useFormHold } from "@/components/useFormHold";
 
 export type ContactRelationshipStateValue = {
   preferredChannel: Channel | null;
@@ -29,11 +30,13 @@ export function ContactRelationshipStatePanel({
   contactId: string;
   state: ContactRelationshipStateValue;
 }) {
-  const formRef = useRef<HTMLFormElement>(null);
+  const formRef = useRef<HTMLFormElement>(null), marker = useRef<HTMLInputElement>(null);
+  // A choice saves itself, so one made before this code arrives would look saved and not be.
+  useFormHold(marker);
   const save = () => formRef.current?.requestSubmit();
   return (
     <form ref={formRef} action={updateContactRelationshipStateAction} className="contact-relationship-chips">
-      <input type="hidden" name="contactId" value={contactId} />
+      <input ref={marker} data-form-hold="" type="hidden" name="contactId" value={contactId} />
       <input type="hidden" name="version" value={state.version} />
       <input type="hidden" name="relationshipStatus" value={state.relationshipStatus ?? ""} />
       <input type="hidden" name="nextCommitmentAt" value={state.nextCommitmentAt?.toISOString() ?? ""} />

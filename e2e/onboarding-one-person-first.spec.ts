@@ -5,8 +5,9 @@ import { MARKETING_SCENARIO_VERSION } from "../src/lib/marketing-scenarios";
 import { formatDate, formatTime } from "../src/lib/format";
 import { starterPlanForReason } from "../src/lib/journey-starts";
 import { axeInPage } from "./axe-in-page";
+import { setupStep } from "./setup-steps";
 
-// Onboarding starts with one person and one follow-up, on about two phone screens (D73); once that follow-up is ready,
+// Onboarding starts with one person and one follow-up, in three steps of one phone screen each (D73, D132); once that follow-up is ready,
 // Today offers a complete Mega-Mix as the optional next step, suggested from the business type or the marketing example
 // (JITM-09 §2.20, B-17).
 test.skip(!/^postgres(?:ql)?:\/\/[^@]*@(?:localhost|127\.0\.0\.1):\d+\/jitm_design_/.test(process.env.DATABASE_URL ?? ""), "Requires isolated local fixtures.");
@@ -31,12 +32,51 @@ async function account(page: Page, options: { scenario?: string; megaMix?: boole
 async function prepareFirstFollowUp(page: Page, choices: { businessType?: string; email?: boolean } = {}) {
   await page.goto("/onboarding");
   await expect(page.getByRole("button", { name: "Set up a whole pipeline instead", exact: true })).toBeVisible();
-  if (choices.businessType) await page.getByLabel("Type of business").selectOption(choices.businessType);
   await page.getByLabel("Name", { exact: true }).fill("Riley Example");
   await page.getByLabel("Mobile phone").fill("+1 (555) 010-0142");
   if (choices.email) await page.getByRole("textbox", { name: "Email optional" }).fill("riley@example.test");
+  await setupStep(page, "Your business");
+  if (choices.businessType) await page.getByLabel("Type of business").selectOption(choices.businessType);
+  await setupStep(page, "The follow-up");
   await Promise.all([page.waitForURL(/\/jumps\?.*welcome=1/), page.getByRole("button", { name: "Start Riley’s follow-up" }).click()]);
-  await expect(page.getByText("Your first follow-up for Riley Example is ready.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Riley’s plan is ready", exact: true })).toBeVisible();
+}
+
+test("the scenario preview accepts a missing email, preserves it through Back and starts once", async ({ page }) => {
+  await account(page, { scenario: "consulting~proposal-sent" });
+  await page.goto("/onboarding");
+  await page.getByLabel("Name", { exact: true }).fill("Riley Example");
+  await setupStep(page, "The follow-up");
+  const preview = page.getByRole("region", { name: "Preview of the first follow-up" });
+  await expect(preview).toContainText("This schedules one follow-up");
+  await expect(preview.locator(".onboarding-preview-when")).toContainText("Email");
+  const email = page.getByRole("textbox", { name: "Email for this follow-up" });
+  await email.fill("riley@example.test");
+  const back = page.getByRole("button", { name: "Back", exact: true });
+  await back.click();
+  await back.click();
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Riley Example");
+  await expect(page.getByRole("textbox", { name: "Email optional" })).toHaveValue("riley@example.test");
+  await setupStep(page, "The follow-up");
+  await expect(email).toHaveCount(0);
+  await page.getByRole("button", { name: "Start Riley’s follow-up" }).click();
+  await expect(page.getByRole("region", { name: "Riley’s plan is ready", exact: true })).toBeVisible();
+  const workspace = await prisma.workspace.findFirstOrThrow({ where: { ownerId: users.at(-1)! } });
+  expect(await prisma.contact.count({ where: { workspaceId: workspace.id } })).toBe(1);
+  const jumps = await prisma.jump.findMany({ where: { workspaceId: workspace.id } });
+  expect(jumps).toHaveLength(1);
+  expect(JSON.stringify(jumps[0].renderedSnapshot)).toContain("Do you have any questions about the proposal?");
+});
+
+/** The first follow-up is sent, so Today shows the day's result with the optional next step (JITM-09 §2.20). */
+async function finishTheDay(page: Page) {
+  const workspace = await prisma.workspace.findFirstOrThrow({ where: { ownerId: users.at(-1)! } });
+  const first = await prisma.jump.findFirstOrThrow({ where: { workspaceId: workspace.id }, orderBy: { scheduledAt: "asc" } });
+  await prisma.jump.update({ where: { id: first.id }, data: { status: "DONE", completedAt: new Date() } });
+  await page.goto("/jumps");
+  const result = page.getByRole("region", { name: "You’re done for today", exact: true });
+  await expect(result).toContainText("Riley Example");
+  return result;
 }
 
 test.beforeAll(async () => {
@@ -50,12 +90,42 @@ test.afterEach(async () => {
   expect(errors).toEqual([]);
 });
 
+test.describe("on a slow connection", () => {
+  // The service worker would serve the code itself.
+  test.use({ serviceWorkers: "block" });
+  for (const early of ["typed name", "chosen person"] as const) test(`a ${early} from before the page's code arrives stays`, async ({ page }) => {
+    await account(page);
+    const workspace = await prisma.workspace.findFirstOrThrow({ where: { ownerId: users.at(-1)! } });
+    const saved = early === "chosen person" ? await prisma.contact.create({ data: { workspaceId: workspace.id, displayName: "Sam Saved", firstName: "Sam", lastName: "Saved", phones: { create: { phone: "+15550100143", normalized: "+15550100143" } } } }) : null;
+    let release = () => {};
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**/_next/static/**/*.js*", async route => { await held; await route.continue(); });
+    await page.goto("/onboarding", { waitUntil: "commit" });
+    const field = page.locator(saved ? 'select[name="contactId"]' : "#contactName"), value = saved?.id ?? "Riley Example";
+    if (saved) await field.selectOption(value);
+    else {
+      await field.fill(value);
+      await page.locator("#contactPhone").fill("+15550100142");
+      await page.locator("#contactEmail").fill("riley@example.test");
+    }
+    release();
+    await setupStep(page, "Your business");
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(field).toHaveValue(value);
+    if (!saved) {
+      await expect(page.locator("#contactPhone")).toHaveValue("+15550100142");
+      await expect(page.locator("#contactEmail")).toHaveValue("riley@example.test");
+    }
+  });
+});
+
 test("a real estate start offers the Real estate Mega-Mix as the optional next step", async ({ page }) => {
   await account(page);
   await prepareFirstFollowUp(page, { businessType: "Real estate" });
-  const next = page.getByRole("link", { name: "Set up the Real estate Mega-Mix", exact: true });
+  const result = await finishTheDay(page);
+  const next = result.getByRole("link", { name: "Set up the Real estate Mega-Mix", exact: true });
   await expect(next).toHaveAttribute("href", "/templates/journeys?journey=real-estate");
-  const accessibility = await axeInPage(page).include(".notice").analyze();
+  const accessibility = await axeInPage(page).include('section[aria-labelledby="day-done"]').analyze();
   expect(accessibility.violations).toEqual([]);
   await next.click();
   await expect(page.getByRole("heading", { name: "Real estate Mega-Mix" })).toBeVisible();
@@ -64,7 +134,11 @@ test("a real estate start offers the Real estate Mega-Mix as the optional next s
 test("a realtor's first follow-up comes from the Real estate journey, starting with a new buyer lead", async ({ page }) => {
   await account(page);
   await page.goto("/onboarding");
+  await page.getByLabel("Name", { exact: true }).fill("Riley Example");
+  await page.getByLabel("Mobile phone").fill("+1 (555) 010-0142");
+  await setupStep(page, "Your business");
   await page.getByLabel("Type of business").selectOption("Real estate");
+  await setupStep(page, "The follow-up");
   const reason = page.getByLabel("What’s it about?");
   await expect(reason).toHaveValue("Reply to a new buyer lead");
   await expect(reason.locator("option")).toHaveText(["Reply to a new buyer lead", "Reply to a new seller lead", "Follow up after a showing or open house", "Check back when they asked you to",
@@ -79,10 +153,8 @@ test("a realtor's first follow-up comes from the Real estate journey, starting w
   await reason.selectOption("Follow up after a showing or open house");
   await expect(preview.getByRole("heading", { name: "After a showing or open house", exact: true })).toBeVisible();
   await reason.selectOption("Reply to a new buyer lead");
-  await page.getByLabel("Name", { exact: true }).fill("Riley Example");
-  await page.getByLabel("Mobile phone").fill("+1 (555) 010-0142");
   await Promise.all([page.waitForURL(/\/jumps\?.*welcome=1/), page.getByRole("button", { name: "Start Riley’s follow-up" }).click()]);
-  await expect(page.getByText("Your first follow-up for Riley Example is ready.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Riley’s plan is ready", exact: true })).toBeVisible();
   const workspace = await prisma.workspace.findFirstOrThrow({ where: { ownerId: users.at(-1)! } });
   const first = await prisma.jump.findFirstOrThrow({ where: { workspaceId: workspace.id }, orderBy: { scheduledAt: "asc" } });
   expect(JSON.stringify(first.renderedSnapshot)).toContain("thanks for reaching out about buying a home");
@@ -92,18 +164,21 @@ test("a realtor's first follow-up comes from the Real estate journey, starting w
 test("the marketing example names its Mega-Mix even when several share the business type", async ({ page }) => {
   await account(page, { scenario: "photography" });
   await prepareFirstFollowUp(page, { email: true });
-  await expect(page.getByRole("link", { name: "Set up the Photographer Mega-Mix", exact: true })).toHaveAttribute("href", "/templates/journeys?journey=photographer");
+  const result = await finishTheDay(page);
+  await expect(result.getByRole("link", { name: "Set up the Photographer Mega-Mix", exact: true })).toHaveAttribute("href", "/templates/journeys?journey=photographer");
 });
 
 test("a business type that several Mega-Mixes share opens the list to choose from", async ({ page }) => {
   await account(page);
   await prepareFirstFollowUp(page, { businessType: "Professional services" });
-  await expect(page.getByRole("link", { name: "Choose a complete Mega-Mix", exact: true })).toHaveAttribute("href", "/templates/journeys");
+  const result = await finishTheDay(page);
+  await expect(result.getByRole("link", { name: "Choose a complete Mega-Mix", exact: true })).toHaveAttribute("href", "/templates/journeys");
 });
 
 test("no Mega-Mix is suggested when the account already has one", async ({ page }) => {
   await account(page, { megaMix: true });
   await prepareFirstFollowUp(page, { businessType: "Real estate" });
+  await finishTheDay(page);
   await expect(page.getByRole("link", { name: /Mega-Mix/ })).toHaveCount(0);
 });
 
@@ -115,12 +190,13 @@ test("the preview dates each Beat by the saved rules, as the started follow-up h
   const day = new Date(Date.now() + 2 * 86_400_000);
   while (day.getUTCDay() !== 6) day.setUTCDate(day.getUTCDate() + 1);
   await page.goto("/onboarding");
+  await page.getByLabel("Name", { exact: true }).fill("Riley Example");
+  await page.getByLabel("Mobile phone").fill("+1 (555) 010-0142");
+  await setupStep(page, "The follow-up");
   await page.getByLabel("Follow up on", { exact: true }).fill(day.toISOString().slice(0, 10));
   const preview = page.getByRole("region", { name: "Preview of the first follow-up" });
   await expect(preview.locator(".onboarding-preview-when")).toHaveText(/^Text · Mon, \w{3} \d{1,2} · 11:00\sAM$/);
   const shown = [await preview.locator(".onboarding-preview-when").innerText(), ...await preview.locator(".onboarding-preview-later li").allInnerTexts()];
-  await page.getByLabel("Name", { exact: true }).fill("Riley Example");
-  await page.getByLabel("Mobile phone").fill("+1 (555) 010-0142");
   await Promise.all([page.waitForURL(/\/jumps\?.*welcome=1/), page.getByRole("button", { name: "Start Riley’s follow-up" }).click()]);
   const [jumpDate, jumps] = await Promise.all([prisma.jumpDate.findFirstOrThrow({ where: { workspaceId: workspace.id } }), prisma.jump.findMany({ where: { workspaceId: workspace.id }, orderBy: { scheduledAt: "asc" } })]);
   const preferences = { locale: "en-US", timeZone: jumpDate.timezone };
@@ -138,12 +214,12 @@ test("a starter Mix the owner already has under that name is what the preview sh
   const version = await prisma.stepVersion.create({ data: { stepTemplateId: template.id, version: 1, body: "Hi {{First Name}}, it’s Sam. Any questions about the quote?" } });
   await prisma.mix.create({ data: { workspaceId: workspace.id, name: plan.title, source: "STARTER", status: "ACTIVE", triggerMode: "DATE_TRIGGERED", dateTypeId: followUp.id, steps: { create: [{ stepVersionId: version.id, dayOffset: 0, sendTimeMinutes: 600, sortOrder: 1 }] } } });
   await page.goto("/onboarding");
-  const preview = page.getByRole("region", { name: "Preview of the first follow-up" });
-  await expect(preview.getByRole("heading", { name: plan.title, exact: true })).toBeVisible();
-  await expect(preview.locator(".onboarding-preview-message")).toHaveText("Hi there, it’s Sam. Any questions about the quote?");
-  await expect(preview.locator(".onboarding-preview-later")).toHaveCount(0);
   await page.getByLabel("Name", { exact: true }).fill("Riley Example");
   await page.getByLabel("Mobile phone").fill("+1 (555) 010-0142");
+  await setupStep(page, "The follow-up");
+  const preview = page.getByRole("region", { name: "Preview of the first follow-up" });
+  await expect(preview.getByRole("heading", { name: plan.title, exact: true })).toBeVisible();
+  await expect(preview.locator(".onboarding-preview-later")).toHaveCount(0);
   await expect(preview.locator(".onboarding-preview-message")).toHaveText("Hi Riley, it’s Sam. Any questions about the quote?");
   await Promise.all([page.waitForURL(/\/jumps\?.*welcome=1/), page.getByRole("button", { name: "Start Riley’s follow-up" }).click()]);
   const jump = await prisma.jump.findFirstOrThrow({ where: { workspaceId: workspace.id } });
@@ -158,10 +234,16 @@ test("a saved person is previewed with their stored names, as the message will u
   await page.goto("/onboarding");
   const preview = page.getByRole("region", { name: "Preview of the first follow-up" });
   await page.getByLabel("Choose a saved person").selectOption({ label: "Dr. Jane Smith" });
+  await setupStep(page, "The follow-up");
   await expect(preview.getByRole("heading", { level: 2 })).toHaveText("Jane’s first follow-up");
   await expect(preview.locator(".onboarding-preview-message")).toContainText("Hi Jane,");
   await expect(page.getByRole("button", { name: "Start Jane’s follow-up", exact: true })).toBeVisible();
+  for (const step of ["Your business", "Who to follow up with"]) {
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(page.getByRole("group", { name: step, exact: true })).toBeVisible();
+  }
   await page.getByLabel("Choose a saved person").selectOption({ label: "Acme Supply" });
+  await setupStep(page, "The follow-up");
   await expect(preview.getByRole("heading", { level: 2 })).toHaveText("Their first follow-up");
   await expect(preview.locator(".onboarding-preview-message mark").first()).toHaveText("there");
   await expect(page.getByRole("button", { name: "Start the follow-up", exact: true })).toBeVisible();
@@ -171,6 +253,9 @@ test("a failed refresh of the dates disables Start until the preview is back, an
   await account(page);
   await page.goto("/onboarding");
   const start = page.getByRole("button", { name: /^Start .*follow-up$/ });
+  await page.getByLabel("Name", { exact: true }).fill("Riley Example");
+  await page.getByLabel("Mobile phone").fill("+1 (555) 010-0142");
+  await setupStep(page, "The follow-up");
   await expect(start).toBeEnabled();
   await page.getByRole("button", { name: "Change how you sign texts", exact: true }).click();
   await page.getByLabel("Sign texts as").fill("Sam at Lee Plumbing");
@@ -183,7 +268,6 @@ test("a failed refresh of the dates disables Start until the preview is back, an
   await page.unroute("**/api/onboarding/preview**");
   await page.getByRole("button", { name: "Retry preview", exact: true }).click();
   await expect(start).toBeEnabled();
-  await page.getByLabel("Name", { exact: true }).fill("Riley Example");
   await Promise.all([page.waitForURL(/\/jumps\?.*welcome=1/), page.getByRole("button", { name: "Start Riley’s follow-up", exact: true }).click()]);
   const profile = await prisma.workspaceProfile.findFirstOrThrow({ where: { workspace: { ownerId: users.at(-1)! } } });
   expect(profile.smsSignature).toBe("Sam at Lee Plumbing");
@@ -193,6 +277,9 @@ test("Start waits while new dates load, and Enter in the signature then stays pu
   await account(page);
   await page.goto("/onboarding");
   const start = page.getByRole("button", { name: /^Start .*follow-up$/ });
+  await page.getByLabel("Name", { exact: true }).fill("Riley Example");
+  await page.getByLabel("Mobile phone").fill("+1 (555) 010-0142");
+  await setupStep(page, "The follow-up");
   await expect(start).toBeEnabled();
   await page.getByRole("button", { name: "Change how you sign texts", exact: true }).click();
   // The next preview answers slowly (TST-03).
@@ -215,15 +302,16 @@ test("Start waits while new dates load, and Enter in the signature then stays pu
 test("Enter in a field moves to the next one and never starts the follow-up", async ({ page }) => {
   await account(page);
   await page.goto("/onboarding");
-  await expect(page.getByRole("button", { name: "Start the follow-up", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeEnabled();
   const name = page.getByLabel("Name", { exact: true });
   await name.fill("Riley Example");
   await name.press("Enter");
   await expect(page.getByLabel("Mobile phone")).toBeFocused();
+  await setupStep(page, "Your business");
   const business = page.getByRole("textbox", { name: "Business name optional", exact: true });
   await business.fill("Lee Plumbing");
   await business.press("Enter");
-  await expect(page.getByLabel("What’s it about?")).toBeFocused();
+  await setupStep(page, "The follow-up");
   await page.getByLabel("Follow up on", { exact: true }).press("Enter");
   await page.waitForLoadState("networkidle");
   expect(new URL(page.url()).pathname).toBe("/onboarding");
@@ -235,7 +323,6 @@ test("switching to the pipeline and back focuses each view's heading in view, wi
   await account(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/onboarding");
-  await expect(page.getByRole("button", { name: "Start the follow-up", exact: true })).toBeEnabled();
   await page.getByRole("button", { name: "Set up a whole pipeline instead", exact: true }).click();
   const pipeline = page.getByRole("heading", { level: 1, name: "Set up a whole pipeline", exact: true });
   await expect(pipeline).toBeFocused();
@@ -257,10 +344,15 @@ test("setup's text buttons are 44px targets, 8px or more apart, on phones", asyn
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/onboarding");
-    await expect(page.getByRole("button", { name: "Retry preview", exact: true })).toBeVisible();
-    const [retry, skip, pipeline] = [await box("Retry preview"), await box("Skip for now"), await box("Set up a whole pipeline instead")];
-    expect([width, retry.height, skip.height, pipeline.height].map(Math.round)).toEqual([width, 44, 44, 44]);
+    const [skip, pipeline] = [await box("Skip for now"), await box("Set up a whole pipeline instead")];
+    expect([width, skip.height, pipeline.height].map(Math.round)).toEqual([width, 44, 44]);
     expect(apart(skip, pipeline), `${width}: Skip and the pipeline link`).toBeGreaterThanOrEqual(8);
+    await page.getByLabel("Name", { exact: true }).fill("Riley Example");
+    await setupStep(page, "The follow-up");
+    await expect(page.getByRole("button", { name: "Retry preview", exact: true })).toBeVisible();
+    expect([(await box("Retry preview")).height, (await box("Back")).height].map(Math.round)).toEqual([44, 44]);
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
     await page.getByRole("button", { name: "Set up a whole pipeline instead", exact: true }).click();
     expect(Math.round((await box("Start with one person and one follow-up instead")).height)).toBeGreaterThanOrEqual(44);
     expect(Math.round((await box("Save answers and finish later")).height)).toBeGreaterThanOrEqual(44);
@@ -270,23 +362,28 @@ test("setup's text buttons are 44px targets, 8px or more apart, on phones", asyn
 test.describe("on a device whose timezone differs from the account's", () => {
   test.use({ timezoneId: "America/Chicago" });
 
-  test("the one-person form fits about two phone screens, and its controls stay whole at 320px and 200% text", async ({ page }) => {
+  test("each setup step fits one phone screen, and its controls stay whole at 320px and 200% text", async ({ page }) => {
     await account(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/onboarding");
-    await expect(page.getByRole("button", { name: "Start the follow-up", exact: true })).toBeEnabled();
-    // D73: the person's name on the first screen; the start button within about 2.3 phone screens and the whole page,
-    // Skip and the pipeline link included, within 2.5. A new account starts in UTC, so the form also shows the device's
-    // timezone note, as here.
-    const layout = await page.evaluate(() => ({ name: document.querySelector("#contactName")!.getBoundingClientRect().top + scrollY, start: [...document.querySelectorAll("button")].find(button => button.textContent === "Start the follow-up")!.getBoundingClientRect().bottom + scrollY, height: document.documentElement.scrollHeight }));
-    expect(layout.name).toBeLessThan(844 - 120);
-    expect(layout.start).toBeLessThanOrEqual(1_950);
-    expect(layout.height).toBeLessThanOrEqual(2_100);
+    // D73, D132: the person, then the business, each with Continue on the first phone screen. The last step also shows
+    // the messages it will start, so Start is within two. A new account starts in UTC, so that step also shows the
+    // device's timezone note, as here.
+    const bottom = (name: string | RegExp) => page.getByRole("button", { name, exact: true }).evaluate(button => button.getBoundingClientRect().bottom + scrollY);
+    expect(await bottom("Continue")).toBeLessThanOrEqual(844);
+    await page.getByLabel("Name", { exact: true }).fill("Riley Example");
+    await setupStep(page, "Your business");
+    expect(await bottom("Continue")).toBeLessThanOrEqual(844);
+    await setupStep(page, "The follow-up");
+    await expect(page.getByRole("button", { name: "Start Riley’s follow-up", exact: true })).toBeEnabled();
+    expect(await bottom("Start Riley’s follow-up")).toBeLessThanOrEqual(1_688);
     await page.setViewportSize({ width: 320, height: 844 });
     await page.addStyleTag({ content: "html { font-size: 200% !important }" });
     // Against the layout's width: on the phone project innerWidth grows to fit wider content.
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)).toBe(false);
     // The pipeline choices keep their radios whole beside long text.
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
     await page.getByRole("button", { name: "Set up a whole pipeline instead", exact: true }).click();
     const whole = await page.locator(".first-win-onboarding .checkbox-card > input:visible").evaluateAll(inputs => inputs.map(input => { const box = input.getBoundingClientRect(); return box.width >= box.height; }));
     expect(whole.length).toBeGreaterThanOrEqual(2);
@@ -297,10 +394,10 @@ test.describe("on a device whose timezone differs from the account's", () => {
   test("an untouched form reports no unsaved changes and leaves without asking", async ({ page }) => {
     await account(page);
     await page.goto("/onboarding");
-    const form = page.locator("form").filter({ has: page.getByRole("button", { name: /^Start .*follow-up$/ }) });
+    const form = page.locator("form").filter({ has: page.getByRole("button", { name: "Continue", exact: true }) });
     // The page fills in the device timezone, today's date there and the starter preview; none of that is the person's change.
-    await expect(form.getByText("Detected from this device for follow-up times.", { exact: false })).toBeVisible();
-    await expect(form.getByRole("button", { name: /^Start .*follow-up$/ })).toBeEnabled();
+    await expect(form.getByText("Detected from this device for follow-up times.", { exact: false })).toBeAttached();
+    await expect(form.getByRole("button", { name: "Continue", exact: true })).toBeEnabled();
     const unsaved = form.getByRole("status").filter({ hasText: "Unsaved changes" });
     await expect(unsaved).toHaveCount(0);
     const prompts: string[] = [];

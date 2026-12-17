@@ -6,5 +6,8 @@ import { Logo } from "@/components/Logo";
  * which names the current state (JITM-08 §2.39), and its actions on the shared leading alignment.
  */
 export function AuthCard({ children }: { children: ReactNode }) {
-  return <main className="auth-shell"><section className="auth-card"><Logo />{children}</section></main>;
+  return <>
+    <a className="public-skip-link" href="#main-content">Skip to content</a>
+    <main className="auth-shell" id="main-content" tabIndex={-1}><section className="auth-card"><Logo />{children}</section></main>
+  </>;
 }

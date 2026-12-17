@@ -4,6 +4,7 @@ import { prisma } from "../src/lib/prisma";
 import { saveWorkflowConfiguration } from "../src/lib/mix-workflow";
 import { emptyWorkflow } from "../src/lib/mix-workflow-types";
 import { axeInPage } from "./axe-in-page";
+import { openMixes } from "./journey-panes";
 
 test.skip(!/^postgres(?:ql)?:\/\/[^@]*@(?:localhost|127\.0\.0\.1):\d+\/jitm_design_/.test(process.env.DATABASE_URL ?? ""), "Requires isolated local fixtures.");
 test.use({ screenshot: "off", video: "off", trace: "off", serviceWorkers: "block", timezoneId: "America/Los_Angeles" });
@@ -254,6 +255,7 @@ test("handles follow themes, keyboard focus, narrow layouts, and read-only state
   for (const width of [1440, 834, 390, 320]) for (const theme of ["light", "dark"]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+    await openMixes(page);
     await canvas(page).evaluate(element => { element.scrollTop = 0; element.scrollLeft = 0; });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     const analysis = await axeInPage(page).include('[aria-label="Mix and Beat journey"]').withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
@@ -351,7 +353,7 @@ test("a changed path needs review before deletion and retains unrelated configur
 test("path actions work in both themes, narrow layouts and read-only maps", async ({ page }) => {
   const rule = await seedRemovablePaths(page);
   for (const width of [320, 834, 1440]) for (const theme of ["light", "dark"]) {
-    await page.setViewportSize({ width, height: 1000 }); await page.evaluate(value => document.documentElement.dataset.theme = value, theme); await page.getByRole("button", { name: "Fit map", exact: true }).click();
+    await page.setViewportSize({ width, height: 1000 }); await page.evaluate(value => document.documentElement.dataset.theme = value, theme); await openMixes(page); await page.getByRole("button", { name: "Fit map", exact: true }).click();
     await selectSavedPath(page, rule.routes[0].id); await expect(pathActions(page).getByRole("button", { name: "Edit path", exact: true })).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await pathActions(page).getByRole("button", { name: "Delete path", exact: true }).click();

@@ -1,0 +1,14 @@
+.card { display: grid; gap: var(--space-4); margin-block: 0 var(--space-5); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.card :is(h2, h3) { margin: 0; font-size: var(--type-heading); overflow-wrap: anywhere; }
+.card :is(h2, h3):focus { outline: none; }
+.items { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.items li { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.items li > span:last-child { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.items strong { font-weight: 600; }
+.items strong + span { color: var(--text-2); font-size: var(--type-support); }
+.icon { display: grid; flex: 0 0 36px; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--raised); color: var(--text); }
+.icon svg { width: 18px; height: 18px; }
+.actions { display: grid; gap: var(--space-1); }
+.actions > :global(.button) { width: 100%; min-height: 48px; }
+.actions > :global(a:not(.button)), .actions > :global(.text-button) { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; color: var(--text); font-weight: 600; text-decoration: underline; text-underline-offset: var(--space-1); }
+@media (min-width: 601px) { .actions > :global(.button) { width: auto; min-width: 200px; justify-self: start; } .actions > :global(a:not(.button)), .actions > :global(.text-button) { justify-content: flex-start; } }

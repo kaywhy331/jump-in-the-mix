@@ -135,12 +135,12 @@ describe.each(entries)("database address guard: $file", entry => {
 });
 
 describe("Prisma config address selection", () => {
-  function config(directory: string, values: Partial<NodeJS.ProcessEnv> = {}) {
+  function config(directory: string, values: Partial<NodeJS.ProcessEnv> = {}, cwd = directory) {
     const file = "scripts/read-config.ts";
     writeFileSync(join(directory, file), `import config from "../prisma.config";
 console.log(config.datasource?.url === undefined ? "ABSENT" : new URL(config.datasource.url).port);
 `);
-    return run(directory, { file, args: [] }, values);
+    return run(directory, { file, args: [] }, values, cwd);
   }
 
   it.each([undefined, "", " \t"])("omits an absent/blank address (%j) and names DATABASE_URL", value => {
@@ -157,5 +157,32 @@ console.log(config.datasource?.url === undefined ? "ABSENT" : new URL(config.dat
     expect(config(directory).stdout.trim()).toBe("6543");
     expect(config(directory, { DATABASE_URL: " postgresql://fixture@127.0.0.1:6541/jitm_design_guard ", NETLIFY_DB_URL: "postgresql://fixture@127.0.0.1:6542/jitm_design_guard" }).stdout.trim()).toBe("6541");
     expect(config(directory, { DATABASE_URL: " ", NETLIFY_DB_URL: " postgresql://fixture@127.0.0.1:6542/jitm_design_guard " }).stdout.trim()).toBe("6542");
+  });
+
+  it("ignores foreign cwd .env, DOTENV_CONFIG_PATH and DOTENV_CONFIG_OVERRIDE=true", () => {
+    const directory = checkout();
+    const elsewhere = join(directory, "elsewhere");
+    mkdirSync(elsewhere);
+    const foreignEnv = join(elsewhere, ".env");
+    writeFileSync(foreignEnv, "DATABASE_URL=postgresql://fixture@127.0.0.1:6544/jitm_design_guard\n");
+
+    // Foreign cwd .env without a worktree .env stays absent.
+    const fromForeignCwd = config(directory, {}, elsewhere);
+    expect(fromForeignCwd.status).toBe(0);
+    expect(fromForeignCwd.stdout.trim()).toBe("ABSENT");
+
+    // DOTENV_CONFIG_PATH pointing at a foreign .env is ignored.
+    const viaConfigPath = config(directory, { DOTENV_CONFIG_PATH: foreignEnv });
+    expect(viaConfigPath.status).toBe(0);
+    expect(viaConfigPath.stdout.trim()).toBe("ABSENT");
+
+    // Worktree .env wins over foreign cwd/.env, and exported DATABASE_URL wins over DOTENV_CONFIG_OVERRIDE=true.
+    writeFileSync(join(directory, ".env"), "DATABASE_URL=postgresql://fixture@127.0.0.1:6543/jitm_design_guard\n");
+    expect(config(directory, { DOTENV_CONFIG_PATH: foreignEnv }, elsewhere).stdout.trim()).toBe("6543");
+    expect(config(directory, {
+      DATABASE_URL: "postgresql://fixture@127.0.0.1:6541/jitm_design_guard",
+      DOTENV_CONFIG_PATH: foreignEnv,
+      DOTENV_CONFIG_OVERRIDE: "true"
+    }, elsewhere).stdout.trim()).toBe("6541");
   });
 });

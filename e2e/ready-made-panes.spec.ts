@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import { prisma } from "../src/lib/prisma";
 import { axeInPage } from "./axe-in-page";
+import { openMixPane, showFavorites } from "./mix-panes";
 
 test.skip(!/^postgres(?:ql)?:\/\/[^@]*@(?:localhost|127\.0\.0\.1):\d+\/jitm_design_/.test(process.env.DATABASE_URL ?? ""), "Requires isolated local fixtures.");
 test.use({ screenshot: "off", video: "off", trace: "off", serviceWorkers: "block" });
@@ -53,7 +54,7 @@ test("ready-made selection, favorites and existing copies stay connected without
   await expect(page.locator("[data-browser-scope]")).not.toHaveAttribute("inert", "");
   await expect(selected).toContainText("Opening conversation 1.");
   await expect(page.getByRole("button", { name: "Remove Ready sample 01 from favorites", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("link", { name: "Favorites", exact: true }).click();
+  await showFavorites(page, "Filter ready-made Mixes");
   await expect(page.locator(".mix-library-row")).toHaveCount(1);
   await expect(selected).toContainText("Opening conversation 1.");
   await page.getByRole("button", { name: "Remove Ready sample 01 from favorites", exact: true }).click();
@@ -86,7 +87,7 @@ test("pagination, filtered selection, unpublished and invalid content have clear
 test("setup returns to the selected preview and creates an editable draft", async ({ page }) => {
   await page.getByRole("complementary", { name: "Ready-made Mix details" }).getByRole("link", { name: "Use this Mix", exact: true }).click();
   await expect(page.getByLabel("Mix name", { exact: true })).toHaveValue("Ready sample 00");
-  await expect(page.getByRole("link", { name: "Mix library", exact: true })).toHaveAttribute("href", `/templates?mix=${templates[0]}`);
+  await expect(page.locator("a.page-back-link")).toHaveAttribute("href", `/templates?mix=${templates[0]}`);
   await page.getByRole("link", { name: "Cancel", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`mix=${templates[0]}`));
   await expect(page.getByRole("region", { name: "Selected ready-made Mix" })).toContainText("Opening conversation 0.");
@@ -96,7 +97,7 @@ test("setup returns to the selected preview and creates an editable draft", asyn
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
-  await expect(page).toHaveURL(/\/mixes\?mix=.*view=edit/, { timeout: 60_000 });
+  await expect(page).toHaveURL(/\/mixes\?mix=[^&]+&imported=1/, { timeout: 60_000 });
   const copy = await prisma.mix.findFirstOrThrow({ where: { workspaceId, name: "My personal ready-made copy" }, include: { steps: true } });
   expect(copy.status).toBe("DRAFT"); expect(copy.source).toBe(`SHARED_MIX:${templates[0]}`); expect(copy.steps).toHaveLength(2);
   await page.goto(`/templates?mix=${templates[0]}`);
@@ -123,9 +124,8 @@ test("ready-made panes match My Mixes and reflow in both themes with large text"
     for (const theme of ["light", "dark"]) {
       await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      const panels = page.getByRole("navigation", { name: "Mix workspace panels" });
       if (width < 1200) {
-        await panels.getByRole("button", { name: "Mixes", exact: true }).click();
+        await openMixPane(page, "Mixes");
         if (process.env.CONNECTION_ARTIFACTS) await page.screenshot({ path: `${process.env.CONNECTION_ARTIFACTS}/ready-directory-${width}-${theme}.png`, fullPage: true });
         await page.locator(".mix-library-item").first().click();
       }
@@ -133,7 +133,7 @@ test("ready-made panes match My Mixes and reflow in both themes with large text"
       if (process.env.CONNECTION_ARTIFACTS) await page.screenshot({ path: `${process.env.CONNECTION_ARTIFACTS}/ready-beats-${width}-${theme}.png`, fullPage: true });
       expect((await axeInPage(page).include(".mix-workspace-page").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations).toEqual([]);
       if (width < 1200) {
-        await panels.getByRole("button", { name: "Details", exact: true }).click();
+        await openMixPane(page, "Details");
         await expect(page.getByRole("complementary", { name: "Ready-made Mix details" }).getByRole("link", { name: "Use this Mix", exact: true })).toBeVisible();
         if (process.env.CONNECTION_ARTIFACTS) await page.screenshot({ path: `${process.env.CONNECTION_ARTIFACTS}/ready-details-${width}-${theme}.png`, fullPage: true });
         expect((await axeInPage(page).include(".mix-workspace-page").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations).toEqual([]);
@@ -159,9 +159,9 @@ test("keyboard filters, tools and search remain available after an empty result"
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "No Mixes match", exact: true })).toBeVisible();
   await filter.click(); await expect(dialog).toBeVisible(); await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "More ready-made Mix tools", exact: true }).click();
+  await page.getByRole("button", { name: "More Mix tools", exact: true }).click();
   await expect(page.getByRole("dialog").getByRole("link", { name: "My invitations", exact: true })).toBeVisible();
-  await page.keyboard.press("Escape"); await expect(page.getByRole("button", { name: "More ready-made Mix tools", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape"); await expect(page.getByRole("button", { name: "More Mix tools", exact: true })).toBeFocused();
   await page.getByRole("link", { name: "Clear filters", exact: true }).click();
   await expect(page).toHaveURL(/\/templates$/);
   // The ready-made library is the Marketplace collection since 91e5aad replaced the "Ready-made" tab.

@@ -17,6 +17,18 @@ const THEMES = ["light", "dark"] as const;
 const UNUSED = "a".repeat(43);
 const COMPANY = "Synthetic Painting";
 
+test("public account pages name the state and let keyboard users skip to it", async ({ page }) => {
+  for (const path of ["/waitlist", "/login", "/register", "/register?invite=invalid"]) {
+    await page.goto(path);
+    const heading = await page.getByRole("heading", { level: 1 }).innerText();
+    await expect(page).toHaveTitle(`${heading} | Jump in the Mix`);
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("main")).toBeFocused();
+  }
+});
+
 /** Every auth or system card, signed out, with the heading that names its state. */
 const CARDS: Array<[string, string]> = [
   ["/offline", "You’re offline"],
@@ -114,6 +126,8 @@ test.describe("signed out", () => {
     await expect(page).toHaveURL(/\/waitlist$/);
     await page.goto("/staff/accept");
     await expect(page.locator(".auth-card form")).toHaveCount(0);
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.locator(".auth-card .logo")).toBeFocused();
     await page.keyboard.press("Tab");

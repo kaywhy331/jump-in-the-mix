@@ -57,18 +57,17 @@ export default async function JumpDateTypesPage({ searchParams }: { searchParams
       {viewOnly && <ViewOnlySupportNotice />}
       <BackLink href="/settings" label="Settings" /><header className="page-header">
         <div><h1>Saved date types</h1><p>Name the moments that can start a follow-up Mix.</p></div>
-        <div className="page-actions"><Link className="button" href="/mixes">Mixes</Link></div>
       </header>
 
       <section className="card">
-        <div className="card-header"><div><h2>+ New custom type</h2><p>Examples: Policy Renewal, Closing Anniversary, Program Start, or Warranty Expiration.</p></div></div>
+        <div className="card-header"><div><h2>Add a date type</h2><p>Examples: Policy Renewal, Closing Anniversary, Program Start, or Warranty Expiration.</p></div></div>
         <form action={createCustomDateTypeAction} className="inline-create-form"><label className="field"><span>New date type</span><input name="name" placeholder="For example, Warranty expires" required /></label><button className="button primary" type="submit" disabled={viewOnly}>Create type</button></form>
       </section>
 
-      <section className="card">
+      {(allCustomTypes.length > 0 || q) && <section className="card">
         <div className="card-header"><div><h2>Manage custom types</h2><p>For example, add a Warranty expires date to Alex’s contact and a Mix can prepare a check-in before that day. Turning off a type stops date-triggered preparation; saved dates and completed history remain.</p></div></div>
-        <form className="filter-bar" action="/settings/jump-date-types" method="get"><input name="q" defaultValue={q} placeholder="Search custom types" aria-label="Search saved date types" /><button className="button" type="submit">Search</button>{q && <Link className="button" href="/settings/jump-date-types">Clear</Link>}</form>
-        <form id="date-type-activation-form" action={saveActiveDateTypesAction}><FormGuard /><FormSubmitButton label="Save active selection" pendingLabel="Saving date types…" disabled={viewOnly} />{hiddenActiveTypes.map((item) => <input type="hidden" name="activeDateTypeIds" value={item.id} key={item.id} />)}</form>
+        <form className="filter-bar" action="/settings/jump-date-types" method="get"><input name="q" defaultValue={q} placeholder="Search custom types" aria-label="Search saved date types" /><button className="button" type="submit">Search</button>{q && <Link className="text-link" href="/settings/jump-date-types">Clear</Link>}</form>
+        <form id="date-type-activation-form" action={saveActiveDateTypesAction}><FormGuard /><FormSubmitButton className="button" label="Save active selection" pendingLabel="Saving date types…" disabled={viewOnly} />{hiddenActiveTypes.map((item) => <input type="hidden" name="activeDateTypeIds" value={item.id} key={item.id} />)}</form>
         {customTypes.length ? <div className="date-type-list">{customTypes.map((dateType) => (
           <article className={dateType.isActive ? "date-type-row" : "date-type-row inactive"} key={dateType.id}>
             <label className="date-type-active-choice"><input form="date-type-activation-form" type="checkbox" name="activeDateTypeIds" value={dateType.id} defaultChecked={dateType.isActive} disabled={viewOnly} /><span>Use<span className="sr-only"> {dateType.name}</span></span></label>
@@ -78,7 +77,7 @@ export default async function JumpDateTypesPage({ searchParams }: { searchParams
           </article>
         ))}</div> : <p className="muted-copy">No custom date types match this view.</p>}
 
-      </section>
+      </section>}
 
       <section className="card">
         <div className="card-header"><div><h2>Built-in types</h2><p>These common saved dates are always available.</p></div></div>

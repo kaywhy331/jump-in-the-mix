@@ -50,12 +50,14 @@ for (const theme of ["light", "dark"]) for (const width of [390, 834, 1440]) {
     await followUp.locator("summary").click();
     await expect(dialog.getByRole("button", { name: "Save all 4" })).toBeEnabled();
     expect(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+    // A control that was just pressed eases back to its full colour first.
+    await page.evaluate(() => Promise.all(document.getAnimations().filter(animation => "transitionProperty" in animation && animation.playState === "running").map(animation => Promise.race([animation.finished.catch(() => undefined), new Promise<void>(resolve => setTimeout(resolve, 500))]))));
     const violations = (await new AxeBuilder({ page }).include(".quick-add-dialog").withTags(["wcag2a", "wcag2aa"]).analyze()).violations;
     expect(violations).toEqual([]);
     await dialog.evaluate(node => { node.scrollTop = 0; });
     await page.screenshot({ path: `.artifacts/quick-add-config-20260920/review-${theme}-${width}-${info.project.name}.png` });
     await dialog.getByRole("button", { name: "Save all 4" }).click();
-    await expect(dialog.getByText("Saved together", { exact: true })).toBeFocused();
+    await expect(dialog.getByRole("heading", { name: `${name} is saved`, exact: true })).toBeFocused();
     const contact = await prisma.contact.findFirstOrThrow({ where: { workspaceId, displayName: name } });
     expect(await prisma.calendarEntry.count({ where: { contactId: contact.id } })).toBe(1);
     expect(await prisma.jump.count({ where: { contactId: contact.id, manualOnly: true } })).toBe(1);
@@ -78,7 +80,7 @@ test("existing person, errors, retry and keyboard capture", async ({ page }) => 
   expect(await prisma.jump.count({ where: { contactId } })).toBe(0);
   await dialog.getByRole("checkbox", { name: "Event", exact: true }).uncheck();
   await dialog.getByRole("button", { name: "Save all 2" }).click();
-  await expect(dialog.getByText("Saved together", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Existing Morgan is saved", exact: true })).toBeVisible();
   expect(await prisma.contact.count({ where: { workspaceId, displayName: "Existing Morgan" } })).toBe(1);
   await dialog.getByRole("button", { name: "Done", exact: true }).click();
   await page.getByRole("heading", { name: "Contacts", exact: true }).click(); await page.keyboard.press("n");
@@ -103,11 +105,11 @@ test("activation preference persists, defaults to review and allows an optional 
   await review.getByRole("button", { name: "Start the Mix", exact: true }).click();
   // /mixes/<id>/edit forwards to the Mix library's editor view (bd125c6).
   await expect(page).toHaveURL(/\/mixes\?mix=[^&]+&view=edit&created=manual/);
-  await page.goto("/account/preferences");
+  await page.goto("/account/preferences/starting-mixes");
   await page.getByRole("combobox", { name: /^Mix activation/ }).selectOption("DIRECT");
   await page.getByRole("button", { name: "Save activation preference", exact: true }).click();
   await expect(page.getByText("Mix activation preference saved.", { exact: true })).toBeVisible();
-  await page.reload(); await expect(page.getByRole("combobox", { name: /^Mix activation/ })).toHaveValue("DIRECT");
+  await page.goto("/account/preferences/starting-mixes"); await expect(page.getByRole("combobox", { name: /^Mix activation/ })).toHaveValue("DIRECT");
   const name = `Direct Mix ${randomUUID()}`;
   await author(page, name);
   await page.getByRole("button", { name: "Review first", exact: true }).click(); await expect(review).toBeVisible();
@@ -125,9 +127,8 @@ for (const reviewBeforeActivation of [true, false]) test(`ready-made setup honor
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: reviewBeforeActivation ? "Review and start" : "Save and activate", exact: true }).click();
   if (reviewBeforeActivation) await page.getByRole("dialog").getByRole("button", { name: "Start the Mix", exact: true }).click();
-  // The setup redirects to /mixes/<id>/edit?imported=1&activated=1, which forwards both to the library editor, so the
-  // editor says the Mix started; the activation itself is checked on the saved Mix.
-  await expect(page).toHaveURL(/\/mixes\?mix=[^&]+&view=edit&activated=1&imported=1$/);
+  // The setup ends on the Mix itself, with a result that says it started; the activation is checked on the saved Mix.
+  await expect(page).toHaveURL(/\/mixes\?mix=[^&]+&imported=1&activated=1#selected-mix$/);
   await expect(page.getByText("Mix started.", { exact: true })).toBeVisible();
   const imported = await prisma.mix.findUniqueOrThrow({ where: { id: new URL(page.url()).searchParams.get("mix")! } });
   expect(imported).toMatchObject({ workspaceId, source: `SHARED_MIX:${templateId}`, status: "ACTIVE" });

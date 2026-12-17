@@ -2,9 +2,9 @@
 id: JITM-12
 title: Testing and verification
 status: active
-version: 3.3.0
+version: 4.1.0
 owner: Kevin
-last_reviewed: 2026-12-04
+last_reviewed: 2026-12-17
 applies_to: [tests, e2e, checks, ci, screenshots, reports]
 supersedes: []
 sources:
@@ -134,7 +134,7 @@ A failure seen only in batch, one that passes every time alone, is not yet order
 
 **2.21** Suites that write data run only against a loopback database named `jitm_design_*`. Deterministic test credentials and demo data MUST NOT be created in production, and no test uses a real customer's account; production checks use the temporary synthetic owner in JITM-14 §2.17. [SOURCE docs/BROWSER_E2E.md:31,39] [SOURCE docs/LOCAL_TESTING.md:16] [SHIPPED 9439fd6 scripts/test-isolated-database.mjs:11]
 
-**2.28** Before any `db:` or seed command during development or verification, agents MUST set `DATABASE_URL` to their own disposable loopback `jitm_design_*` database in the same shell. Never rely on the application's development fallback or use a shared local database for these writes. Database write entry points MUST load the worktree's `.env` without overriding the process environment and refuse a missing or blank `DATABASE_URL` and `NETLIFY_DB_URL` before any query or connection, including import-time effects; diagnostics name `DATABASE_URL` without printing its value. Prisma database commands MUST have no fixed fallback address, while client generation remains possible without an address. Unset-address and deliberately broken-guard probes MUST run with connection interception or isolation that prevents access to shared or real databases; tests prove the detector catches an unguarded entry point. [PROPOSED]
+**2.29** Before any `db:` or seed command during development or verification, agents MUST set `DATABASE_URL` to their own disposable loopback `jitm_design_*` database in the same shell. Never rely on the application's development fallback or use a shared local database for these writes. Database write entry points MUST load the worktree's `.env` without overriding the process environment and refuse a missing or blank `DATABASE_URL` and `NETLIFY_DB_URL` before any query or connection, including import-time effects; diagnostics name `DATABASE_URL` without printing its value. Prisma database commands MUST have no fixed fallback address, while client generation remains possible without an address. Unset-address and deliberately broken-guard probes MUST run with connection interception or isolation that prevents access to shared or real databases; tests prove the detector catches an unguarded entry point. [PROPOSED]
 
 **2.22** Tests MUST NOT depend on the wall clock or the time of day: pin the clock or build times from a fixed instant. [SOURCE docs/HOMEPAGE_RELEASE_AND_ROLLBACK_2026-09-10.md:61] [SOURCE docs/BETA_BLOCKERS_RELEASE_2026-09-26.md:29]
 
@@ -144,7 +144,9 @@ A failure seen only in batch, one that passes every time alone, is not yet order
 
 **2.24** On a host with limited memory, run one heavy job at a time: a build, a typecheck, a Playwright run or a Lighthouse run. Stop servers that are no longer needed before starting the next one. [SOURCE docs/FULL_AUDIT_2026-09-24.md:98] [SOURCE docs/BETA_READINESS_AUDIT_2026-09-26.md:469]
 
-**2.25** Give each server its own port and stop it afterwards. When projects share a machine, give Playwright its own browser cache with `PLAYWRIGHT_BROWSERS_PATH`. [SOURCE docs/AUDIT_RELEASE_A2_2026-09-25.md:74] [SOURCE docs/BROWSER_E2E.md:80]
+**2.25** Give each server its own port and stop it afterwards. When projects share a machine, give Playwright its own browser cache with `PLAYWRIGHT_BROWSERS_PATH`: one fixed folder for each Playwright version, outside the system temporary folder and outside every worktree, that every task reuses. Agents MUST NOT download browsers into a folder made for one task. [SOURCE docs/AUDIT_RELEASE_A2_2026-09-25.md:74] [SOURCE docs/BROWSER_E2E.md:80] The browser-guide source is historical (9439fd6); its temporary-folder cache example is superseded by this rule. Current commands are in [Browser end-to-end coverage](../BROWSER_E2E.md#library-review-and-rollback). [PROPOSED]
+
+**2.28** A task keeps its scratch files inside its own worktree. At the start of a task, agents MUST create the git-ignored `.artifacts/tmp/` in the task worktree and set the temporary-folder variable to its absolute path (`TMPDIR`; `TEMP` and `TMP` on Windows), exported to commands they run. Scratch files that the task makes and does not commit MUST stay under `.artifacts/`: the data folder and the log of a temporary PostgreSQL server, Playwright output and traces, browser profiles, logs, patches and raw captures (§2.19). Agents MUST NOT put them in the system temporary folder, where they stay after the worktree is removed. Exception: full Chromium makes a Unix socket under the temporary folder, and a socket path has a limit of about 107 bytes. For `npm run test:lighthouse`, `npm run test:app-reveal`, and a Playwright run of the native browser zoom specs in `e2e/today-navigation.spec.ts` and `e2e/short-screen.spec.ts`, set the temporary-folder variable to the system temporary folder. These programs remove the folders that they make. Keep reports, traces and the Playwright transform cache under `.artifacts/` even for these commands; see [Browser end-to-end coverage](../BROWSER_E2E.md#temporary-folders-for-full-chromium). Reusable browser downloads follow §2.25. A temporary PostgreSQL server MUST be stopped before the report (§2.25). Before a worktree is removed, evidence that a pull request or a record still needs MUST leave it: sanitized evidence as §2.19 allows, and private evidence to a private folder outside the system temporary folder. [PROPOSED]
 
 **2.26** UI implementation, review and audit MUST record three passes in addition to the size matrix in JITM-07 §5:
 - **States:** validation; empty; filtered-empty; loading; error and recovery; offline; not-found; signed-in versus signed-out. Exercise applicable states with synthetic fixtures, checking JITM-08 §2.24, §2.32, §2.37 and §2.39–§2.44; mark an inapplicable state with a reason instead of silently omitting it. Failed saves keep entries, a detail pane is intentional, and recovery offers a useful next step.
@@ -195,7 +197,7 @@ Open or partially resolved finding IDs and owners (details and landed evidence: 
 
 - V-01, V-02, V-04 — UXC-01 (job_1d216b599b31).
 - V-03, V-09 — UXC-02 (job_1412bc339852).
-- V-05 — UXC-03 (job_04680345bf95).
+- V-05 — built (PR #220).
 - V-06 — UXC-04 (job_7d38cfe7c13b).
 - V-07 — UXB-01 (job_fe7761baec35).
 - V-08 — UXA-06 (job_e5a211855a70).
@@ -228,4 +230,5 @@ Open or partially resolved finding IDs and owners (details and landed evidence: 
 
 - 3.1.0 — 2026-11-09 — Base ef7a02c7b86d29d9c3ed5cab4928758166e24740. Add §2.26 states/touch/orientation evidence; §2.18 points to the full JITM-07 §5 matrix instead of an export-only shortcut.
 - 3.2.0 — 2026-11-20 — Base a7b8316. New §2.27: app-route speed is measured as the content reveal and blocking time from navigation start, with `npm run test:app-reveal` (UXD-04's gaps). §6: the UXD checks are done and their open findings have owners. Recorded in `docs/UXD_FOLLOWUP_STANDARDS_DECISION_2026-11-20.md`.
-- 3.3.0 — 2026-12-04 — Base 3aaf9439. Add proposed §2.28 beside §2.21: explicit disposable database addresses for verification, early write-command refusal, dotenv precedence, and isolated negative probes after an unset-address seed wrote partial synthetic rows to a shared local database on 2026-12-03.
+- 4.0.0 — 2026-12-05 — Base 134edf7d0302c0194b915a3e12b556fbad22f055. Add §2.28 for task scratch under the worktree's `.artifacts/`, temporary-folder variables, server shutdown and evidence preservation; change §2.25 to require one reusable browser cache per Playwright version outside temporary folders and worktrees, replacing the historical temporary-folder example. This changes the existing rule's meaning and requires a major version under JITM-17 §2.3. §2.28 includes a named full-Chromium socket-path exception for Lighthouse, app-reveal and native browser zoom; reports and transform caches stay in the worktree.
+- 4.1.0 — 2026-12-17 — Add proposed §2.29 beside §2.21: explicit disposable database addresses for verification, early write-command refusal, worktree-anchored dotenv precedence, and isolated negative probes after an unset-address seed wrote partial synthetic rows to a shared local database on 2026-12-03.

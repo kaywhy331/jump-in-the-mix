@@ -7,8 +7,9 @@ type RecordValue = { name: string; value: string };
 
 type Props = {
   fieldName: string;
-  title: string;
-  description: string;
+  /** Leave the heading out where the page already names the list. */
+  title?: string;
+  description?: string;
   initial: RecordValue[];
   maximum: number;
   nameLabel?: string;
@@ -20,7 +21,7 @@ export function RepeatableProfileRecords({ fieldName, title, description, initia
   const [rows, setRows] = useState<RecordValue[]>(initial.length ? initial : [{ name: "", value: "" }]);
   const move = (index: number, direction: -1 | 1) => setRows((current) => { const next = [...current]; const target = index + direction; if (target < 0 || target >= next.length) return current; [next[index], next[target]] = [next[target], next[index]]; return next; });
   return <section className="repeatable-profile-records">
-    <div><h3>{title}</h3><p>{description}</p></div>
+    {title && <div><h3>{title}</h3><p>{description}</p></div>}
     <input type="hidden" name={fieldName} value={JSON.stringify(rows.filter((row) => row.name.trim() || row.value.trim()))} />
     <div className="repeatable-profile-list">{rows.map((row, index) => <div className="repeatable-profile-row" key={index}>
       <label className="field"><span>{nameLabel}</span><input value={row.name} onChange={(event) => setRows((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item))} aria-label={`${nameLabel} ${index + 1}`} /></label>
