@@ -140,6 +140,7 @@ test("filters reset the page and snooze/stop actions preserve the current filter
   await expect(page.getByText(/^Snoozed until .+\d{1,2}:\d{2}\s?[AP]M\.$/)).toBeVisible();
   await expect(page.locator(".jump-card").first()).toHaveAttribute("id", `jump-${smsIds[31]}`);
   await page.getByRole("button", { name: "More options for Queue person 032", exact: true }).click();
+  await page.getByRole("dialog", { name: "Follow up with Queue person 032", exact: true }).locator(".later-more > summary").click();
   await page.getByRole("dialog", { name: "Follow up with Queue person 032", exact: true }).getByRole("button", { name: "Stop Mix…", exact: true }).click();
   await page.getByRole("dialog", { name: "Stop Navigation fixture plan for Queue person 032?", exact: true }).getByRole("button", { name: "Stop Mix", exact: true }).click();
   await expect(page).toHaveURL(/mixStopped=1/); expect(new URL(page.url()).searchParams.get("after")).toBe(cursor);
@@ -633,6 +634,7 @@ test("native browser zoom preserves Today drafts, filters and history at 200 and
 async function markDone(page: Page, id: string) {
   const card = page.locator(`#jump-${id}`);
   await card.getByRole("button", { name: /^More options for/ }).click();
+  await card.locator(".later-more > summary").click();
   await card.getByRole("button", { name: /^Mark done for/ }).click();
   await saveIfAsked(page, card, id);
 }

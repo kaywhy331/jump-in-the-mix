@@ -46,9 +46,11 @@ test("queued imports remain visible after navigation and expose their terminal o
 
   await signIn(page);
   await page.goto("/contacts/import");
-  await expect(page.getByText("Choose file", { exact: true })).toBeVisible();
-  await expect(page.getByText("Review issues", { exact: true })).toBeVisible();
-  await expect(page.getByText("Results", { exact: true })).toBeVisible();
+  // The bar starts part filled: opening the page is the start of the import.
+  const progress = page.getByRole("progressbar", { name: "Contact import progress" });
+  await expect(progress).toContainText("Choose file");
+  await expect(progress).toHaveAttribute("aria-valuetext", "Step 1 of 3: Choose file");
+  await expect(progress).toHaveAttribute("aria-valuenow", "17");
 
   const queued = await page.evaluate(async ({ importId: id, suffix: value, sourceFileName: fileName }) => {
     const response = await fetch("/api/contacts/import", {

@@ -58,8 +58,9 @@ describe("settings and profile design boundaries", () => {
   it("exposes only personal and core workflow settings", () => {
     const page = read("src/app/(app)/settings/page.tsx");
     for (const title of ["My business", "Personal preferences", "Notifications", "Date types", "Password & sessions", "Data & privacy"]) expect(page).toContain(title);
-    const business = read("src/app/(app)/settings/business/page.tsx");
-    for (const field of ["Business name", "Services", "Text signature", "Email signature"]) expect(business).toContain(field);
+    const business = read("src/app/(app)/settings/business/page.tsx"), section = read("src/app/(app)/settings/business/[section]/page.tsx");
+    for (const row of ["Business details", "Services", "How messages end"]) expect(business).toContain(row);
+    for (const field of ["Business name", "Services", "Text signature", "Email signature"]) expect(section).toContain(field);
     expect(page).not.toMatch(/community|billing|integration|workspace profile|workspace switcher/i);
   });
 

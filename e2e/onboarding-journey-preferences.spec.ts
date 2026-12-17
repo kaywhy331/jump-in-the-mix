@@ -27,6 +27,8 @@ test("the Mega-Mix route validates, previews and atomically installs a tailored 
   // One person and one follow-up is the start (JITM-09 §2.20, D73); a complete Mega-Mix is a link away.
   await page.getByRole("button", { name: "Set up a whole pipeline instead", exact: true }).click();
   await page.getByRole("radio", { name: /A complete Mega-Mix/ }).check();
+  // The defaults most owners keep wait under More preferences.
+  await page.locator("summary").filter({ hasText: "More preferences" }).click();
   await page.getByLabel("Preferred communication", { exact: true }).selectOption("EMAIL");
   await page.getByLabel("Space between follow-ups", { exact: true }).selectOption("RELAXED");
   await page.getByLabel("Close at", { exact: true }).fill("08:00");
@@ -50,7 +52,7 @@ test("the Mega-Mix route validates, previews and atomically installs a tailored 
   if (page.viewportSize()!.width < 1200) await page.getByRole("button", { name: "Add journey", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Your saved preferences" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Review my setup", exact: true })).toBeHidden();
-  await page.goto("/account/preferences");
+  await page.goto("/account/preferences/scheduling");
   await expect(page.getByLabel("Preferred communication", { exact: true })).toHaveValue("EMAIL");
   await page.getByLabel("Open from", { exact: true }).fill("08:30");
   await page.getByRole("button", { name: "Save journey preferences", exact: true }).click();
@@ -65,6 +67,8 @@ test("individual Mix setup adds a selected library Mix without requiring a perso
   await page.goto("/onboarding");
   await page.getByRole("button", { name: "Set up a whole pipeline instead", exact: true }).click();
   await page.getByRole("radio", { name: /Choose individual Mixes/ }).check();
+  // The defaults most owners keep wait under More preferences.
+  await page.locator("summary").filter({ hasText: "More preferences" }).click();
   await page.getByLabel("Preferred communication", { exact: true }).selectOption("SMS");
   await page.getByRole("button", { name: "Review my setup", exact: true }).click();
   await page.getByRole("button", { name: "Choose individual Mixes", exact: true }).click();
@@ -80,7 +84,7 @@ test("individual Mix setup adds a selected library Mix without requiring a perso
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
-  await expect(page).toHaveURL(/\/mixes\?mix=[^&]+&view=edit&imported=1/);
+  await expect(page).toHaveURL(/\/mixes\?mix=[^&]+&imported=1/);
   expect(await prisma.mix.findFirst({ where: { workspaceId, name: "My chosen check-in" } })).toMatchObject({ status: "DRAFT" });
   expect(await prisma.contact.count({ where: { workspaceId } })).toBe(0);
 });
@@ -142,6 +146,8 @@ test("Mix selection preserves scroll and zoom while revealing incoming and outgo
   }
   for (const size of [1440, 390]) {
     await page.setViewportSize({ width: size, height: 1000 });
+    // Phones open on People (JITM-07 §2.20); the map is on the Mixes pane.
+    if (size === 390) await page.getByRole("navigation", { name: "Journey workspace panels" }).getByRole("button", { name: "Mixes", exact: true }).click();
     // Journey opens at 100% (D75); zoom out to the 15% floor.
     const zoomLabel = page.getByRole("button", { name: "Reset zoom to 100%", exact: true });
     for (let step = 0; step < 10 && (await zoomLabel.textContent()) !== "15%"; step++) await page.getByRole("button", { name: "Zoom out", exact: true }).click();

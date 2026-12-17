@@ -101,10 +101,11 @@ export function AppearanceControl({ compact = false, labelHidden = false }: { co
       {!compact && <small>{appearance === "system" ? "Following your device’s setting." : <>Chosen for this browser. <button type="button" className="text-button" onClick={() => change("system")}>Match my device</button></>}</small>}
       {!saved && <small role="status">Applied for this visit. This browser could not remember your choice.</small>}
     </div>
+    {/* What these two keep is in this browser, so they wait for the page's code: an earlier press would look kept and not be. */}
     {!compact && <>
-      <label className="checkbox-row"><input type="checkbox" role="switch" checked={shortcut} aria-describedby={shortcutHintId} onChange={event => changeShortcut(event.target.checked)} /><span>Quick Add keyboard shortcut (N)</span></label>
+      <label className="checkbox-row" inert={!ready} aria-disabled={!ready || undefined}><input type="checkbox" role="switch" checked={shortcut} aria-describedby={shortcutHintId} onChange={event => changeShortcut(event.target.checked)} /><span>Quick Add keyboard shortcut (N)</span></label>
       <p className="muted-copy" id={shortcutHintId}><small>Press N outside a text field to open Quick Add. Turn it off if it gets in the way of dictation or typing.</small></p>
-      <label className="checkbox-row"><input type="checkbox" role="switch" checked={sectionSwipe} aria-describedby={swipeHintId} onChange={event => setSaved(writeSectionSwipe(event.target.checked))} /><span>Swipe between sections</span></label>
+      <label className="checkbox-row" inert={!ready} aria-disabled={!ready || undefined}><input type="checkbox" role="switch" checked={sectionSwipe} aria-describedby={swipeHintId} onChange={event => setSaved(writeSectionSwipe(event.target.checked))} /><span>Swipe between sections</span></label>
       <p className="muted-copy" id={swipeHintId}><small>On a touch screen, swipe left or right on Today, Contacts, Mixes or More to go to the next section. Turn it off if you swipe by accident.</small></p>
     </>}
   </>;

@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { prisma } from "../src/lib/prisma";
 import { processWorkflowInstance, saveWorkflowConfiguration, startWorkflowInstance } from "../src/lib/mix-workflow";
 import { emptyWorkflow, type WorkflowRule } from "../src/lib/mix-workflow-types";
+import { openMapOptions, openMixes } from "./journey-panes";
 
 // Journey opens readable (JITM-07 §2.20, D75): from 768px the map opens at 100%, scrolled to the first numbered Mix,
 // and Fit map is the overview; on phones Journey opens in its list view, with the map one tap away.
@@ -75,11 +76,18 @@ test("from 768px the map opens at 100%, scrolled to the first numbered Mix, and 
   await expect(firstRow(page)).toBeVisible();
 });
 
-test("on a phone Journey opens in its list view, with people counts, and the map one tap away at 100%", async ({ page }) => {
+test("on a phone Journey opens on People, its Mixes as a short list, with the numbers and the map behind Options", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/journey", { waitUntil: "networkidle" });
-  await expect(firstRow(page)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Journey people", exact: true })).toBeVisible();
+  await openMixes(page);
+  // The list comes first: names without Journey numbers, and no counts or views above them (JITM-07 §2.20).
+  await expect(page.getByRole("button", { name: /^Mike follow-up/ }).first()).toBeVisible();
+  await expect(firstRow(page)).toHaveCount(0);
+  await expect(showAs(page, "List")).toBeHidden();
   await expect(canvas(page)).toHaveCount(0);
+  await openMapOptions(page);
+  await expect(firstRow(page)).toBeVisible();
   await expect(showAs(page, "List")).toHaveAttribute("aria-pressed", "true");
   const people = page.getByRole("button", { name: "Mike follow-up: 0 people here, 0 total", exact: true });
   await expect(people).toBeVisible();
@@ -95,6 +103,8 @@ test("on a phone Journey opens in its list view, with people counts, and the map
 test("choosing a Mix in the list shows its details, by touch and by keyboard", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/journey", { waitUntil: "networkidle" });
+  await openMixes(page);
+  await openMapOptions(page);
   // The view switches by keyboard as well.
   await showAs(page, "Map").focus(); await page.keyboard.press("Enter");
   await expect(canvas(page)).toBeVisible();
@@ -154,7 +164,8 @@ test("with a person chosen, the map opens on their first active Mix from 768px, 
   // On a phone the list marks Pia's Mix, and only hers, and brings it into view.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/journey?contactId=${pia.id}`, { waitUntil: "networkidle" });
-  const papa = page.getByRole("button", { name: /^Papa follow-up\s*Mix [A-Z]\d+/ });
+  await openMixes(page);
+  const papa = page.getByRole("button", { name: /^Papa follow-up/ }).first();
   await expect(papa).toContainText("Pia Papa is here");
   await expect(papa).toBeInViewport();
   await expect(page.getByText("Pia Papa is here", { exact: true })).toHaveCount(1);

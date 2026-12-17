@@ -28,7 +28,8 @@ test.afterEach(async () => {
 test("browse a whole journey, install it once, open its actual map and editable Mixes", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/mixes");
-  await page.getByRole("link", { name: "Choose a complete Mega-Mix", exact: true }).click();
+  await page.getByRole("button", { name: "Add a Mix", exact: true }).click();
+  await page.getByRole("dialog", { name: "Add a Mix", exact: true }).getByRole("link", { name: "Choose a complete Mega-Mix", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Contractor Mega-Mix", exact: true })).toBeVisible();
   await expect(page.getByRole("list", { name: "Included Mixes and connections" })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Mega-Mix setup" })).toContainText("Make this fit your day");
@@ -51,6 +52,7 @@ test("browse a whole journey, install it once, open its actual map and editable 
   await page.goto("/templates/journeys?journey=contractor");
   await expect(page.getByRole("heading", { name: "Already in your Journey" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add Contractor Mega-Mix" })).toHaveCount(0);
+  await page.getByText("Already working with someone?", { exact: true }).click();
   await page.getByRole("complementary", { name: "Mega-Mix setup" }).getByRole("link", { name: "Estimate follow-up On" }).click();
   await expect(page.getByRole("heading", { name: "Estimate follow-up", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Start for someone", exact: true })).toBeVisible();
@@ -79,7 +81,7 @@ test("onboarding can prepare a full journey without adding a contact, while keep
   await page.getByRole("button", { name: "Set up a whole pipeline instead", exact: true }).click();
   await page.getByRole("radio", { name: /A complete Mega-Mix/ }).check();
   await page.getByRole("combobox", { name: "Your Mega-Mix", exact: true }).selectOption("photographer");
-  await page.getByText("Business name and message signature", { exact: true }).click();
+  await page.locator("summary").filter({ hasText: "More preferences" }).click();
   await page.getByRole("textbox", { name: "Business name (optional)", exact: true }).fill("Studio fixture");
   await page.getByRole("button", { name: "Review my setup", exact: true }).click();
   await page.getByText("Preview the Photographer journey", { exact: true }).click();

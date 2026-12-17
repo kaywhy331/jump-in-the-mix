@@ -39,11 +39,12 @@ test("review then handoff then outcome stays attached to the correct person", as
     }
     await expect(card.getByRole("textbox")).toHaveCount(0);
     await expect(card.getByRole("button")).toHaveCount(2);
-    // The card's narrow action column stacks More under Review, within Review's width.
-    const [a, b] = await Promise.all([review.boundingBox(), more.boundingBox()]);
-    expect(b!.y).toBeGreaterThanOrEqual(a!.y + a!.height - 1);
-    expect(b!.x).toBeGreaterThanOrEqual(a!.x - 1);
-    expect(b!.x + b!.width).toBeLessThanOrEqual(a!.x + a!.width + 1);
+    // The next person's card has one wide button under the message, with More at the top right, clear of it.
+    const [a, b, whole] = await Promise.all([review.boundingBox(), more.boundingBox(), card.boundingBox()]);
+    expect(b!.y + b!.height).toBeLessThanOrEqual(a!.y + 1);
+    expect(b!.x + b!.width).toBeLessThanOrEqual(whole!.x + whole!.width + 1);
+    expect(a!.width).toBeGreaterThanOrEqual(whole!.width - 48);
+    expect(a!.height).toBeGreaterThanOrEqual(44);
     await review.click();
     const dialog = page.getByRole("dialog", { name: "Follow up with Clarity Person" });
     await dialog.getByLabel("Your message").fill("Hi Clarity, can we catch up next week?");
@@ -87,8 +88,8 @@ test("quick add separates capture and review and retains text when going back", 
 test("profession examples are easy to find and show one concise message", async ({ page }) => {
   await page.goto("/templates");
   // The examples live in the ready-made library's tools, under "Ideas for your business".
-  await page.getByRole("button", { name: "More ready-made Mix tools", exact: true }).click();
-  const tools = page.getByRole("dialog", { name: "Ready-made Mix tools", exact: true });
+  await page.getByRole("button", { name: "More Mix tools", exact: true }).click();
+  const tools = page.getByRole("dialog", { name: "Mix tools", exact: true });
   await tools.getByText("Ideas for your business", { exact: true }).click();
   await tools.getByLabel("See a quick example for your work").selectOption("consulting");
   const example = page.getByRole("region", { name: "Consulting example" });

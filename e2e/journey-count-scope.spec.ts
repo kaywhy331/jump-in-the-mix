@@ -6,6 +6,7 @@ import { workflowJson } from "../src/lib/mix-workflow";
 import { emptyWorkflowState, type WorkflowDefinition } from "../src/lib/mix-workflow-types";
 import { applyRenderedTheme } from "./theme-fixture";
 import { axeInPage } from "./axe-in-page";
+import { openMapOptions, openMixes } from "./journey-panes";
 
 test.skip(!/^postgres(?:ql)?:\/\/[^@]*@(?:localhost|127\.0\.0\.1):\d+\/jitm_design_/.test(process.env.DATABASE_URL ?? ""), "Requires isolated local fixtures.");
 test.use({ screenshot: "off", video: "off", trace: "off", serviceWorkers: "block" });
@@ -41,18 +42,20 @@ async function people(page: Page) {
   if (await panes.isVisible()) await panes.getByRole("button", { name: "People", exact: true }).click();
   await expect(roster(page)).toBeVisible();
 }
+/** The Mixes pane, with its counts and views in view: on a phone they wait behind Options. */
 async function map(page: Page) {
-  const panes = page.getByRole("navigation", { name: "Journey workspace panels", exact: true });
-  if (await panes.isVisible()) await panes.getByRole("button", { name: "Mixes", exact: true }).click();
+  await openMixes(page);
+  if (page.viewportSize()!.width < 768) await openMapOptions(page);
 }
 const strip = (page: Page) => page.getByLabel("People by workflow status", { exact: true });
 
 test("separate work and people totals stay truthful through map and roster filters", async ({ page }) => {
+  await map(page);
   await expect(strip(page).getByRole("button", { name: "1 People", exact: true })).toBeVisible();
   await expect(strip(page).getByText("Work items", { exact: true }).locator("..")).toHaveText("2Work items");
   await page.getByLabel("Show Mega-Mix", { exact: true }).selectOption(megaMixId);
   await expect(page.locator("#journey-map-pane")).toContainText("Map view: Estimates");
-  await page.getByRole("button", { name: "Map options", exact: true }).click();
+  await openMapOptions(page);
   await page.getByLabel("Include archived", { exact: true }).check();
   await expect(page.locator("#journey-map-pane")).toContainText("archived Mixes included");
   await page.getByLabel("Show Mega-Mix", { exact: true }).selectOption("none");

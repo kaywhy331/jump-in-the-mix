@@ -71,13 +71,13 @@ export function MixEndPrompt({ mixes, todayKey, address, viewOnly = false }: { m
     <p role="status"><strong>{mixName} is finished for {contactName}.</strong><small>{status}</small></p>
     <div className="mix-end-question-actions">
       <Sheet trigger={<button type="button" className="button small primary">What’s next?</button>} title={`What’s next for ${contactName}`} description="No Mix has work to come for this person.">
+        {!oneTimeFollowUp && <Link className="button primary" href={`/contacts?intent=one-time-jump&people=${encodeURIComponent(contactId)}&q=${encodeURIComponent(contactName)}`}>Schedule a one-time follow-up</Link>}
         {mixes.length > 0 ? <form action={assignMixToContactAction} className="form-stack">
           <input type="hidden" name="contactId" value={contactId} /><input type="hidden" name="returnTo" value="/jumps" />
           <label className="field"><span>Choose a Mix</span><select name="mixId" required value={choice} onChange={event => setChoice(event.target.value)}><option value="" disabled>Choose a Mix</option>{mixes.map(mix => <option value={mix.id} key={mix.id}>{mix.name}</option>)}</select></label>
           <label className="field"><span>Start on</span><input type="date" name="startDate" required min={todayKey} defaultValue={todayKey} aria-describedby={chosen ? "mixEndStartHint" : undefined} />{chosen && <small id="mixEndStartHint">{oneMixStartSentence(chosen.triggerMode)}</small>}</label>
-          <FormSubmitButton label="Start Mix" pendingLabel="Starting…" disabled={viewOnly} />
+          <FormSubmitButton label="Start Mix" pendingLabel="Starting…" disabled={viewOnly} className={oneTimeFollowUp ? "button primary" : "button"} />
         </form> : <p>Create a Mix first. <Link href="/mixes">Go to Mixes</Link></p>}
-        <Link className="button" href={`/contacts?intent=one-time-jump&people=${encodeURIComponent(contactId)}&q=${encodeURIComponent(contactName)}`}>Schedule a one-time follow-up</Link>
         <form action={setNoMixNeededAction} className="form-stack contact-no-mix-form">
           <input type="hidden" name="contactIds" value={contactId} /><input type="hidden" name="returnTo" value="/jumps" />
           <p className="muted-copy">Doesn’t need follow-ups from a Mix? Confirm it so they leave the No Mix list. It clears itself if they join a Mix later.</p>

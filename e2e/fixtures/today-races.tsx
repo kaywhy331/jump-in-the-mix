@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { BrowserAccountBoundary } from "../../src/components/BrowserAccountBoundary";
 import { Sheet } from "../../src/components/Sheet";
 import { TodayDueSections, TodayLiveCounts, TodayMomentum } from "../../src/components/TodayMomentum";
@@ -48,7 +49,7 @@ function TodayFixture() {
 }
 const kind = new URL(location.href).searchParams.get("kind");
 createRoot(document.getElementById("root")!).render(kind === "account-focus"
-  ? <BrowserAccountBoundary scope="fixture-account"><div style={{ minHeight: "300vh", paddingTop: 200 }}><input aria-label="Field X" /><input aria-label="Field Y" /></div></BrowserAccountBoundary>
+  ? <PathnameContext.Provider value="/jumps"><BrowserAccountBoundary scope="fixture-account"><div style={{ minHeight: "300vh", paddingTop: 200 }}><input aria-label="Field X" /><input aria-label="Field Y" /></div></BrowserAccountBoundary></PathnameContext.Provider>
   : kind === "account"
-  ? <BrowserAccountBoundary scope="fixture-account"><Sheet title="Profile" trigger={<button>Profile</button>}><input aria-label="Draft" defaultValue="Keep my draft" /></Sheet></BrowserAccountBoundary>
+  ? <PathnameContext.Provider value="/jumps"><BrowserAccountBoundary scope="fixture-account"><Sheet title="Profile" trigger={<button>Profile</button>}><input aria-label="Draft" defaultValue="Keep my draft" /></Sheet></BrowserAccountBoundary></PathnameContext.Provider>
   : <TodayFixture />);

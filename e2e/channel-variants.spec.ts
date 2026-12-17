@@ -119,11 +119,10 @@ test("one follow-up switches between its usable versions on Today, keeps each ve
   await expect(choice(page).getByRole("button", { name: "Email" })).toHaveAttribute("aria-pressed", "true");
   await expect(field(page)).toHaveValue(`Hi Alex, the estimate is attached. ${owner} Thanks again.`);
 
-  // Without an email address the email tab is disabled and the card falls back to the plan's text.
+  // Without an email address there is no Email to pick, and the card falls back to the plan's text.
   await prisma.contactEmail.deleteMany({ where: { contactId } });
   await page.goto("/jumps"); await ready(page);
-  await expect(choice(page).getByRole("button")).toHaveText([/^Text(?:\s*Recommended)?$/, /^Email(?:\s*Recommended)?$/, /^Call(?:\s*Recommended)?$/]);
-  await expect(choice(page).getByRole("button", { name: "Email" })).toBeDisabled();
+  await expect(choice(page).getByRole("button")).toHaveText([/^Text(?:\s*Recommended)?$/, /^Call(?:\s*Recommended)?$/]);
   await expect(choice(page).getByRole("button", { name: "Text" })).toHaveAttribute("aria-pressed", "true");
   await expect(field(page)).toHaveValue(`Hi Alex, your estimate is ready. ${owner}`);
   expect((await selected()).selectedFamily).toBe("EMAIL");

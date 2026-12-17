@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AppIcon } from "@/components/AppIcon";
+import { BackLink } from "@/components/BackLink";
 import { ContactForm } from "@/components/ContactForm";
 import { UrlErrorNotice } from "@/components/UrlErrorNotice";
 import { requireWorkspace } from "@/lib/auth";
@@ -36,12 +35,8 @@ export default async function EditContactPage({
 
   return (
     <div className="page page--form">
-      <header className="page-header">
-        <div><h1>Edit {contact.displayName}</h1><p>Primary contact details are used in prepared follow-ups.</p></div>
-        <div className="page-actions contact-detail-header-actions">
-          <Link data-back-link className="button mobile-header-action" href={returnTo ?? `/contacts/${contact.id}`} aria-label={returnTo ? "Back to follow-up" : "Back to Contact"}><AppIcon name="chevronLeft" /><span>{returnTo ? "Back to follow-up" : "Back to Contact"}</span></Link>
-        </div>
-      </header>
+      <BackLink href={returnTo ?? `/contacts/${contact.id}`} label={returnTo ? "Follow-up" : contact.displayName} />
+      <header className="page-header"><div><h1>Edit {contact.displayName}</h1><p>Primary contact details are used in prepared follow-ups.</p></div></header>
       <UrlErrorNotice params={query} viewer={session} />
       <ContactForm
         mode="edit"

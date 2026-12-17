@@ -2,9 +2,9 @@
 id: JITM-03
 title: Brand identity
 status: active
-version: 1.0.3
+version: 2.0.0
 owner: Kevin
-last_reviewed: 2026-11-21
+last_reviewed: 2026-12-13
 applies_to: [brand, logo, icons, public-pages, app-shell, email, imagery]
 supersedes: []
 sources:
@@ -73,7 +73,7 @@ Neighboring topics live elsewhere:
 
 **2.10** The wordmark is the name as live text in the interface typeface, bold, beside the mark; its sizes and weights come from JITM-06 §2 and its placement in headers from JITM-07 §2. [SHIPPED 9439fd6 src/components/Logo.tsx:9] [SHIPPED 9439fd6 src/styles/base.css:85]
 
-**2.11** Violet is the brand color. It fills primary actions and Quick Add in both themes, sets the browser and installed-app theme color, and marks selection. It MUST come from the semantic tokens (values in JITM-06 §2); pages MUST NOT add their own brand hex values. The logo itself stays black and white. The ivory, green-black and citrus palette tried on 2026-09-10 was reverted and is not part of the brand. [SHIPPED 9439fd6 src/styles/design-tokens.css:16-20] [SHIPPED 9439fd6 src/app/manifest.ts:12] [SOURCE docs/design/DESIGN_GUIDELINES.md:13,15] [SOURCE docs/HOMEPAGE_PROFESSION_PAGES_2026-09-11.md:5-7]
+**2.11** Violet is the brand color. It fills primary actions in both themes and sets the browser and installed-app theme color. In the signed-in app, sign-in and setup it fills the one main action of a screen and nothing else; Quick Add and selection are neutral there (JITM-06 §2.10). [OWNER 2026-12-13 D132] It MUST come from the semantic tokens (values in JITM-06 §2); pages MUST NOT add their own brand hex values. The logo itself stays black and white. The ivory, green-black and citrus palette tried on 2026-09-10 was reverted and is not part of the brand. [SHIPPED 9439fd6 src/styles/design-tokens.css:16-20] [SHIPPED 9439fd6 src/app/manifest.ts:12] [SOURCE docs/design/DESIGN_GUIDELINES.md:13,15] [SOURCE docs/HOMEPAGE_PROFESSION_PAGES_2026-09-11.md:5-7]
 
 **2.12** The favicon, Apple touch icon and 192px and 512px app icons are the full logo on a transparent background. The maskable icon places the logo inside the central safe area of a white square. All are produced by §2.6; interface icons are governed by JITM-06 §2. [SHIPPED 9439fd6 scripts/generate-brand-assets.mjs:13-18] [SHIPPED 9439fd6 src/app/layout.tsx:30-33]
 
@@ -89,7 +89,7 @@ Neighboring topics live elsewhere:
 
 **2.14** Lists, cards, form fields, data rows and navigation MUST NOT get a tail. The one exception is the branded Quick Add bubble in the phone tab bar and tablet rail. [SOURCE docs/design/jump-in-the-mix-designs/screens/BubbleKit.html:21 (no-tail caption)] [SOURCE docs/design/DESIGN_GUIDELINES.md:76] [SHIPPED 9439fd6 src/styles/design-workspaces.css:141-142]
 
-**2.15** A tail always uses its own bubble's fill; the Quick Add tail uses the violet fill. Bubble radius, tail geometry and shadows are design-system values (JITM-06 §2). [SHIPPED 9439fd6 src/styles/design-tokens.css:2] [SOURCE docs/design/DESIGN_GUIDELINES.md:16]
+**2.15** A tail always uses its own bubble's fill; the Quick Add button's tail uses that button's neutral fill. [OWNER 2026-12-13 D132] Bubble radius, tail geometry and shadows are design-system values (JITM-06 §2). [SHIPPED 9439fd6 src/styles/design-tokens.css:2] [SOURCE docs/design/DESIGN_GUIDELINES.md:16]
 
 **2.16** The bubble marks speech, not decoration. New surfaces SHOULD NOT wrap content that nobody is saying in a bubble. [SOURCE docs/CONVERSATION_STYLE.md:10] [PROPOSED]
 
@@ -176,3 +176,4 @@ Known deviations at 9439fd6:
 
 - 1.0.2 — 2026-11-09 — Base ef7a02c7b86d29d9c3ed5cab4928758166e24740. §6 records M-02/M-03 as presentation decisions, preserving existing brand rules and permitted fictional-data captures.
 - 1.0.3 — 2026-11-21 — Base df6faf45277f83e9a73d2cc1524785fee66c78df. §5 and §6 record Kevin's decision on M-02/M-03: direction A (D131). No rule text changes.
+- 2.0.0 — 2026-12-13 — Base cd168aaf. §2.11 and §2.15: violet belongs to the main action alone in the signed-in app, so Quick Add and selection are neutral (D132, row 42). Major because the meaning of violet changes.

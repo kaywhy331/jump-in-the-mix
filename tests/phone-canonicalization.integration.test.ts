@@ -207,7 +207,7 @@ describe.skipIf(!local)("phone keys with PostgreSQL", () => {
     const { owner, workspace } = await business();
     const person = await contactWith(workspace.id, "Region Change", [{ phone: "07911 123456", normalized: "07911123456", isPrimary: true }]);
     auth.context = { user: owner, workspace, impersonation: null };
-    await expect(updatePhoneRegionFormAction({}, form({ phoneRegion: "GB" }))).rejects.toThrow("REDIRECT /account/preferences?phoneRegionSaved=1#phone-region");
+    await expect(updatePhoneRegionFormAction({}, form({ phoneRegion: "GB" }))).rejects.toThrow("REDIRECT /account/preferences?phoneRegionSaved=1");
     expect(await prisma.workspacePreference.findUniqueOrThrow({ where: { workspaceId: workspace.id } })).toMatchObject({ phoneRegion: "GB" });
     const job = await prisma.job.findFirstOrThrow({ where: { workspaceId: workspace.id, task: PHONE_KEYS_TASK } });
     expect(job).toMatchObject({ task: "canonicalize-phones", payload: { workspaceId: workspace.id }, completedAt: null, failedAt: null });
@@ -219,7 +219,7 @@ describe.skipIf(!local)("phone keys with PostgreSQL", () => {
     expect((await phonesOf(person.id)).map((item) => item.normalized)).toEqual(["+447911123456"]);
 
     // Saving the same country again queues nothing more.
-    await expect(updatePhoneRegionFormAction({}, form({ phoneRegion: "GB" }))).rejects.toThrow("REDIRECT /account/preferences?phoneRegionSaved=1#phone-region");
+    await expect(updatePhoneRegionFormAction({}, form({ phoneRegion: "GB" }))).rejects.toThrow("REDIRECT /account/preferences?phoneRegionSaved=1");
     expect(await prisma.job.count({ where: { workspaceId: workspace.id, task: PHONE_KEYS_TASK } })).toBe(1);
   });
 

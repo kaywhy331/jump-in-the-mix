@@ -7,7 +7,7 @@ details > summary::-webkit-details-marker { display: none; }
 details > summary::marker { content: ""; }
 
 /* Zero specificity: page rules that deliberately size a summary still apply. */
-:where(details) > :where(summary) { min-height: 44px; padding-block: 10px; font-size: .875rem; font-weight: 600; line-height: 1.5; color: var(--text); }
+:where(details) > :where(summary) { min-height: 44px; padding-block: 10px; font-size: var(--type-support); font-weight: 600; line-height: 1.5; color: var(--text); }
 
 details:not(.public-mobile-menu, .mix-beat-options) > summary:not(:has(> svg[data-icon="chevronDown"], > svg[data-icon="more"])) {
   position: relative;

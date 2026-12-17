@@ -93,16 +93,16 @@ export function NextActionSummary({ projection, displayPreferences, today = fals
         <strong>{today ? `${primary.contactName} · ${primary.title}` : primary.title}</strong>
         <span className={primary.timing === "overdue" ? "overdue-text" : ""}>{nextActionTime(primary, live, displayPreferences)}</span>
       </div>
-      <NextActionLink item={primary} today={today} primary />
+      <NextActionLink item={primary} today={today} primary={!today || primary.timing !== "future"} />
       {live.items.some(item => item.jumpId === sequenceJumpId) && children}
       {secondary.length > 0 && <details className="next-action-secondary"><summary>{secondary.length} more {secondary.length === 1 ? "action needs" : "actions need"} attention</summary>
         {secondary.map(item => <NextActionRow key={item.id} item={item} projection={live} displayPreferences={displayPreferences} today={today} />)}
       </details>}
-      {future.length > 0 && <div className="next-action-secondary">
+      {future.length > 0 && <details className="next-action-secondary"><summary>{future.length} later {future.length === 1 ? "date" : "dates"}</summary>
         {future.map(item => <div className="contact-method-row" key={item.id} data-next-action-id={item.id} data-next-action-kind={item.kind}>
           <NavigationLink className="button small next-action-link" href={item.href}>{item.title} · {nextActionTime(item, live, displayPreferences)}</NavigationLink>
         </div>)}
-      </div>}
+      </details>}
     </> : <div className="contact-next-empty"><strong>{restricted ? "Do not contact is on. Follow-ups are off." : live.state === "ready" && emptyLabel ? emptyLabel : nextActionEmptyText(live)}</strong></div>}
     {!restricted && live.state !== "ready" && <p role="status" className="next-action-status muted-copy">
       {primary && nextActionEmptyText(live)} {live.state === "unavailable" && <NavigationLink href={retryHref}>Try again</NavigationLink>}

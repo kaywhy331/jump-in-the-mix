@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { AppIcon, type AppIconName } from "@/components/AppIcon";
+import type { AppIconName } from "@/components/AppIcon";
+import { SettingsRow } from "@/components/SettingsRow";
 import { requireWorkspace } from "@/lib/auth";
 import { BackLink } from "@/components/BackLink";
 import { ViewOnlySupportNotice } from "@/components/ViewOnlySupportNotice";
 import { prisma } from "@/lib/prisma";
 import { displayPreferencesForUser } from "@/lib/display-preferences";
 import { timeOfDayLabel, zoneLabel } from "@/lib/display-labels";
-import { initialJourneySetup, readJourneyPreferences } from "@/lib/journey-preferences";
+import { initialJourneySetup } from "@/lib/journey-preferences";
 import { newContactPlacementSetting } from "@/lib/new-contact-placement";
 import { automaticEmailConfigured, automaticSmsConfigured } from "@/lib/automatic-delivery";
 
@@ -47,7 +47,7 @@ export default async function SettingsPage() {
     { id: "business", title: "Your business", rows: [
       { href: "/settings/business", title: "My business", value: workspace.profile?.company || "Business name not set", icon: "business" },
       { href: "/calendar", title: "Calendar & time blocks", value: `${countLabel(calendarCount, "calendar connection")} on`, icon: "calendar" },
-      { href: readJourneyPreferences(scheduling?.journeyPreferences) ? "/account/preferences#journey-preferences" : "/account/preferences", title: "Working hours and scheduling", value: `Follow-ups at ${timeOfDayLabel(schedule.defaultFollowUpMinutes, display.locale)} · ${zoneLabel(display.timeZone)}`, icon: "calendar" },
+      { href: "/account/preferences/scheduling", title: "Working hours and scheduling", value: `Follow-ups at ${timeOfDayLabel(schedule.defaultFollowUpMinutes, display.locale)} · ${zoneLabel(display.timeZone)}`, icon: "calendar" },
       { href: "/settings/sending", title: "Sending to customers", value: automaticChannels.length ? `Automatic ${automaticChannels.join(" and ")} on` : "You review and send", icon: "message" }
     ] },
     { id: "people", title: "People and leads", rows: [
@@ -72,11 +72,7 @@ export default async function SettingsPage() {
     {impersonation && <ViewOnlySupportNotice />}
     {groups.map((group) => <section className="settings-hub-group" aria-labelledby={`settings-${group.id}`} key={group.id}>
       <h2 id={`settings-${group.id}`}>{group.title}</h2>
-      <div className="settings-hub-grid">{group.rows.map((item) => <Link className="settings-hub-card" href={item.href} key={item.title}>
-        <span className="settings-hub-icon"><AppIcon name={item.icon} /></span>
-        <span className="settings-hub-copy"><strong>{item.title}</strong><small>{item.value}</small></span>
-        <span className="settings-row-chevron" aria-hidden="true"><AppIcon name="chevronRight" /></span>
-      </Link>)}</div>
+      <div className="settings-hub-grid">{group.rows.map((item) => <SettingsRow key={item.title} href={item.href} title={item.title} value={item.value} icon={item.icon} />)}</div>
     </section>)}
   </div>;
 }

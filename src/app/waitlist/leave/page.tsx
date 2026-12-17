@@ -31,6 +31,6 @@ export default async function LeaveWaitlistPage({ searchParams }: { searchParams
         <button className="button primary" type="submit">Email me a confirmation link</button>
       </CheckedForm>
     </>}
-    <div className="auth-footer"><Link className="button" href="/">Back to home</Link></div>
+    <div className="auth-footer"><Link href="/">Back to home</Link></div>
   </AuthCard>;
 }

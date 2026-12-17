@@ -76,8 +76,10 @@ describe("a realtor's first follow-up comes from the Real estate journey", () =>
     expect(rendered.body).toBe("Hi Jordan, thanks for reaching out about buying a home. What are you hoping to find, and what timing do you have in mind? Alex");
   });
 
-  it("checks back with the real estate example's wording", () => {
-    expect(starterPlanForReason("Real estate", "Check back when they asked you to").steps[0].body).toContain("you asked me to check back about a possible move");
+  it("asks about the buyer’s timing without claiming they agreed to a callback", () => {
+    const text = starterPlanForReason("Real estate", "Check back when they asked you to").steps[0].body;
+    expect(text).toContain("how is the timing looking for your move?");
+    expect(text).not.toMatch(/you asked|agreed|fall|after summer/i);
   });
 
   it("falls back to the general library for a reason outside the journey", () => {

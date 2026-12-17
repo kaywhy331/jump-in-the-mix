@@ -22,6 +22,7 @@ test("mobile Today keeps Review visible and completion in More", async ({ page }
     await page.goto("/jumps");
     const card = page.locator(`[data-jump-workflow="${pendingJumpId}"]:visible`);
     await card.getByRole("button", { name: /^More options for/ }).click();
+    await card.locator(".later-more > summary").click();
     const markDone = card.getByRole("button", { name: /^Mark done for/ });
     await expect(markDone).toBeVisible();
     const box = await markDone.boundingBox();

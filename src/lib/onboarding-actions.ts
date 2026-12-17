@@ -31,10 +31,7 @@ async function queueJumpReconciliation(workspaceId: string): Promise<void> {
 
 function welcomePath(firstContact: string | null): string {
   const params = new URLSearchParams({ welcome: "1" });
-  if (firstContact) {
-    params.set("range", "all");
-    params.set("firstContact", firstContact);
-  }
+  if (firstContact) params.set("firstContact", firstContact);
   return `/jumps?${params.toString()}`;
 }
 
