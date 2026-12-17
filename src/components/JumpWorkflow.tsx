@@ -638,7 +638,19 @@ export function JumpReturnTray() {
 }
 
 // The recorded completion time is a button; clicking it opens a picker so it can be corrected.
-export function JumpStampEditor({ jumpId, completedAt, label }: { jumpId: string; completedAt: string; label: string }) {
+export function JumpStampEditor({
+  jumpId,
+  completedAt,
+  label,
+  outcomeLabel = "Completed",
+  showCheck = true
+}: {
+  jumpId: string;
+  completedAt: string;
+  label: string;
+  outcomeLabel?: string;
+  showCheck?: boolean;
+}) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(() => { const d = new Date(completedAt); const pad = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; });
   const [shown, setShown] = useState(label);
@@ -658,9 +670,9 @@ export function JumpStampEditor({ jumpId, completedAt, label }: { jumpId: string
       setError(reason instanceof Error ? reason.message : "The time could not be saved.");
     } finally { setSaving(false); }
   };
-  if (!editing) return <button type="button" className="jump-stamp" title="Click to change the time" aria-label={`Completed ${shown}. Change the time`} onClick={() => setEditing(true)}><AppIcon name="check" /><span>{shown}</span></button>;
+  if (!editing) return <button type="button" className="text-button jump-done-note" title="Click to change the time" aria-label={`${outcomeLabel} ${shown}. Change the time`} onClick={() => setEditing(true)}>{showCheck && <AppIcon name="check" />}<span>{outcomeLabel} {shown}</span></button>;
   return <span className="jump-stamp-editor">
-    <input type="datetime-local" aria-label="Completed time" value={value} onChange={(event) => setValue(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void save(); } if (event.key === "Escape") setEditing(false); }} />
+    <input type="datetime-local" aria-label={`${outcomeLabel} time`} value={value} onChange={(event) => setValue(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void save(); } if (event.key === "Escape") setEditing(false); }} />
     <button className="button small" type="button" onClick={() => void save()} disabled={saving}>{saving ? "Saving…" : "Save"}</button>
     <button className="button small" type="button" onClick={() => setEditing(false)} disabled={saving}>Cancel</button>
     {error && <small className={styles.error} role="alert">{error}</small>}
