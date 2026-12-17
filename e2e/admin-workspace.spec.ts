@@ -168,3 +168,62 @@ test("desktop primary controls fit above the fold and editor focus stays visible
     }), { message: "A keyboard target must remain visible above the save bar" }).toBe(true);
   }
 });
+
+test("short screens scroll the library editor's readiness panel and save bar so tabbing keeps every field visible", async ({ page, context }, info) => {
+  test.skip(info.project.name !== "desktop-chromium", "The viewports are set explicitly; one project covers them.");
+  test.setTimeout(120_000);
+  const { token } = await identity();
+  await context.addCookies([{ name: "jitm_session", value: token, url: info.project.use.baseURL!, httpOnly: true, sameSite: "Strict" }]);
+  const row = await prisma.sharedMix.create({ data: { title: `Short screen fixture ${randomUUID().slice(0, 8)}`, description: "A prepared check-in for testing the editor on short screens.", category: "Follow-up", durationDays: 0, steps: EMPTY_LIBRARY_CONTENT.steps, status: "UNPUBLISHED" } });
+  mixIds.push(row.id);
+  // The focused control is inside the window and nothing (a sticky bar or panel) is drawn over it.
+  const focusProblem = () => page.evaluate(() => {
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement) || !active.closest("form.admin-template-editor-form")) return "focus left the editor";
+    const name = (active as HTMLInputElement).labels?.[0]?.querySelector("span")?.textContent ?? active.getAttribute("name") ?? (active.textContent ?? "").trim().slice(0, 40);
+    // The browser reveals a text box at its caret line, so a tall one may cross the window's edge; its shown part must still be usable.
+    const box = active.getBoundingClientRect(), top = Math.max(box.top, 0), bottom = Math.min(box.bottom, innerHeight);
+    if (bottom - top < Math.min(box.height, 32) - 1) return `${name} is outside the window: ${box.top.toFixed(1)} to ${box.bottom.toFixed(1)} of ${innerHeight}`;
+    // Edge midpoints of the shown part stay inside rounded controls; a pinned bar or panel spans the width and covers one of them.
+    const midX = (box.left + box.right) / 2, midY = (top + bottom) / 2;
+    for (const [x, y] of [[midX, top + 2], [midX, bottom - 2], [box.left + 2, midY], [box.right - 2, midY]]) {
+      const hit = document.elementFromPoint(x, y);
+      if (!hit || !(hit === active || active.contains(hit))) return `${name} is covered by ${hit?.closest("[class]")?.className ?? "nothing"}`;
+    }
+    return null;
+  });
+  for (const path of ["/admin/templates/new", `/admin/templates/${row.id}/edit`]) {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto(path);
+    await expect(page.getByText(ADMIN_LOADING_TITLE, { exact: true })).toBeHidden();
+    const form = page.locator("form.admin-template-editor-form");
+    const readiness = form.locator(".admin-draft-readiness"), bar = form.locator(".admin-save-bar");
+    const title = form.getByRole("textbox", { name: "Title", exact: true }), save = form.getByRole("button", { name: "Save draft for review", exact: true });
+    await expect(save).toBeVisible();
+    const positions = () => Promise.all([readiness, bar].map(part => part.evaluate(el => getComputedStyle(el).position)));
+    // Ordinary heights keep both pinned; 480px high or less lets them scroll with the form (JITM-07 §2.26).
+    for (const viewport of [{ width: 1366, height: 768 }, { width: 1280, height: 481 }]) {
+      await page.setViewportSize(viewport);
+      expect(await positions(), `${path} ${viewport.width}x${viewport.height}`).toEqual(["sticky", "sticky"]);
+    }
+    for (const viewport of [{ width: 1366, height: 480 }, { width: 1366, height: 479 }, { width: 761, height: 480 }, { width: 844, height: 390 }, { width: 667, height: 375 }]) {
+      const at = `${path} ${viewport.width}x${viewport.height}`;
+      await page.setViewportSize(viewport);
+      expect(await positions(), at).toEqual(["static", "static"]);
+      // The bar's scroll padding gives way to a small margin; at 900px and below pages keep the shared bottom-navigation padding.
+      if (viewport.width > 900) expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollPaddingBottom), `${at}: no padding for a bar that scrolls`).toBe("16px");
+      await title.focus();
+      await expect.poll(focusProblem, { message: at }).toBeNull();
+      for (let step = 0; !await save.evaluate(el => el === document.activeElement); step++) {
+        expect(step, `${at}: Save is reachable by Tab`).toBeLessThan(80);
+        await page.keyboard.press("Tab");
+        await expect.poll(focusProblem, { message: `${at}: Tab ${step + 1}` }).toBeNull();
+      }
+      for (let step = 0; !await title.evaluate(el => el === document.activeElement); step++) {
+        expect(step, `${at}: Title is reachable by Shift+Tab`).toBeLessThan(80);
+        await page.keyboard.press("Shift+Tab");
+        await expect.poll(focusProblem, { message: `${at}: Shift+Tab ${step + 1}` }).toBeNull();
+      }
+    }
+  }
+});

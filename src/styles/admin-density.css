@@ -7,7 +7,7 @@
 .staff-shell .admin-operator { margin-left: auto; text-align: right; }
 .staff-shell .admin-layout-shell { grid-template-columns: 176px minmax(0,1fr); gap: 24px; padding: 0 24px 24px; }
 .staff-shell .admin-sidebar { padding: 8px; border-radius: 8px; }
-.staff-shell .admin-sidebar-heading { padding: 8px 10px; font-size: .75rem; color: var(--muted); }
+.staff-shell .admin-sidebar-heading { padding: 8px 10px; font-size: .8125rem; color: var(--muted); }
 .staff-shell .admin-navigation-group > a { min-height: 38px; padding: 8px 10px; border-radius: 6px; }
 .staff-shell .admin-workspace-main > .page { padding: 0 0 20px; }
 .staff-shell .page-header { gap: 12px; align-items: center; margin: 0 0 16px; padding: 0; min-height: 0; border: 0; }
@@ -143,7 +143,7 @@
 }
 @media (max-width: 760px) {
   .staff-shell > .public-header { padding: 8px 14px; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
-  .staff-shell .admin-operator { flex-basis: auto; font-size: .6875rem; }
+  .staff-shell .admin-operator { flex-basis: auto; font-size: .8125rem; }
   .staff-shell .public-header > .page-actions { margin-left: auto; }
   .staff-shell .admin-layout-shell { display: block; padding: 0 14px 20px; }
   .staff-shell .admin-sidebar { margin-bottom: 12px; padding: 4px 8px; }
@@ -209,6 +209,12 @@
  .staff-shell .admin-save-bar { position: static; flex-wrap: wrap; }
  .staff-shell .admin-save-bar > .field { flex-basis: 100%; }
 }
+/* 480px high or less: the readiness panel and save bar scroll with the draft, so no field sits between them (JITM-07 §2.26). */
+@media (height <= 480px) {
+ .staff-shell .admin-draft-readiness, .staff-shell .admin-save-bar { position: static; }
+ /* A field focused at either edge keeps its border, focus ring and first line in view. Zero specificity keeps the shared bottom-navigation padding at 900px and below. */
+ :where(html:has(.staff-shell .admin-save-bar)) { scroll-padding-block: var(--space-4); }
+}
 .staff-shell .admin-team-record { padding: 4px 14px; }
 .staff-shell .admin-team-record > summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 52px; overflow-wrap: anywhere; }
 .staff-shell .admin-team-record > summary small { display: block; color: var(--muted); font-weight: 400; }
@@ -240,9 +246,11 @@
 .staff-shell .admin-mfa-page { max-width: 720px; padding: 16px; }
 .staff-shell .admin-mfa-form, .staff-shell .admin-mfa-ready-card, .staff-shell .admin-mfa-recovery-card { gap: 12px; }
 .staff-shell .admin-wording-form { max-width: 900px; }
-@media(min-width:761px) {
- /* Keep focused editor fields above the sticky save bar when tabbing. */
+/* Keep focused editor fields above the sticky save bar when tabbing; at 480px high or less the bar scrolls instead. */
+@media (min-width: 761px) and (height > 480px) {
  html:has(.staff-shell .admin-save-bar) { scroll-padding-bottom: calc(6rem + 24px); }
+}
+@media(min-width:761px) {
  .staff-shell .admin-queue { display: block; max-height: clamp(240px,calc(100svh - 380px),620px); overflow-y: auto; scrollbar-width: thin; }
  .staff-shell .support-admin-ticket-list { max-height: clamp(240px,calc(100svh - 435px),620px); overflow-y: auto; scrollbar-width: thin; }
  .staff-shell .admin-library-rows { max-height: clamp(240px,calc(100svh - 440px),620px); overflow-y: auto; scrollbar-width: thin; }
@@ -256,7 +264,7 @@
 
 @media(max-width:760px) {
  .staff-shell > .public-header { flex-wrap: nowrap; }
- .staff-shell > .public-header > .page-actions { width: auto; flex: 0 0 auto; flex-wrap: nowrap; font-size: .75rem; gap: 8px; }
+ .staff-shell > .public-header > .page-actions { width: auto; flex: 0 0 auto; flex-wrap: nowrap; font-size: .8125rem; gap: 8px; }
  .staff-shell > .public-header > .page-actions > form { width: auto; }
  .staff-shell > .public-header > .page-actions .button { width: auto; padding-inline: 8px; }
  .staff-shell .page-header .page-actions:not(:has(.mobile-header-action)) { flex: 0 1 auto; margin-left: auto; }
@@ -273,4 +281,11 @@
 @media(min-width:761px) {
  .staff-shell .admin-audit-list, .staff-shell .admin-export-list { max-height: clamp(240px,calc(100svh - 380px),620px); overflow-y: auto; scrollbar-width: thin; }
  .staff-shell .admin-operation-list { max-height: clamp(200px,calc(100svh - 460px),620px); overflow-y: auto; scrollbar-width: thin; }
+}
+
+/* Short editors keep their fields, readiness and save controls in one scroll. */
+@media (max-height: 480px) {
+ .staff-shell .admin-save-bar, .staff-shell .admin-sidebar { position: static; }
+ .staff-shell .admin-sidebar { max-height: none; overflow-y: visible; }
+ html:has(.staff-shell .admin-save-bar) { scroll-padding-block: 16px; }
 }

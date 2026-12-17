@@ -4,6 +4,7 @@ import { ACCOUNT_DELETION_PHRASE } from "../src/lib/account-deletion-policy";
 import { generateTotpCode } from "../src/lib/totp";
 import bcrypt from "bcryptjs";
 import { prisma } from "../src/lib/prisma";
+import { setupStep } from "./setup-steps";
 import { formatDateTime } from "../src/lib/format";
 import { logicalDateInTimezone, logicalDateKey } from "../src/lib/jump-schedule";
 import { dateInputInTimezone } from "../src/lib/date-input";
@@ -57,7 +58,10 @@ test("single user can complete the primary discovery and support journey", async
   await page.getByRole("searchbox", { name: "Search ready-made Mixes" }).fill("Estimate sent");
   await page.getByRole("button", { name: "Search ready-made Mixes", exact: true }).click();
   await expect(page.locator(".mix-library-row").filter({ hasText: "Estimate sent: gentle follow-up" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Create your own" })).toHaveAttribute("href", "/mixes/new?custom=1");
+  await page.getByRole("button", { name: "More Mix tools", exact: true }).click();
+  const mixTools = page.getByRole("dialog", { name: "Mix tools", exact: true });
+  await expect(mixTools.getByRole("link", { name: "Create your own" })).toHaveAttribute("href", "/mixes/new?custom=1");
+  await mixTools.getByRole("button", { name: "Close Mix tools", exact: true }).click();
 
   await page.goto("/mixes/new?custom=1");
   await expect(page.getByRole("heading", { name: "Create a Mix" })).toBeVisible();
@@ -150,12 +154,14 @@ test("new customer reaches a prepared first Jump through onboarding", async ({ p
   await signIn(page, email, password);
   await expect(page).toHaveURL(/\/onboarding/);
   await expect(page.getByRole("heading", { name: "Set up your first follow-up" })).toBeVisible();
-  // One person and one follow-up is the start (JITM-09 §2.20, D73), so its form is open, business name included (the
-  // hidden Mega-Mix setup has its own field).
-  await page.getByRole("textbox", { name: "Business name optional" }).fill("Browser Test Plumbing");
+  // One person and one follow-up is the start (JITM-09 §2.20, D73), one step at a time (D132).
   await page.getByLabel("Name", { exact: true }).fill("Jordan First Win");
   await page.getByRole("textbox", { name: "Email optional" }).fill("jordan-first-win@example.com");
   await page.getByLabel("Mobile phone").fill("+1 (555) 010-0123");
+  // The hidden Mega-Mix setup has its own business name field.
+  await setupStep(page, "Your business");
+  await page.getByRole("textbox", { name: "Business name optional" }).fill("Browser Test Plumbing");
+  await setupStep(page, "The follow-up");
   // Onboarding takes a private note about the conversation as well as its reason.
   await page.getByRole("button", { name: "Add a private note" }).click();
   await page.getByLabel("What should you remember?").fill("Follow up about an estimate");
@@ -173,12 +179,12 @@ test("new customer reaches a prepared first Jump through onboarding", async ({ p
     page.waitForURL(/\/jumps\?.*welcome=1/),
     page.getByRole("button", { name: "Start Jordan’s follow-up" }).click()
   ]);
-  await expect(page.getByText("Your first follow-up for Jordan First Win is ready.")).toBeVisible();
-  // With the first follow-up ready, the welcome offers the Mega-Mix for the chosen business type as an optional next step.
-  await expect(page.getByRole("status").getByRole("link", { name: "Set up the Contractor Mega-Mix", exact: true })).toHaveAttribute("href", "/templates/journeys?journey=contractor");
+  // The result first: the plan this person now has, with one next step (JITM-08 §2.51).
+  const plan = page.getByRole("region", { name: "Jordan’s plan is ready", exact: true });
+  await expect(plan.getByRole("listitem").first()).toContainText("Text");
+  await plan.getByRole("link", { name: "Review the text", exact: true }).click();
   const firstFollowUp = page.locator(".jump-task-card:visible").filter({ hasText: "Jordan First Win" }).first();
   await expect(firstFollowUp).toBeVisible();
-  await firstFollowUp.getByRole("button", { name: "Review message for Jordan First Win" }).click();
   const preparedMessage = firstFollowUp.getByLabel("Your message");
   await expect(preparedMessage).toBeVisible();
   const renderedBody = await preparedMessage.inputValue();

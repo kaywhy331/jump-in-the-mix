@@ -1,4 +1,11 @@
 /** Customer-facing channel names ("Text", "Call"), never raw enum values (JITM-04 §2.3). */
+/** What a Mix holds, in one line: "3 messages over 7 days", or "follow-ups" when a call is among them. */
+export function beatsOverDays(beats: { channel: string; dayOffset: number }[]): string {
+  const written = beats.every(beat => !["PHONE_CALL", "VOICEMAIL"].includes(beat.channel)), noun = written ? "message" : "follow-up";
+  const days = beats.length ? Math.max(...beats.map(beat => beat.dayOffset)) - Math.min(...beats.map(beat => beat.dayOffset)) : 0;
+  return `${beats.length} ${noun}${beats.length === 1 ? "" : "s"}${beats.length > 1 ? days ? ` over ${days} ${days === 1 ? "day" : "days"}` : " on one day" : ""}`;
+}
+
 export function channelName(channel: string): string {
   const names: Record<string, string> = { SMS: "Text", EMAIL: "Email", PHONE_CALL: "Call", VOICEMAIL: "Voicemail", WHATSAPP: "WhatsApp" };
   if (names[channel]) return names[channel];

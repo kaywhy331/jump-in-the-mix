@@ -1,0 +1,52 @@
+# Dependabot version and security updates.
+#
+# Minor and patch updates are grouped into one pull request per ecosystem,
+# with security updates in their own groups. Major updates match no group,
+# so each one opens its own pull request for separate review.
+#
+# A new release waits five days before a version update proposes it. The
+# cooldown does not apply to security updates. Each ecosystem keeps at most
+# three version-update pull requests open at a time.
+#
+# Exact version pins stay exact (JITM-11 §2.50): for an application,
+# Dependabot raises the pinned version rather than widening the range.
+
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 5
+    open-pull-requests-limit: 3
+    groups:
+      npm-minor-and-patch:
+        applies-to: version-updates
+        update-types:
+          - "minor"
+          - "patch"
+      npm-security-minor-and-patch:
+        applies-to: security-updates
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 5
+    open-pull-requests-limit: 3
+    groups:
+      actions-minor-and-patch:
+        applies-to: version-updates
+        update-types:
+          - "minor"
+          - "patch"
+      actions-security-minor-and-patch:
+        applies-to: security-updates
+        update-types:
+          - "minor"
+          - "patch"

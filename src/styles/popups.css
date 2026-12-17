@@ -5,13 +5,13 @@
 
 .sheet-header h2, .sheet:not(.follow-up-review-sheet) > .sheet-panel > .sheet-header h2,
 .confirm-dialog-header h2, .review-dialog-header h2, .quick-add-dialog h2, .quick-add-dialog-header h2 {
-  margin: 0; font-size: 1.125rem; line-height: 1.35; font-weight: 700; letter-spacing: -.01em; color: var(--text);
+  margin: 0; font-size: var(--type-voice); line-height: 1.35; font-weight: 700; letter-spacing: -.01em; color: var(--text);
 }
-.sheet-header p, .confirm-dialog-header p, .review-dialog-header p { font-size: .875rem; line-height: 1.45; color: var(--text-2); }
+.sheet-header p, .confirm-dialog-header p, .review-dialog-header p { font-size: var(--type-support); line-height: 1.45; color: var(--text-2); }
 .confirm-dialog-header, .review-dialog-header, .quick-add-dialog-header { align-items: center; }
 
 /* Confirmation actions: equal 44px buttons; explanatory copy or errors sit above the buttons. */
-.confirm-dialog-actions .button, .confirm-dialog-actions .button.small { min-height: 44px; padding: 9px 16px; font-size: .9375rem; }
+.confirm-dialog-actions .button, .confirm-dialog-actions .button.small { min-height: 44px; padding: 9px 16px; font-size: var(--type-body); }
 .confirm-dialog-actions > :not(button, form, .button, a) { flex: 1 0 100%; order: -1; margin: 0 0 4px; }
 
 /* Flat destination rows in the Profile sheet match the other tools sheets. */
@@ -24,7 +24,7 @@
   .sheet-panel { border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding: 20px max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); box-shadow: var(--shadow-sheet); }
   .sheet-header { top: -20px; margin: -20px -20px 12px; padding: 24px 20px 12px; border-bottom: 0; }
   .sheet-header::before { content: ""; position: absolute; top: 8px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 4px; background: var(--border); }
-  .follow-up-review-sheet > .sheet-panel > .sheet-header p { font-size: .875rem; }
+  .follow-up-review-sheet > .sheet-panel > .sheet-header p { font-size: var(--type-support); }
 }
 /* Between the phone and tablet layouts Quick Add fills the screen, so it has no rounded corners. */
 @media (min-width: 601px) and (max-width: 767px) {
@@ -84,7 +84,7 @@ html[data-slide="forward"]::view-transition-new(root) { animation-name: slide-in
 }
 .section-peek[data-side="next"] { left: 100%; }
 .section-peek[data-side="previous"] { right: 100%; }
-.section-peek-title { display: flex; align-items: center; gap: var(--space-2); margin: 0; color: var(--text); font-size: var(--font-size-lg); font-weight: 600; }
+.section-peek-title { display: flex; align-items: center; gap: var(--space-2); margin: 0; color: var(--text); font-size: var(--type-heading); font-weight: 600; }
 .section-peek-title::after { content: attr(data-label); }
 .section-peek-title svg { width: 1.2em; height: 1.2em; color: var(--violet-mark); }
 .section-peek > span { height: calc(var(--space-7) + var(--space-2)); border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); }

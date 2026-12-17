@@ -2,9 +2,9 @@
 id: JITM-01
 title: Product concept, goals and non-goals
 status: active
-version: 3.0.6
+version: 3.0.8
 owner: Kevin
-last_reviewed: 2026-10-08
+last_reviewed: 2026-12-03
 applies_to: [product, features, onboarding, access, marketing, agents]
 supersedes: [docs/CANONICAL_PRODUCT_DECISIONS.md]
 sources:
@@ -132,6 +132,7 @@ New work SHOULD name the goal it serves. [SOURCE docs/CANONICAL_PRODUCT_DECISION
 
 | Feature | Status | Basis |
 |---|---|---|
+| Public fictional demo: edited SMS/email draft and call handoff, manual outcomes | Shipped at `edaf12f` (physical handlers NOT RUN) | D31; `docs/DEMO_NATIVE_HANDOFF_RELEASE_2026-10-04.md` |
 | Today: due and overdue follow-ups, outcomes, snooze, skip, undo, Needs your input, quiet-day check-ins | Shipped | `src/app/(app)/jumps/page.tsx:459-464` |
 | Contacts: search, notes, history, tags, saved dates, archive, duplicates, CSV/VCF import, device contact picker | Shipped | `README.md:10,12`; `docs/QUICK_ADD.md:12` |
 | Mixes: editor, start rules, text/email/call versions of every Beat, appointment timing | Shipped | `docs/CHANNEL_VERSIONS_FOR_EVERY_BEAT_2026-09-23.md:7` |
@@ -146,7 +147,7 @@ New work SHOULD name the goal it serves. [SOURCE docs/CANONICAL_PRODUCT_DECISION
 | Opt-in notifications: morning email, due push, weekly report | Shipped | `docs/CANONICAL_PRODUCT_DECISIONS.md:77` |
 | Waitlist and personal invitations | Shipped | §2.8; JITM-09 §2.17 |
 | Data controls: export, sessions, account deletion | Shipped | `docs/CANONICAL_PRODUCT_DECISIONS.md:111` |
-| Help and support conversations; staff console | Shipped | `docs/SUPPORT.md:3`; `docs/CANONICAL_PRODUCT_DECISIONS.md:16` |
+| Help and support conversations, redacted tester-report preview; staff console | Shipped (tester preview at `01935f2`) | `docs/SUPPORT.md:3`; `docs/CANONICAL_PRODUCT_DECISIONS.md:16`; `docs/TESTER_FEEDBACK_RELEASE_2026-10-03.md` |
 | Contact stages: optional labels such as Lead or Client, and the Mix each stage can start | Shipped | D16; `src/app/(app)/settings/page.tsx:11` |
 | No Mix status on every contact: the label, No Mix needed, the Contacts filter and bulk actions, the Today line and the Journey People status | Shipped (`prod-2026-10-06-4a77761`; devices NOT RUN) | D33; JITM-09 §2.76–§2.77; `docs/NO_MIX_STATUS_2026-10-05.md`; `docs/NO_MIX_STATUS_RELEASE_2026-10-06.md` |
 | The end-of-Mix question; a setting for where new contacts go; "Everyone" including people added later | Shipped (`prod-2026-10-07-501841e`; devices NOT RUN) | D33, D34, D48–D60; JITM-09 §2.77–§2.78; `docs/MIX_NEXT_STEP_2026-10-06.md`; `docs/MIX_NEXT_STEP_RELEASE_2026-10-07.md` |
@@ -252,3 +253,7 @@ Known deviations at 9439fd6:
 - 3.0.4 — 2026-10-07 — Base 501841e. §2.22: the end-of-Mix question, the New contacts setting and "Everyone" including people added later are shipped (`prod-2026-10-07-501841e`, docs/MIX_NEXT_STEP_RELEASE_2026-10-07.md).
 - 3.0.5 — 2026-10-07 — Base 501841e (with #131 merged in). §2.22: stages set by Mixes and added by Mega-Mixes are built, not yet released (docs/MIX_STAGES_2026-10-07.md); stage presets and named milestones stay Planned on their own row.
 - 3.0.6 — 2026-10-08 — Base dae3fab. §2.22: stages set by Mixes and added by Mega-Mixes are shipped (`prod-2026-10-08-dae3fab`, docs/MIX_STAGES_RELEASE_2026-10-08.md).
+
+- 3.0.7 — 2026-12-02 — Base bc6c382. §2.22: restore the tester-report preview release evidence from PR #112, citing the reconstructed October 3 record; current feature-map entries and product rules are preserved.
+
+- 3.0.8 — 2026-12-03 — Base 3f80c5d. §2.22: restore the public fictional demo release evidence from draft #115; preserve the tester-feedback entry from #203. Actual handler success and delivery remain NOT RUN.

@@ -54,6 +54,7 @@ export async function quickAddDeviceContacts(input: {
     actorUserId: input.actorUserId,
     timezone: input.timezone,
     importId: `quick-add-${input.requestId}`,
+    namePolicy: "device",
     items: records.map((record) => {
       const match = matchByRowId.get(record.rowId);
       if (!match) throw new Error("A Quick Add duplicate decision is missing.");

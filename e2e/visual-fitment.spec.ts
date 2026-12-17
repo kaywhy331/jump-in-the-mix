@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createPendingJumpFixture, removePendingJumpFixture } from "./pending-jump-fixture";
 import { textBelowFloor } from "./text-floor";
+import { openMixPane } from "./mix-panes";
 
 const userEmail = process.env.E2E_USER_EMAIL ?? "demo@jumpinthemix.local";
 const userPassword = process.env.E2E_USER_PASSWORD ?? "JumpInTheMix123!";
@@ -55,7 +56,7 @@ async function expectReadableMeaningfulText(page: Page) {
 test("core design primitives match the visual baseline", async ({ page }, testInfo) => {
   test.skip(process.env.PLAYWRIGHT_CAPTURE === "off", "Visual comparison requires screenshot capture.");
   test.skip(testInfo.project.name !== "desktop-chromium", "The canonical visual baseline runs once.");
-  const css = `${readFileSync("src/styles/base.css", "utf8")}\n${readFileSync("src/styles/components.css", "utf8")}`;
+  const css = ["base", "components", "design-tokens"].map(name => readFileSync(`src/styles/${name}.css`, "utf8")).join("\n");
   await page.setViewportSize({ width: 720, height: 420 });
   await page.setContent(`<style>${css}</style><main id="design-fixture" style="width:680px;padding:28px;display:grid;gap:20px;background:var(--surface-soft)"><section class="card" style="margin:0;display:grid;grid-template-columns:1fr auto;gap:16px"><div style="height:18px;width:180px;border-radius:9px;background:var(--ink)"></div><span class="status-pill done" style="width:72px;height:28px"></span><div style="grid-column:1/-1;height:12px;width:72%;border-radius:6px;background:var(--line)"></div><div class="button primary" style="width:148px;height:46px"></div></section><section style="display:flex;gap:12px"><div class="button" style="width:112px;height:46px"></div><div class="button danger" style="width:112px;height:46px"></div><div class="icon-button" style="display:grid;place-items:center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 6 12 12M18 6 6 18"/></svg></div></section></main>`);
   await expect(page.locator("#design-fixture")).toHaveScreenshot("core-design-primitives.png", { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.01 });
@@ -76,6 +77,7 @@ test("desktop personal account and settings cards share a common top edge", asyn
 
   await page.goto("/account");
   const accountCards = page.locator(".account-grid > .card");
+  await expect(accountCards.nth(1)).toBeVisible();
   const firstAccount = await accountCards.nth(0).boundingBox();
   const secondAccount = await accountCards.nth(1).boundingBox();
   expect(firstAccount).not.toBeNull();
@@ -83,6 +85,7 @@ test("desktop personal account and settings cards share a common top edge", asyn
   expect(Math.abs(firstAccount!.y - secondAccount!.y)).toBeLessThanOrEqual(1);
 
   await page.goto("/settings");
+  await expect(page.locator(".settings-hub-grid > .settings-hub-card").first()).toBeVisible();
   // Settings is a single column of flat rows (design consistency, 2026-09-23): rows share one edge and width.
   const settingsRows = await page.locator(".settings-hub-grid > .settings-hub-card").evaluateAll(rows => rows.map(row => { const box = row.getBoundingClientRect(); return { x: box.x, width: box.width, y: box.y, height: box.height }; }));
   expect(settingsRows.length).toBeGreaterThan(3);
@@ -94,6 +97,8 @@ test("mobile navigation fills the footer with five evenly spaced controls", asyn
   test.skip(testInfo.project.name !== "mobile-chromium", "Mobile geometry is checked once.");
   await signIn(page);
   await page.goto("/jumps");
+  // The loading screen shows the same navigation, so wait for the page behind it.
+  await expect(page.locator("#workspace-main").getByRole("heading", { level: 1, name: "Today", exact: true })).toBeVisible();
 
   for (const width of [320, 390, 430, 767, 768, 844, 900]) {
     const height = width === 844 ? 390 : 844;
@@ -101,10 +106,21 @@ test("mobile navigation fills the footer with five evenly spaced controls", asyn
     const footer = page.locator(".mobile-nav");
     const controls = footer.locator("a.nav-link:visible, button.nav-quick-add:visible");
     await expect(controls).toHaveCount(5);
+    if (height <= 480) {
+      // JITM-07 §2.26: short-screen navigation stays reachable in scrolling flow.
+      await expect(footer).toHaveCSS("position", "static");
+      await footer.scrollIntoViewIfNeeded();
+    } else {
+      await expect(footer).toHaveCSS("position", "fixed");
+    }
     const footerBox = (await footer.boundingBox())!;
     expect(Math.abs(footerBox.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(footerBox.width - width)).toBeLessThanOrEqual(1);
-    expect(Math.abs(footerBox.y + footerBox.height - height)).toBeLessThanOrEqual(1);
+    if (height > 480) expect(Math.abs(footerBox.y + footerBox.height - height)).toBeLessThanOrEqual(1);
+    else {
+      expect(footerBox.y).toBeGreaterThanOrEqual(0);
+      expect(footerBox.y + footerBox.height).toBeLessThanOrEqual(height);
+    }
     for (let index = 0; index < 5; index += 1) {
       const box = (await controls.nth(index).boundingBox())!;
       expect(box.width).toBeGreaterThanOrEqual(44);
@@ -123,6 +139,8 @@ test("mobile navigation fills the footer with five evenly spaced controls", asyn
     ]) {
       await page.setViewportSize({ width, height });
       await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { left: side, right: side, bottom } });
+      // JITM-07 §2.26 also applies with sideways-phone safe-area insets.
+      if (height <= 480) await page.locator(".mobile-nav").scrollIntoViewIfNeeded();
       const footer = (await page.locator(".mobile-nav").boundingBox())!;
       expect(footer.height).toBe(67 + bottom);
       const controls = page.locator(".mobile-nav a.nav-link:visible, .mobile-nav button.nav-quick-add:visible");
@@ -130,7 +148,7 @@ test("mobile navigation fills the footer with five evenly spaced controls", asyn
         const box = (await controls.nth(index).boundingBox())!;
         expect(box.x).toBeGreaterThanOrEqual(side);
         expect(box.x + box.width).toBeLessThanOrEqual(width - side);
-        expect(box.y + box.height).toBeLessThanOrEqual(height - bottom);
+        expect(box.y + box.height).toBeLessThanOrEqual((height <= 480 ? footer.y + footer.height : height) - bottom);
         expect(Math.abs(box.x + box.width / 2 - (side + (width - side * 2) * (index + 0.5) / 5))).toBeLessThanOrEqual(1);
       }
     }
@@ -164,6 +182,8 @@ test("meaningful text remains readable on phone-sized screens", async ({ page },
     "/templates/journeys",
     "/settings",
     "/settings/business",
+    "/settings/business/details",
+    "/settings/business/signatures",
     "/settings/jump-date-types",
     "/settings/notifications",
     "/account",
@@ -179,7 +199,7 @@ test("mobile text actions stay readable instead of collapsing into blank control
   test.skip(testInfo.project.name !== "mobile-chromium", "Mobile header geometry is checked once.");
   await signIn(page);
   await page.goto("/templates");
-  // Collection tabs keep their words; creating is a labelled icon since the phone icon pass (3f85c77).
+  // Collection tabs keep their words; creating waits with the other tools behind one labelled icon (JITM-07 §2.18).
   for (const label of ["My Mixes", "Mega-Mixes", "Marketplace"]) {
     const action = page.locator(".mix-library-tabs").getByRole("link", { name: label, exact: true });
     await expect(action).toBeVisible();
@@ -187,10 +207,10 @@ test("mobile text actions stay readable instead of collapsing into blank control
     expect(box).not.toBeNull();
     expect(box!.width).toBeGreaterThan(60);
   }
-  const create = page.getByRole("link", { name: "Create your own", exact: true });
-  await expect(create).toBeVisible();
-  const createBox = (await create.boundingBox())!;
-  expect(Math.min(createBox.width, createBox.height)).toBeGreaterThanOrEqual(44);
+  const tools = page.getByRole("button", { name: "More Mix tools", exact: true });
+  await expect(tools).toBeVisible();
+  const toolsBox = (await tools.boundingBox())!;
+  expect(Math.min(toolsBox.width, toolsBox.height)).toBeGreaterThanOrEqual(44);
   await expectNoHorizontalOverflow(page);
 });
 
@@ -219,6 +239,7 @@ test("settings hub opens focused personal scheduling controls", async ({ page })
   await preferences.click();
   await expect(page).toHaveURL(/\/account\/preferences$/);
   await expect(page.getByRole("heading", { name: "Personal preferences" })).toBeVisible();
+  await page.getByRole("link", { name: /^Profile/ }).click();
   await expect(page.getByLabel("Display name")).toBeVisible();
   const timezone = page.locator(".timezone-current").filter({ hasText: "Personal timezone" });
   await expect(timezone).toBeVisible();
@@ -226,6 +247,8 @@ test("settings hub opens focused personal scheduling controls", async ({ page })
   const timezoneDialog = page.getByRole("dialog", { name: "Choose a timezone" });
   await expect(timezoneDialog.getByRole("searchbox", { name: "Search timezones" })).toBeVisible();
   await timezoneDialog.getByRole("button", { name: "Close timezone picker" }).click();
+  await page.goto("/account/preferences");
+  await page.getByRole("link", { name: /^Working hours and scheduling/ }).click();
   await expect(page.getByLabel("Default follow-up time")).toBeVisible();
   await expect(page.getByLabel("Quiet hours begin")).toBeVisible();
   await expect(page.getByLabel("Quiet hours end")).toBeVisible();
@@ -341,14 +364,12 @@ test("responsive controls remain complete and align to card width", async ({ pag
         const card = page.locator(".jump-task-card:visible").filter({ has: page.getByRole("button", { name: /^Review (message|call) for / }) }).first();
         // The card's own Review button; the review sheet inside the card also uses this class.
         const primary = card.getByRole("button", { name: /^Review (message|call) for / });
-        const actions = card.locator(".jump-primary-action");
         await expect(card).toBeVisible();
-        const [cardBox, primaryBox, actionsBox] = await Promise.all([card.boundingBox(), primary.boundingBox(), actions.boundingBox()]);
+        const [cardBox, primaryBox] = await Promise.all([card.boundingBox(), primary.boundingBox()]);
         expect(cardBox).not.toBeNull();
         expect(primaryBox).not.toBeNull();
-        expect(actionsBox).not.toBeNull();
-        expect(actionsBox!.x).toBeGreaterThanOrEqual(cardBox!.x - 1);
-        expect(actionsBox!.x + actionsBox!.width).toBeLessThanOrEqual(cardBox!.x + cardBox!.width + 1);
+        expect(primaryBox!.x).toBeGreaterThanOrEqual(cardBox!.x - 1);
+        expect(primaryBox!.x + primaryBox!.width).toBeLessThanOrEqual(cardBox!.x + cardBox!.width + 1);
         expect(primaryBox!.width).toBeGreaterThanOrEqual(40);
         expect(primaryBox!.height).toBeGreaterThanOrEqual(40);
       }
@@ -369,7 +390,7 @@ test("Jump overflow provides first-class snooze presets", async ({ page }, testI
     await more.click();
     const sheet = page.getByRole("dialog", { name: /^Follow up with / });
     // The sheet also carries the inline date picker, whose quick chip is named "Tomorrow" too.
-    await sheet.locator(".sheet-actions").getByRole("button", { name: /^Tomorrow · \d{1,2}:\d{2}/ }).click();
+    await sheet.locator(".later-choices > form").getByRole("button", { name: /^Tomorrow · \d{1,2}:\d{2}/ }).click();
     await expect(page.getByText(/^Snoozed until .+\d{1,2}:\d{2}/)).toBeVisible();
   } finally { await removePendingJumpFixture(jumpId); }
 });
@@ -385,21 +406,18 @@ for (const theme of ["light", "dark"] as const) {
       await testInfo.attach("type-scale", {
         body: JSON.stringify(await page.evaluate(() => {
           const style = getComputedStyle(document.documentElement);
-          return { rootFontSize: style.fontSize, smallTextToken: style.getPropertyValue("--font-size-sm").trim() };
+          return { rootFontSize: style.fontSize, smallTextToken: style.getPropertyValue("--type-support").trim() };
         })),
         contentType: "application/json"
       });
-      const panels = page.getByRole("navigation", { name: "Mix workspace panels" });
       const panes = [
         { name: "Mixes", selector: ".mix-library-directory" },
         { name: "Beats", selector: ".mix-editor-workspace" },
         { name: "Details", selector: ".mix-context-pane" }
-      ];
+      ] as const;
       for (const { name, selector } of panes) {
         await test.step(`${name} pane`, async () => {
-          const button = panels.getByRole("button", { name, exact: true });
-          await button.click();
-          await expect(button).toHaveAttribute("aria-pressed", "true");
+          await openMixPane(page, name);
           await expect(page.locator(selector)).toBeVisible();
           if (name === "Beats") await expect(page.locator(".mix-beat-position").first()).toBeVisible();
           const smallText = await textBelowFloor(page);

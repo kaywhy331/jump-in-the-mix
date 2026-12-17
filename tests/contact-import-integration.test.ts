@@ -196,4 +196,50 @@ describe.sequential("Contact import service", () => {
     expect(results[0].message).toContain("no longer available");
     expect(await prisma.contactEmail.count({ where: { contactId: ids.contactB } })).toBe(1);
   });
+
+  it("fails a row whose name is over 120 characters instead of cutting it short, and keeps 120 whole (JITM-08 §2.50)", async () => {
+    const fits = "A".repeat(120), over = "B".repeat(121);
+    const long = record({ rowId: "row-long-company", firstName: "Casey", displayName: "Casey", company: over, emails: [{ value: `long-${suffix}@example.com`, label: null, isPrimary: true }] });
+    const fitting = record({ rowId: "row-fitting-names", firstName: fits, lastName: fits, displayName: `${fits} ${fits}`, company: fits, emails: [{ value: `fits-${suffix}@example.com`, label: null, isPrimary: true }] });
+    const results = await commitContactImportBatch({
+      workspaceId: ids.workspaceA,
+      actorUserId: ids.userA,
+      timezone: "America/Los_Angeles",
+      importId: `import-long-${suffix}`,
+      items: [{ record: long, resolution: resolution(long.rowId, "CREATE") }, { record: fitting, resolution: resolution(fitting.rowId, "CREATE") }]
+    });
+    expect(results[0]).toMatchObject({ status: "FAILED", contactId: null, message: "The company name is longer than 120 characters. Shorten it in the file, then import this row again." });
+    expect(await prisma.contact.count({ where: { workspaceId: ids.workspaceA, emails: { some: { normalized: `long-${suffix}@example.com` } } } })).toBe(0);
+    expect(results[1]).toMatchObject({ status: "CREATED" });
+    expect(await prisma.contact.findUnique({ where: { id: results[1].contactId! }, select: { firstName: true, lastName: true, company: true, displayName: true } })).toEqual({ firstName: fits, lastName: fits, company: fits, displayName: `${fits} ${fits}` });
+  });
+
+  it.each(["CSV", "VCF"] as const)("rejects a %s full name over 241 characters without truncating or losing the next row", async source => {
+    const long = record({ source, rowId: "full-name-over", displayName: "D".repeat(242), emails: [] });
+    const fitting = record({ source, rowId: "full-name-fits", displayName: "E".repeat(241), emails: [] });
+    const results = await commitContactImportBatch({
+      workspaceId: ids.workspaceA, actorUserId: ids.userA, timezone: "UTC", importId: `full-name-${source}-${suffix}`,
+      items: [long, fitting].map(row => ({ record: row, resolution: resolution(row.rowId, "CREATE") }))
+    });
+    expect(results[0]).toMatchObject({ status: "FAILED", contactId: null, message: "The full name is longer than 241 characters. Shorten it in the file, then import this row again." });
+    expect(results[1].status).toBe("CREATED");
+    expect(await prisma.contact.findUniqueOrThrow({ where: { id: results[1].contactId! } })).toMatchObject({ displayName: fitting.displayName });
+  });
+
+  it("keeps the longer names of a person saved before the cap when a row merges into them", async () => {
+    const over = "C".repeat(200);
+    const legacy = await prisma.contact.create({ data: { workspaceId: ids.workspaceA, displayName: over, firstName: over, company: `${over} Holdings`, emails: { create: { email: `legacy-${suffix}@example.com`, normalized: `legacy-${suffix}@example.com`, isPrimary: true } } } });
+    const row = record({ rowId: "row-legacy-merge", firstName: null, lastName: null, displayName: null, company: null, emails: [{ value: `legacy-${suffix}@example.com`, label: null, isPrimary: true }], phones: [{ value: "+1 626 555 0142", label: "Mobile", isPrimary: true }] });
+    for (const action of ["MERGE", "REPLACE"] as const) {
+      const results = await commitContactImportBatch({
+        workspaceId: ids.workspaceA,
+        actorUserId: ids.userA,
+        timezone: "America/Los_Angeles",
+        importId: `import-legacy-${action.toLowerCase()}-${suffix}`,
+        items: [{ record: row, resolution: resolution(row.rowId, action, legacy.id) }]
+      });
+      expect(results[0]).toMatchObject({ contactId: legacy.id });
+      expect(await prisma.contact.findUnique({ where: { id: legacy.id }, select: { firstName: true, company: true, displayName: true } })).toEqual({ firstName: over, company: `${over} Holdings`, displayName: over });
+    }
+  });
 });

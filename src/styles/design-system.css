@@ -2,21 +2,27 @@
    Surfaces and readable colors always come from design-tokens.css. */
 body { font-family: var(--font-ui); background: var(--page); color: var(--text); }
 button, input, select, textarea { font-family: var(--font-ui); }
-textarea { font-family: var(--font-voice); font-size: 1.125rem; line-height: 1.5; }
+textarea { font-family: var(--font-voice); font-size: var(--type-voice); line-height: 1.5; }
 h1, h2, h3, h4, .button, .logo { font-weight: 600; }
 h1, h2, h3 { text-wrap: balance; }
+:where(h3) { font-size: var(--type-voice); }
 /* Reading measure (JITM-06 §2.34, --reading-measure in design-tokens.css) for the Help answers and the
    Calendar helper text, inside their wide workspaces. Zero specificity, so a deliberately narrower measure
    still applies. */
 :where(.help-page :is(p, li), .calendar-page :is(.muted-copy, .calendar-connections-panel p)) { max-width: var(--reading-measure); }
 button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+/* One pressed response for everything the owner taps (JITM-08 §2.38). It shows while the finger is down, with no delay,
+   and lets go softly. The phone's own tap flash is off above, so nothing else says that a tap landed. */
+:where(button, summary, a[href], [role="button"], [role="tab"], [role="switch"], label:has(> input:is([type="checkbox"], [type="radio"]))) { transition: opacity var(--motion-cancel) var(--ease-settle); }
+:where(button, summary, a[href], [role="button"], [role="tab"], [role="switch"], label:has(> input:is([type="checkbox"], [type="radio"]))):active:not(:disabled, [aria-disabled="true"], :has(:is(button, a[href], summary, input, textarea):active)) { opacity: .6; transition-duration: 0s; }
+:where(.button, .nav-quick-add):active:not(:disabled, [aria-disabled="true"], :has(:is(button, a[href], summary, input, textarea):active)) { opacity: .8; transform: scale(.97); transition-duration: 0s; }
 input, select, textarea { background: var(--surface); border-color: var(--field-border); border-radius: var(--radius-control); color: var(--text); }
 input::placeholder, textarea::placeholder { color: var(--text-3); opacity: 1; }
-input[type="checkbox"], input[type="radio"] { accent-color: var(--violet); }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--brand); }
 /* Phone fields must not inherit small label text: iOS zooms fields below 16px.
    Keep the existing larger textarea and title styles, and tablet/desktop scale. */
 @media (width < 768px) {
-  input, select { font-size: var(--font-size-md); }
+  input, select { font-size: var(--type-body); }
 }
 .button { background: var(--raised); border-color: var(--border); border-radius: var(--radius-control); font-weight: 600; min-height: 44px; box-shadow: none; }
 @media (hover: hover) and (pointer: fine) { .button:hover { transform: none; background: var(--surface); box-shadow: none; } }
@@ -26,18 +32,20 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--violet); }
 /* Keep foreground and background in the same theme throughout a color change. */
 .button.danger { color: var(--late); border-color: var(--danger-border); transition-property: transform, box-shadow, border-color; }
 .button:disabled { opacity: .55; cursor: not-allowed; }
-.text-button, .inline-action { color: var(--violet-text); }
+.text-button, .inline-action { color: var(--violet-text); text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: var(--space-1); }
+/* A text link differs from the words around it by colour too (JITM-10 §2.8); one with a chevron stands alone, in ink. */
+a.inline-action:not(:has(> svg)) { color: var(--link); }
 .card, .empty-state, .stat-card, .auth-card, .onboarding-card, .review-card { background: var(--raised); border-color: var(--line); box-shadow: none; }
-.card { border-radius: 16px; }
-.page-header h1 { font-size: clamp(1.65rem, 2.3vw, 2rem); letter-spacing: -.04em; }
-.page-header p { color: var(--text-2); font-size: .9375rem; }
+.card { border-radius: var(--radius); }
+.page-header h1 { font-size: var(--type-title); letter-spacing: -.04em; }
+.page-header p { color: var(--text-2); font-size: var(--type-body); }
 /* Forms state their convention once; "(optional)" suffixes stay on the exceptions. */
-.form-required-note { margin: 0 0 20px; color: var(--text-2); font-size: .8125rem; }
+.form-required-note { margin: 0 0 20px; color: var(--text-2); font-size: var(--type-meta); }
 /* Inline form outcomes (waitlist): status colour plus wording; live regions keep them announced. */
-.inline-form-error { margin: 0; color: var(--late); font-size: .875rem; font-weight: 600; }
-.inline-form-success { margin: 0; color: var(--status-success-ink); font-size: .875rem; font-weight: 600; }
+.inline-form-error { margin: 0; color: var(--late); font-size: var(--type-support); font-weight: 600; }
+.inline-form-success { margin: 0; color: var(--status-success-ink); font-size: var(--type-support); font-weight: 600; }
 /* The shared inline field error (FieldError, JITM-08 §2.37): how to fix the field, beside it, with an icon as well as colour. */
-.inline-field-error { display: flex; align-items: flex-start; gap: var(--space-1); margin: 0; color: var(--danger); font-size: var(--font-size-sm); font-weight: 600; overflow-wrap: anywhere; }
+.inline-field-error { display: flex; align-items: flex-start; gap: var(--space-1); margin: 0; color: var(--danger); font-size: var(--type-support); font-weight: 600; overflow-wrap: anywhere; }
 .inline-field-error > svg { flex: none; width: 1em; height: 1lh; }
 .form-stack > .inline-field-error { margin-top: calc(var(--space-2) * -1); }
 :is(input, select, textarea)[aria-invalid="true"] { border-color: var(--danger); }
@@ -54,7 +62,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--violet); }
   100% { --scroll-fade-start: 28px; --scroll-fade-end: 0px; }
 }
 @supports (animation-timeline: scroll()) {
-  .review-beat-rhythm, .contact-beat-track, .contact-journey-track, .mix-beat-timeline, .calendar-date-strip {
+  .review-beat-rhythm, .contact-beat-track, .contact-journey-track, .calendar-date-strip {
     mask-image: linear-gradient(to right, transparent, #000 var(--scroll-fade-start), #000 calc(100% - var(--scroll-fade-end)), transparent);
     animation-name: scroll-fade-x;
     animation-timing-function: linear;
@@ -66,6 +74,9 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--violet); }
 .form-guard-status, .form-grid > .notice { grid-column: 1 / -1; }
 /* Keep the live region mounted without letting an empty status take a form cell. */
 .form-guard-status:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* A form whose own code is still on its way can't be used yet (JITM-08 §2.24). It fades only when that takes a while. */
+form[inert], label[inert] { animation: form-hold 1ms 400ms forwards; }
+@keyframes form-hold { to { opacity: .6; } }
 .status-pill, .channel-pill, .due-pill { font-weight: 500; }
 .notice.info { background: var(--violet-wash); color: var(--violet-ink); border-color: var(--border); }
 .notice.success, .status-pill.done { background: var(--status-success-bg); color: var(--status-success-ink); border-color: var(--success-border); }
@@ -80,7 +91,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--violet); }
 .speech-bubble--brand::after { inset-inline-start: 16px; inset-inline-end: auto; transform: skewY(-30deg); }
 .speech-bubble--compose textarea { background: transparent; border: 0; padding: 0; box-shadow: none; }
 .speech-bubble--compose textarea:focus-visible { outline: 2px solid var(--violet-mark); outline-offset: 8px; }
-.speech-bubble--compose textarea, .conversation-note, .prepared-call-notes p, .jump-snippet, .demo-message-preview, .demo-draft textarea, .quick-add-dialog textarea, .timeline-content > p, .contact-note-body, .profession-example blockquote { font-family: var(--font-voice); font-size: 1.125rem; line-height: 1.55; }
+.speech-bubble--compose textarea, .conversation-note, .prepared-call-notes p, .jump-snippet, .demo-message-preview, .demo-draft textarea, .quick-add-dialog textarea, .timeline-content > p, .contact-note-body, .profession-example blockquote { font-family: var(--font-voice); font-size: var(--type-voice); line-height: 1.55; }
 .sheet-panel, .sheet-header, .quick-add-dialog, .quick-add-dialog-header, .confirm-dialog, .review-dialog { background: var(--raised); color: var(--text); border-color: var(--line); }
 .sheet-panel, .review-dialog, .confirm-dialog, .quick-add-dialog { border-radius: var(--radius-sheet); box-shadow: var(--shadow); }
 .sheet-header h2 { letter-spacing: -.03em; }
@@ -90,9 +101,9 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--violet); }
 .quick-add-proposal { background: transparent; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
 .auth-shell, .onboarding-shell, .review-page, .public-shell { background: var(--surface); }
 .auth-card, .onboarding-card { border-radius: var(--radius-sheet); box-shadow: var(--shadow); }
-.auth-card > .logo, .onboarding-card > .logo { font-size: 1rem; }
-.appearance-control { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 8px 16px; align-items: center; margin-block: 20px; }
-.appearance-label { font-size: .875rem; font-weight: 600; }
+.auth-card > .logo, .onboarding-card > .logo { font-size: var(--type-body); }
+.appearance-control { display: grid; grid-template-columns: auto auto; justify-content: start; gap: var(--space-2) var(--space-4); align-items: center; margin-block: 20px; }
+.appearance-label { font-size: var(--type-support); font-weight: 600; }
 .appearance-control small { grid-column: 1 / -1; color: var(--text-2); }
 .appearance-control small .text-button { font-size: inherit; }
 /* Light and dark as one sliding switch: the knob sits under the chosen icon and the other greys out. */
@@ -108,24 +119,43 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--violet); }
 @media (hover: hover) and (pointer: fine) { .theme-switch:hover .theme-switch-track { border-color: color-mix(in srgb, var(--brand) 40%, var(--line)); } }
 .theme-switch:focus-visible { outline: none; }
 .theme-switch:focus-visible .theme-switch-track { outline: 2px solid var(--brand); outline-offset: 2px; }
+/* Shadows and theme fills disappear in forced colours; keep the sliding knob's
+   shape and a separate keyboard ring using the user's system palette. */
+@media (forced-colors: active) {
+  .theme-switch-thumb { border: 2px solid ButtonText; }
+  .theme-switch:focus-visible .theme-switch-track { outline: 3px solid Highlight; outline-offset: 3px; }
+}
 @media (prefers-reduced-motion: reduce) { .theme-switch[data-ready] .theme-switch-thumb, .theme-switch[data-ready] .theme-switch-icon { transition: none; } }
-.appearance-compact { gap: 8px; margin-block: 8px; }
-.appearance-compact .appearance-label { font-size: .8125rem; font-weight: 500; }
+.appearance-compact { gap: var(--space-2); margin-block: 8px; }
+.appearance-compact .appearance-label { font-size: var(--type-meta); font-weight: 500; }
 .appearance-icons-only { display: flex; margin: 0; }
-.more-section-label { display: none; }
 .settings-hub-grid { grid-template-columns: 1fr; gap: 0; }
 .settings-hub-card { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; padding: 18px 0; background: var(--page); }
 @media (hover: hover) and (pointer: fine) { .settings-hub-card:hover { background: var(--surface); transform: none; box-shadow: none; } }
 .settings-hub-card small { display: block; }
 .settings-hub-icon { background: transparent; color: var(--text-2); }
-.settings-hub-group h2 { margin: 0; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 1rem; font-weight: 600; }
+.settings-hub-group h2 { margin: 0; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: var(--type-body); font-weight: 600; }
 .settings-hub-group .settings-hub-card { min-height: 72px; }
 .settings-hub-copy { min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .settings-hub-group .settings-row-chevron { display: flex; flex: 0 0 auto; color: var(--text-2); }
 .settings-hub-group .settings-row-chevron svg { width: 16px; height: 16px; }
-.more-page .settings-hub-grid { max-width: none; grid-template-columns: 1fr; gap: 0; }
-.more-page .settings-hub-card { padding: 18px 0; }
+/* More: the two work screens lead as tiles; the rest are grouped rows (JITM-09 §2.6). */
+.more-work { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.more-work > a { display: grid; align-content: start; gap: var(--space-1); min-height: 112px; padding: var(--space-4); border-radius: var(--radius); background: var(--surface); color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.more-work svg { width: 24px; height: 24px; margin-bottom: var(--space-2); }
+.more-work strong { font-size: var(--type-body); }
+.more-work small { color: var(--text-2); font-size: var(--type-meta); line-height: 1.4; }
+@media (hover: hover) and (pointer: fine) { .more-work > a:hover { background: var(--selected); } }
+.more-page .settings-hub-group .settings-hub-card { display: flex; align-items: center; gap: var(--space-4); min-height: 56px; padding-block: 12px; }
+.more-page .settings-hub-icon { display: grid; width: 28px; min-width: 28px; height: 24px; min-height: 24px; padding: 0; }
+.more-page .settings-hub-icon svg { width: 20px; height: 20px; }
+.more-page > .more-work + .settings-hub-group { margin-top: var(--space-4); }
 .more-page > .appearance-control { max-width: 420px; }
+@media (max-width: 900px) {
+  .more-page .settings-hub-group .settings-hub-card { min-height: 48px; padding-block: 8px; }
+  .more-page .settings-hub-card strong { font-weight: 500; }
+  .more-page .settings-hub-card small { display: none; }
+}
 .admin-shell, .admin-main { background: var(--page); }
 .admin-sidebar { background: var(--surface); }
 .admin-card, .admin-panel, .admin-table-wrap { border-color: var(--line); box-shadow: none; }
@@ -140,18 +170,13 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--violet); }
   .auth-card, .onboarding-card { padding: 24px 20px; }
 }
 
-.more-destination--group-start { margin-top: 24px; }
-.more-page .settings-hub-icon { display: grid; width: 28px; min-width: 28px; height: 24px; min-height: 24px; padding: 0; }
-.more-page .settings-hub-icon svg { width: 20px; height: 20px; }
-.more-page .settings-hub-card { display: flex; align-items: center; gap: 16px; }
-.more-page .settings-hub-card > span:nth-child(2) { flex: 1; }
 
-.quick-add-original { padding: 24px; margin: 0 0 28px; background: var(--surface); border: 0; border-radius: 20px 20px 4px 20px; font-family: var(--font-voice); font-size: 1.375rem; line-height: 1.5; }
+.quick-add-original { padding: 24px; margin: 0 0 28px; background: var(--surface); border: 0; border-radius: var(--radius-bubble) var(--radius-bubble) 4px var(--radius-bubble); font-family: var(--font-voice); font-size: var(--type-section); line-height: 1.5; }
 .quick-add-item { min-width: 0; border: 0; border-bottom: 1px solid var(--line); padding: 16px 0 24px; }
-.quick-add-item legend { display: flex; gap: 8px; align-items: center; font-weight: 600; }
+.quick-add-item legend { display: flex; gap: var(--space-2); align-items: center; font-weight: 600; }
 .quick-add-item legend svg { width: 20px; height: 20px; color: var(--violet-text); }
 .quick-add-item input { font-family: var(--font-ui); }
-.quick-add-proposal > p { color: var(--text-2); font-size: .8125rem; }
+.quick-add-proposal > p { color: var(--text-2); font-size: var(--type-meta); }
 
 /* Unmocked support and account screens share the flat rows and voice treatment. */
 .support-faq-list, .support-ticket-list, .session-list { gap: 0; }
@@ -160,8 +185,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--violet); }
 .support-message { --message-fill: var(--surface); background: var(--message-fill); border: 0; border-radius: var(--radius-bubble); }
 .support-message.user { --message-fill: var(--violet-wash); background: var(--message-fill); }
 .support-message.admin { background: var(--message-fill); }
-.support-message > p { font-family: var(--font-voice); font-size: 1.125rem; line-height: 1.55; }
-.app-shell .support-thread { gap: 24px; padding-bottom: 12px; }
+.support-message > p { font-family: var(--font-voice); font-size: var(--type-voice); line-height: 1.55; }
+.app-shell .support-thread { gap: var(--space-5); padding-bottom: 12px; }
 .app-shell .support-message { position: relative; }
 .app-shell .support-message::after { content: ""; position: absolute; bottom: -7px; left: 18px; width: 12px; height: 12px; background: var(--message-fill); transform: skewY(-35deg); }
 .app-shell .support-message.user::after { left: auto; right: 18px; transform: skewY(35deg); }
@@ -169,37 +194,33 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--violet); }
 .account-section-nav { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; padding: 0; background: var(--page); }
 .account-section-nav a { display: flex; align-items: center; min-height: 44px; border-radius: var(--radius-control) var(--radius-control) 0 0; font-weight: 500; }
 
-/* More extends the supplied compact, grouped destination list. */
-@media (max-width: 900px) {
-  .more-page .settings-hub-card { min-height: 56px; padding: 12px 0; }
-  .more-page .settings-hub-card strong { font-size: 1rem; font-weight: 500; }
-  .more-page .settings-row-chevron { line-height: 1; }
-  .more-page .settings-hub-card small { display: none; }
-  .more-page .page-header { margin-bottom: 12px; }
-  .more-destination--group-start { margin-top: 0; border-top: 10px solid var(--surface); }
-  .more-page > .appearance-control { margin-block: 16px 0; }
-  .more-page .more-sign-out { margin-top: 8px; }
-}
-
 /* Shared back control for sub-pages (chevron + parent name, 44px touch target). */
-.page-back-link { display: inline-flex; align-items: center; align-self: flex-start; justify-self: start; gap: 2px; min-height: 44px; margin: 0 0 -10px -8px; padding: 0 10px 0 2px; border-radius: 10px; color: var(--violet-text); font-size: .9375rem; font-weight: 600; text-decoration: none; }
+.page-back-link { display: inline-flex; align-items: center; align-self: flex-start; justify-self: start; gap: var(--space-half); min-height: 44px; margin: 0 0 -10px -8px; padding: 0 10px 0 2px; border-radius: var(--radius-control); color: var(--violet-text); font-size: var(--type-body); font-weight: 600; text-decoration: none; }
 .page-back-link svg { width: 22px; height: 22px; flex: 0 0 auto; }
+/* A person's name can be the parent screen's name: a long one ends in an ellipsis, on one line. */
+.page-back-link { max-width: 100%; }
+.page-back-link > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) { .page-back-link:hover { background: var(--violet-wash); } }
 .page-back-link--phone { display: none; }
 @media (max-width: 900px) { .page-back-link--phone { display: inline-flex; } }
 
-/* Shared form footer: one row above the measured phone navigation. */
+/* Shared form footer. Save is the form's one main action: full width, above the measured phone navigation, always in
+   thumb reach. Cancel is a text link in the form's own flow, so the part that floats stays one button high. */
+.help-page:has(#contact-support[open]) > .help-contact { display: none; }
+.save-area { display: contents; }
 .save-bar {
   position: sticky; bottom: calc(var(--phone-nav-height, 0px) + var(--space-2));
-  z-index: var(--z-popover); display: flex; align-items: center; justify-content: flex-end;
-  gap: var(--space-2); padding: var(--space-2); grid-column: 1 / -1;
-  border: 1px solid var(--line); border-radius: var(--radius-control);
-  background: var(--raised); box-shadow: var(--shadow-sm);
+  z-index: var(--z-popover); grid-column: 1 / -1; min-width: 0;
+  background: var(--page); box-shadow: 0 0 0 var(--space-2) var(--page); /* square, so nothing shows at the button's corners */
 }
-.save-bar > .button { flex: 1; width: auto; min-width: 0; margin: 0; padding-inline: var(--space-2); overflow-wrap: anywhere; }
+.save-bar > .button { width: 100%; min-height: 48px; margin: 0; overflow-wrap: anywhere; }
+.save-cancel { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; justify-self: center; align-self: center; padding-inline: var(--space-4); }
 @media (min-width: 901px) {
-  .save-bar > .button { flex: 0 1 auto; }
+  .save-area { position: sticky; bottom: var(--space-2); z-index: var(--z-popover); grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--raised); box-shadow: var(--shadow-sm); }
+  .save-bar { background: none; box-shadow: none; }
+  .save-bar > .button { width: auto; min-width: 160px; }
+  .help-contact { margin-bottom: var(--space-4); }
 }
 @media (max-height: 480px) {
-  .save-bar { position: static; }
+  .save-area, .save-bar { position: static; }
 }

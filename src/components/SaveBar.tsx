@@ -4,9 +4,12 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { FormSubmitButton } from "@/components/FormSubmitButton";
 
-/** A compact footer for an existing form; saving and validation stay with that form. */
-export function SaveBar({ cancelHref, saveLabel = "Save", label = "Save", disabled = false, describedBy }: {
-  cancelHref: string; saveLabel?: string; label?: string; disabled?: boolean; describedBy?: string;
+/**
+ * The footer of an existing form; saving and validation stay with that form. On phones Save alone stays above the
+ * navigation, at full width in thumb reach, and Cancel waits as a text link at the end of the form (JITM-08 §2.23).
+ */
+export function SaveBar({ cancelHref, saveLabel = "Save", label = "Save", pendingLabel = "Saving…", disabled = false, describedBy }: {
+  cancelHref: string; saveLabel?: string; label?: string; pendingLabel?: string; disabled?: boolean; describedBy?: string;
 }) {
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -24,8 +27,8 @@ export function SaveBar({ cancelHref, saveLabel = "Save", label = "Save", disabl
     form?.addEventListener("focusin", reveal);
     return () => form?.removeEventListener("focusin", reveal);
   }, []);
-  return <div className="save-bar" ref={bar}>
-    <Link className="button" href={cancelHref}>Cancel</Link>
-    <FormSubmitButton label={label} ariaLabel={saveLabel} pendingLabel="Saving…" disabled={disabled} describedBy={describedBy} />
+  return <div className="save-area">
+    <div className="save-bar" ref={bar}><FormSubmitButton label={label} ariaLabel={saveLabel} pendingLabel={pendingLabel} disabled={disabled} describedBy={describedBy} /></div>
+    <Link className="text-button save-cancel" href={cancelHref}>Cancel</Link>
   </div>;
 }

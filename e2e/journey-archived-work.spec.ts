@@ -5,6 +5,7 @@ import { prisma } from "../src/lib/prisma";
 import { journeyArchivedWorkFixture } from "../tests/helpers/journey-archived-work-fixture";
 import { applyRenderedTheme } from "./theme-fixture";
 import { axeInPage } from "./axe-in-page";
+import { showJourneyAs } from "./journey-panes";
 
 test.skip(!/^postgres(?:ql)?:\/\/[^@]*@(?:localhost|127\.0\.0\.1):\d+\/jitm_design_/.test(process.env.DATABASE_URL ?? ""), "Requires isolated local fixtures.");
 test.use({ screenshot: "off", video: "off", trace: "off", serviceWorkers: "block" });
@@ -20,11 +21,6 @@ test.beforeEach(async ({ page, context }) => {
   await context.addCookies([{ name: "jitm_session", value: token, url: process.env.APP_URL!, httpOnly: true, sameSite: "Strict" }]);
   await page.goto("/journey", { waitUntil: "networkidle" });
 });
-async function showMixes(page: Page, view: "List" | "Map") {
-  const panes = page.getByRole("navigation", { name: "Journey workspace panels", exact: true });
-  if (await panes.isVisible()) await panes.getByRole("button", { name: "Mixes", exact: true }).click();
-  await page.getByRole("button", { name: view, exact: true }).click();
-}
 function mixRow(page: Page, id: string, view: "List" | "Map") {
   return view === "List" ? page.locator("article").filter({ has: page.locator(`[data-list-mix="${id}"]`) }) : page.locator(`[data-workflow-node="${id}"]`);
 }
@@ -35,7 +31,7 @@ for (const view of ["List", "Map"] as const) test(`${view}: archived mark, exact
   await people(page).getByRole("searchbox", { name: "Find a person" }).fill("Missing fixture");
   await people(page).getByRole("button", { name: "Search", exact: true }).click();
   await expect(people(page).locator("article")).toHaveCount(0);
-  await showMixes(page, view);
+  await showJourneyAs(page, view);
   const row = mixRow(page, f.pending.id, view);
   await expect(row.locator('[data-mix-status="ARCHIVED"]')).toHaveText("Archived");
   await expect(row.getByText("3 pending follow-ups", { exact: true })).toBeVisible();
@@ -68,7 +64,7 @@ test("both views keep contrast, targets and text at all widths in both themes", 
     await applyRenderedTheme(page, theme, { width, height: 1000 });
     const textSize = await page.addStyleTag({ content: `html { font-size: ${large ? 200 : 100}% !important; }` });
     for (const view of ["List", "Map"] as const) {
-      await showMixes(page, view);
+      await showJourneyAs(page, view);
       const row = mixRow(page, f.pending.id, view), action = row.getByRole("button", { name: /3 pending follow-ups\. View people$/ });
       await action.scrollIntoViewIfNeeded();
       await expect(row.getByText("3 pending follow-ups", { exact: true })).toBeVisible();

@@ -2,6 +2,8 @@ import { ContactImportInputError } from "@/lib/contact-import-errors";
 import type { Prisma } from "@/generated/prisma/client";
 import { isValidEmail, normalizeEmail, normalizePhone } from "@/lib/contact-input";
 import { contactNameForImport, textSimilarity } from "@/lib/contact-import-report";
+import { CONTACT_NAME_MAX_LENGTH } from "@/lib/field-validation";
+import { IMPORT_DISPLAY_NAME_MAX_LENGTH, importContactNameErrors } from "@/lib/contact-import-mapping";
 import { stableKey } from "@/lib/contact-import-shared";
 import type {
   ImportCommitResult,
@@ -49,6 +51,16 @@ type ResolvedJumpDate = ImportJumpDate & {
   resolvedDateTypeId: string;
   createdInactiveType: string | null;
 };
+
+// Only Quick Add opts into the pre-existing device normalization. File imports
+// reject long names; device contacts retain their previous storage limits.
+type NamePolicy = "file" | "device";
+
+function nameLimits(policy: NamePolicy = "file") {
+  return policy === "device"
+    ? { displayName: 240, company: 240 }
+    : { displayName: IMPORT_DISPLAY_NAME_MAX_LENGTH, company: CONTACT_NAME_MAX_LENGTH };
+}
 
 function clean(value: string | null | undefined, maxLength = 2000): string | null {
   const normalized = (value ?? "").trim();
@@ -195,11 +207,16 @@ function validateCalendarDate(value: string): void {
   }
 }
 
-function validateImportRecord(record: ImportContactRecord): void {
+function validateImportRecord(record: ImportContactRecord, namePolicy: NamePolicy = "file"): void {
   if (!record.rowId || record.rowId.length > 160) throw new ImportRowError("The import row identifier is invalid.");
   if (!Number.isInteger(record.sourceRow) || record.sourceRow < 1) throw new ImportRowError("The source row number is invalid.");
   if (!record.displayName && !record.firstName && !record.lastName && !record.company && !record.emails.length && !record.phones.length) {
     throw new ImportRowError("Add a name, company, email, or phone number.");
+  }
+  // The contact form's 120-character name cap (JITM-08 §2.50), so a longer name fails its row instead of being cut short.
+  if (namePolicy === "file") {
+    const [nameError] = importContactNameErrors(record);
+    if (nameError) throw new ImportRowError(nameError);
   }
   if (record.emails.length > 20 || record.phones.length > 20 || record.addresses.length > 20 || record.jumpDates.length > 30) {
     throw new ImportRowError("One import row contains too many repeated values.");
@@ -406,8 +423,10 @@ async function createImportedContact(tx: Prisma.TransactionClient, input: {
   region: string;
   record: ImportContactRecord;
   mixId?: string | null;
+  namePolicy?: NamePolicy;
 }): Promise<{ contactId: string; message: string }> {
   const { workspaceId, actorUserId, timezone, region, record } = input;
+  const limits = nameLimits(input.namePolicy);
   await assertNoMethodConflict(tx, workspaceId, region, record);
   const resolvedDates = await resolveJumpDates(tx, workspaceId, record.jumpDates);
   const inactiveTypes = [...new Set(
@@ -417,10 +436,10 @@ async function createImportedContact(tx: Prisma.TransactionClient, input: {
   const contact = await tx.contact.create({
     data: {
       workspaceId,
-      firstName: clean(record.firstName, 120),
-      lastName: clean(record.lastName, 120),
-      displayName: clean(record.displayName, 240) ?? contactNameForImport(record),
-      company: clean(record.company, 240),
+      firstName: clean(record.firstName, CONTACT_NAME_MAX_LENGTH),
+      lastName: clean(record.lastName, CONTACT_NAME_MAX_LENGTH),
+      displayName: clean(record.displayName, limits.displayName) ?? contactNameForImport(record),
+      company: clean(record.company, limits.company),
       publicNotes: clean(record.publicNotes, 20_000),
       source: "CSV",
       emails: record.emails.length ? {
@@ -489,8 +508,10 @@ async function mergeImportedContact(tx: Prisma.TransactionClient, input: {
   record: ImportContactRecord;
   contactId: string;
   preferImported: boolean;
+  namePolicy?: NamePolicy;
 }): Promise<{ contactId: string; message: string }> {
   const { workspaceId, actorUserId, timezone, region, record, contactId, preferImported } = input;
+  const limits = nameLimits(input.namePolicy);
   await assertNoMethodConflict(tx, workspaceId, region, record, contactId);
   const existing = await tx.contact.findFirst({
     where: { id: contactId, workspaceId, archivedAt: null },
@@ -510,10 +531,10 @@ async function mergeImportedContact(tx: Prisma.TransactionClient, input: {
     resolvedDates.map((item) => item.createdInactiveType).filter((value): value is string => Boolean(value))
   )];
 
-  const firstName = preferImported ? clean(record.firstName, 120) ?? existing.firstName : existing.firstName ?? clean(record.firstName, 120);
-  const lastName = preferImported ? clean(record.lastName, 120) ?? existing.lastName : existing.lastName ?? clean(record.lastName, 120);
-  const company = preferImported ? clean(record.company, 240) ?? existing.company : existing.company ?? clean(record.company, 240);
-  const proposedName = clean(record.displayName, 240) ?? ([firstName, lastName].filter(Boolean).join(" ") || company);
+  const firstName = preferImported ? clean(record.firstName, CONTACT_NAME_MAX_LENGTH) ?? existing.firstName : existing.firstName ?? clean(record.firstName, CONTACT_NAME_MAX_LENGTH);
+  const lastName = preferImported ? clean(record.lastName, CONTACT_NAME_MAX_LENGTH) ?? existing.lastName : existing.lastName ?? clean(record.lastName, CONTACT_NAME_MAX_LENGTH);
+  const company = preferImported ? clean(record.company, limits.company) ?? existing.company : existing.company ?? clean(record.company, limits.company);
+  const proposedName = clean(record.displayName, limits.displayName) ?? ([firstName, lastName].filter(Boolean).join(" ") || company);
   const displayName = preferImported
     ? proposedName || existing.displayName
     : existing.displayName || proposedName || contactNameForImport(record);
@@ -667,15 +688,19 @@ function cachedImportResult(value: Prisma.JsonValue | null): ImportCommitResult 
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const candidate = value as Record<string, unknown>;
   if (typeof candidate.rowId !== "string" || typeof candidate.status !== "string" || typeof candidate.message !== "string") return null;
-  return candidate as unknown as ImportCommitResult;
+  const result = candidate as unknown as ImportCommitResult;
+  return { rowId: result.rowId, sourceRow: result.sourceRow, status: result.status, contactId: result.contactId, message: result.message };
 }
 
-async function saveIdempotentResult(tx: Prisma.TransactionClient, workspaceId: string, key: string, result: ImportCommitResult): Promise<void> {
+async function saveIdempotentResult(tx: Prisma.TransactionClient, workspaceId: string, key: string, result: ImportCommitResult, importBatchId?: string): Promise<void> {
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  // Provenance is server-only. Batch results also contain caller-supplied rejected rows,
+  // so Undo must never use their contact IDs as authority to archive a person.
+  const response = { ...result, importBatchId: importBatchId ?? null };
   await tx.idempotencyKey.upsert({
     where: { workspaceId_key: { workspaceId, key } },
-    create: { workspaceId, key, response: result as unknown as Prisma.InputJsonValue, expiresAt },
-    update: { response: result as unknown as Prisma.InputJsonValue, expiresAt }
+    create: { workspaceId, key, response, expiresAt },
+    update: { response, expiresAt }
   });
 }
 
@@ -688,6 +713,8 @@ export async function commitContactImportBatch(input: {
   /** The Mix new people start: confirmed in a file import's review, or left out to follow the New contacts setting. */
   mixId?: string | null;
   background?: ImportRowLease;
+  /** Server-only: Quick Add preserves device normalization; file requests cannot set this. */
+  namePolicy?: NamePolicy;
 }): Promise<ImportCommitResult[]> {
   if (!/^[a-zA-Z0-9_-]{8,120}$/.test(input.importId)) throw new ImportRowError("The import identifier is invalid.");
   if (input.items.length > 50) throw new ImportRowError("Import no more than 50 rows per request.");
@@ -713,7 +740,7 @@ export async function commitContactImportBatch(input: {
         if (previous) return previous;
         const region = await workspacePhoneRegion(tx, input.workspaceId);
         const row = collapseImportPhones(record, region);
-        validateImportRecord(row);
+        validateImportRecord(row, input.namePolicy);
         await validateWorkspaceReferences(tx, input.workspaceId, row);
         if (resolution.rowId !== row.rowId) throw new ImportRowError("The duplicate resolution does not match this import row.");
         let status: ImportCommitResult["status"] = "SKIPPED";
@@ -729,7 +756,7 @@ export async function commitContactImportBatch(input: {
         }
         const saved: ImportCommitResult = { rowId: record.rowId, sourceRow: record.sourceRow, status, contactId: outcome.contactId || null, message: outcome.message };
         // Contact, dates, audit, preparation job and retry receipt commit together.
-        await saveIdempotentResult(tx, input.workspaceId, key, saved);
+        await saveIdempotentResult(tx, input.workspaceId, key, saved, input.background?.batchId);
         return saved;
       }, { timeout: 15_000, maxWait: 10_000 });
       results.push(result);
@@ -740,4 +767,82 @@ export async function commitContactImportBatch(input: {
     }
   }
   return results;
+}
+
+const IMPORT_UNDO_MS = 10_000;
+
+function archivedCount(value: Prisma.JsonValue | null | undefined): number | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return typeof value.archivedCount === "number" ? value.archivedCount : null;
+}
+
+/** Reopening results never restarts the ten seconds measured from server completion. `remainingMs` is that time by the server's clock. */
+export async function contactImportUndoState(workspaceId: string, actorUserId: string, batchId: string) {
+  const batch = await prisma.contactImportBatch.findFirst({
+    where: { id: batchId, workspaceId, actorUserId, workspace: { ownerId: actorUserId, owner: { suspendedAt: null } } },
+    select: { completedAt: true, status: true, createdCount: true }
+  });
+  if (!batch?.completedAt || !["COMPLETED", "PARTIAL"].includes(batch.status) || !batch.createdCount) return null;
+  const receipt = await prisma.idempotencyKey.findUnique({
+    where: { workspaceId_key: { workspaceId, key: `contact-import-undo:${batchId}` } }, select: { response: true }
+  });
+  const expiresAt = batch.completedAt.getTime() + IMPORT_UNDO_MS;
+  return { expiresAt: new Date(expiresAt).toISOString(), remainingMs: Math.max(0, expiresAt - Date.now()), archivedCount: archivedCount(receipt?.response) };
+}
+
+export async function undoContactImport(input: { workspaceId: string; actorUserId: string; batchId: string }): Promise<{ archivedCount: number }> {
+  const { workspaceId, actorUserId, batchId } = input;
+  return prisma.$transaction(async tx => {
+    // Serializes concurrent Undo requests and import row writes, in the import lock order.
+    await lockWorkspaceImport(tx, workspaceId);
+    const batch = await tx.contactImportBatch.findFirst({
+      where: { id: batchId, workspaceId, actorUserId, workspace: { ownerId: actorUserId, owner: { suspendedAt: null } } },
+      select: { status: true, completedAt: true, importId: true }
+    });
+    if (!batch) throw new ContactImportInputError("This import is not available in your account.");
+    const key = `contact-import-undo:${batchId}`;
+    const previous = await tx.idempotencyKey.findUnique({ where: { workspaceId_key: { workspaceId, key } }, select: { response: true } });
+    const count = archivedCount(previous?.response);
+    // A lost response can be retried after expiry without performing another archive,
+    // including when someone has since restored one of the people.
+    if (count !== null) return { archivedCount: count };
+    if (!batch.completedAt || !["COMPLETED", "PARTIAL"].includes(batch.status)) {
+      throw new ContactImportInputError("Undo is available after the import finishes.");
+    }
+    const now = new Date();
+    if (now.getTime() >= batch.completedAt.getTime() + IMPORT_UNDO_MS) {
+      throw new ContactImportInputError("The 10 seconds to undo this import have passed.");
+    }
+    const receipts = await tx.idempotencyKey.findMany({
+      where: {
+        workspaceId, key: { startsWith: `contact-import:${batch.importId}:` },
+        AND: [{ response: { path: ["importBatchId"], equals: batchId } }, { response: { path: ["status"], equals: "CREATED" } }]
+      },
+      select: { response: true }
+    });
+    const ids = [...new Set(receipts.flatMap(receipt => {
+      const result = cachedImportResult(receipt.response);
+      return result?.contactId ? [result.contactId] : [];
+    }))];
+    // Match archiveContactAction: retain history, cancel pending work and reconcile.
+    // Return only actual writes, even if another archive wins the race for a person.
+    const contacts = await tx.contact.updateManyAndReturn({
+      where: { workspaceId, id: { in: ids }, archivedAt: null }, data: { archivedAt: now }, select: { id: true, displayName: true }
+    });
+    const contactIds = contacts.map(contact => contact.id);
+    await tx.jump.updateMany({
+      where: { workspaceId, contactId: { in: contactIds }, status: "PENDING" },
+      data: { status: "CANCELED", completedAt: null, completionMethod: "contact_archived" }
+    });
+    if (contacts.length) {
+      await tx.job.createMany({ data: contacts.map(contact => ({ workspaceId, task: "generate-jumps", payload: { contactId: contact.id } })) });
+      await tx.auditLog.createMany({ data: contacts.map(contact => ({
+        workspaceId, actorType: "USER" as const, actorUserId, action: "contact.archive", entityType: "Contact", entityId: contact.id,
+        source: "contacts.import.undo", metadata: { batchId, displayName: contact.displayName, archivedAt: now.toISOString() }
+      })) });
+    }
+    const result = { archivedCount: contacts.length };
+    await tx.idempotencyKey.create({ data: { workspaceId, key, response: result, expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000) } });
+    return result;
+  }, { timeout: 15_000, maxWait: 10_000 });
 }

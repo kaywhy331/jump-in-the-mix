@@ -67,7 +67,7 @@ export async function importFileAction(_previous: FormResult, data: FormData): P
     if (data.get("reviewed") !== "on") return { error: "Review what will be added before importing." };
     const value = parsePortable(String(data.get("file") ?? ""));
     const result = await importPortable({ workspaceId: workspace.id, actorUserId: user.id, value, name: String(data.get("name") ?? value.name), origin: "FILE", source: "mixes.import" });
-    target = result.pipelineId ? `/mixes/mega?megaMix=${encodeURIComponent(result.pipelineId)}&imported=1` : `/mixes/${encodeURIComponent(result.mixIds[0])}/edit?imported=1`;
+    target = result.pipelineId ? `/mixes/mega?megaMix=${encodeURIComponent(result.pipelineId)}&imported=1` : `/mixes?mix=${encodeURIComponent(result.mixIds[0])}&imported=1#selected-mix`;
   } catch (error) { return failed(error, "That file couldn’t be added. Check it and try again."); }
   refresh();
   redirect(target);

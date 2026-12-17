@@ -68,10 +68,12 @@ test("message drafts, snooze fields, nested confirmation and focus survive closi
   const date = options.getByRole("group", { name: "Choose a day", exact: true });
   const chosen = new Date(Date.now() + 7 * 86_400_000);
   const chosenLabel = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }).format(chosen);
+  await options.locator(".later-day > summary").click();
   await date.locator(".when-trigger.date").click();
   if (chosen.getUTCMonth() !== new Date().getUTCMonth()) await date.getByRole("button", { name: "Next month", exact: true }).click();
   await date.getByRole("button", { name: chosenLabel, exact: true }).click();
   await expect(date.locator(".when-trigger.date")).toContainText(new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(chosen));
+  await options.locator(".later-more > summary").click();
   const stop = options.getByRole("button", { name: "Stop Mix…", exact: true }); await stop.click();
   const confirmation = page.getByRole("dialog", { name: "Stop Sheet plan for Sheet person 2?", exact: true });
   await expect(confirmation).toBeVisible(); await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -113,23 +115,23 @@ test("the contact message shortcut opens automatically and keeps an unscheduled 
   expect(await prisma.jump.count({ where: { workspaceId } })).toBe(3);
 });
 
-test("nested Snooze keeps its own popup layout and restores the review in both themes", async ({ page }) => {
+test("nested Later keeps its own popup layout and restores the review in both themes", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/jumps"); await ready(page);
   const review = page.locator(".follow-up-review-sheet[open]");
   const wording = review.getByRole("textbox", { name: "Your message", exact: true });
   await wording.fill("Keep this wording while choosing a later day.");
   const heading = (await review.getByRole("heading", { level: 2 }).boundingBox())!;
-  const snooze = (await review.getByRole("button", { name: "Snooze", exact: true }).boundingBox())!;
+  const later = (await review.getByRole("button", { name: "Later", exact: true }).boundingBox())!;
   const sent = (await review.getByRole("button", { name: /^Mark sent for/ }).boundingBox())!;
-  expect(Math.abs(snooze.y - heading.y)).toBeLessThan(24);
+  expect(Math.abs(later.y - heading.y), "Beside the list, Later stays in the review's header").toBeLessThan(24);
   expect(sent.y).toBeGreaterThan(heading.y + heading.height);
-  const trigger = review.getByRole("button", { name: "Snooze", exact: true });
+  const trigger = review.getByRole("button", { name: "Later", exact: true });
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 320, height: 568 }, { width: 834, height: 1194 }, { width: 844, height: 390 }]) {
     await page.setViewportSize(viewport);
     for (const theme of ["light", "dark"] as const) {
       await setTheme(page, theme); await trigger.click();
-      const popup = page.getByRole("dialog", { name: "Snooze follow-up", exact: true });
+      const popup = page.getByRole("dialog", { name: "Do this later", exact: true });
       await expect(popup).toBeVisible();
       const bounds = (await popup.locator(":scope > .sheet-panel").boundingBox())!;
       expect(bounds.width).toBeLessThanOrEqual(620);
@@ -148,11 +150,11 @@ test("nested Snooze keeps its own popup layout and restores the review in both t
 
 test("timezone selection shows the current value, searches by keyboard and returns focus", async ({ page }) => {
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 320, height: 568 }, { width: 844, height: 390 }]) {
-    await page.setViewportSize(viewport); await page.goto("/account/preferences"); await ready(page);
+    await page.setViewportSize(viewport); await page.goto("/account/preferences/profile"); await ready(page);
     const trigger = page.getByRole("button", { name: "Change personal timezone", exact: true });
     // A closed picker renders no city rows, so it does no zone-name work, and the server's page carries none (DT-09).
     await expect(page.locator(".timezone-city")).toHaveCount(0);
-    expect(await (await page.request.get("/account/preferences")).text()).not.toMatch(/class="timezone-city(?: selected)?"/);
+    expect(await (await page.request.get("/account/preferences/profile")).text()).not.toMatch(/class="timezone-city(?: selected)?"/);
     await trigger.click();
     const popup = page.getByRole("dialog", { name: "Choose a timezone", exact: true });
     const search = popup.getByRole("searchbox", { name: "Search timezones", exact: true });
@@ -230,19 +232,19 @@ test("short-screen Quick Add keeps every reviewed field reachable above its acti
   for (const theme of ["light", "dark"] as const) { await setTheme(page, theme); await audit(page); }
 });
 
-test("an open Snooze stays above the review through phone and desktop transitions", async ({ page }) => {
+test("an open Later sheet stays above the review through phone and desktop transitions", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 }); await page.goto("/jumps"); await ready(page);
   const review = page.locator(".follow-up-review-sheet[open]");
   const draft = review.getByRole("textbox", { name: "Your message", exact: true });
   await draft.fill("Preserve this draft across viewport transitions.");
-  const trigger = review.getByRole("button", { name: "Snooze", exact: true });
+  const trigger = review.getByRole("button", { name: "Later", exact: true });
   await trigger.click();
-  const popup = page.getByRole("dialog", { name: "Snooze follow-up", exact: true });
+  const popup = page.getByRole("dialog", { name: "Do this later", exact: true });
   for (const viewport of [{ width: 390, height: 844 }, { width: 834, height: 900 }, { width: 320, height: 568 }, { width: 1440, height: 1000 }]) {
     await page.setViewportSize(viewport);
     await expect(popup).toBeVisible();
-    const close = popup.getByRole("button", { name: "Close Snooze follow-up", exact: true });
-    await expect(popup.getByRole("heading", { name: "Snooze follow-up", exact: true, level: 2 })).toBeFocused();
+    const close = popup.getByRole("button", { name: "Close Do this later", exact: true });
+    await expect(popup.getByRole("heading", { name: "Do this later", exact: true, level: 2 })).toBeFocused();
     await close.click({ trial: true });
     await expect(popup.locator("button[type=submit]").first()).toBeVisible();
     await popup.locator("button[type=submit]").first().click({ trial: true });
@@ -312,11 +314,11 @@ test("enlarged text keeps editor actions and public navigation reachable", async
   for (const theme of ["light", "dark"] as const) {
     await page.setViewportSize({ width: 320, height: 568 }); await setTheme(page, theme);
     // The editor's own address: /mixes/<id>/edit forwards here after loading, which would race the measurements.
-    for (const route of [`/mixes?mix=${mix.id}&view=edit`, "/account/preferences", "/calendar?new=1", "/contacts?q=Sheet", "/", "/for/contractors"]) {
+    for (const route of [`/mixes?mix=${mix.id}&view=edit`, "/account/preferences/profile", "/calendar?new=1", "/contacts?q=Sheet", "/", "/for/contractors"]) {
       await page.goto(route); if (route !== "/" && !route.startsWith("/for/")) await ready(page);
       // The app shell is ready before a streamed page replaces its "Loading …" fallback (React reveals
       // Suspense content in batches); measure the page itself, not the navigation beside the fallback.
-      await expect(page.getByText("Your saved work is being loaded.", { exact: false })).toBeHidden();
+      await expect(page.locator("[data-skeleton]:visible")).toHaveCount(0);
       await page.addStyleTag({ content: "html { font-size: 200% !important; scroll-behavior: auto !important; } * { scroll-behavior: auto !important; }" });
       await page.evaluate(() => document.fonts.ready);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), route).toBe(true);

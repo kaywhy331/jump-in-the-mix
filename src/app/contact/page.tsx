@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PublicDocument } from "@/components/PublicDocument";
 
-export const metadata: Metadata = { title: "Contact and support", description: "Get help with Jump in the Mix, your account, or a privacy request." };
+export const metadata: Metadata = { title: "Contact & support", description: "Get help with Jump in the Mix, your account, or a privacy request." };
 
 export default function ContactPage() {
   return <PublicDocument title="Contact & support" effectiveDate={null}>{details => <>

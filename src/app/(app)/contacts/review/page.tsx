@@ -6,7 +6,7 @@ import { BackLink } from "@/components/BackLink";
 import { Notice } from "@/components/Notice";
 import { UrlErrorNotice } from "@/components/UrlErrorNotice";
 
-export const metadata = { title: "Needs review" };
+export const metadata = { title: "Review inquiries" };
 type Query = IntakeReviewQuery & { saved?: string; error?: string; at?: string; sig?: string };
 export default async function IntakeReviewsPage({ searchParams }: { searchParams: Promise<Query> }) {
   const [{ session, workspace, impersonation }, query] = await Promise.all([requireWorkspace(), searchParams]);
@@ -14,7 +14,7 @@ export default async function IntakeReviewsPage({ searchParams }: { searchParams
   return <div className="page page--form connections-page">
     <BackLink href="/contacts" label="Contacts" />
     <header className="page-header"><div><h1>Review inquiries</h1><p>Choose who each inquiry belongs to.</p></div>
-      <nav className="page-actions" aria-label="Review destinations"><Link className="button" href="/jumps">Today</Link><Link className="button" href="/settings/connections">Lead sources</Link></nav>
+      <nav className="page-actions" aria-label="Review destinations"><Link className="text-link" href="/jumps">Today</Link><Link className="text-link" href="/settings/connections">Lead sources</Link></nav>
     </header>
     {query.saved && <Notice>Inquiry reviewed.</Notice>}<UrlErrorNotice params={query} viewer={session} />
     <IntakeReviewPanel review={review} viewOnly={Boolean(impersonation)} />

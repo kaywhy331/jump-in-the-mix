@@ -93,6 +93,9 @@ export const slides = () => typeof document.startViewTransition === "function" &
 /** The installed iOS app, detected as `PwaInstallPrompt` does. Only iOS sets `navigator.standalone`; Android keeps its system back. */
 export const installedIosApp = () => matchMedia("(display-mode: standalone)").matches && (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
+/** The shell around the page, never the account check's stand-in, which has the same shape while it shows. */
+export const appShell = () => document.getElementById("workspace-main")?.closest<HTMLElement>(".app-shell") ?? null;
+
 /** The entry Back returns to, where the browser can say. */
 export function previousEntry(): Entry | null {
   const navigation = navigationApi(), index = navigation?.currentEntry?.index ?? 0;

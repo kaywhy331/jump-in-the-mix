@@ -29,7 +29,11 @@ test.afterAll(async () => {
 });
 
 async function ready(page: Page) { await expect(page.locator("[data-browser-scope]")).not.toHaveAttribute("inert", "", { timeout: 60_000 }); }
-async function audit(page: Page) { expect((await axeInPage(page).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]); }
+async function audit(page: Page) {
+  // At the end of the page the stuck Save bar covers nothing, so every target is measured whole.
+  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+  expect((await axeInPage(page).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
+}
 
 test("a Beat is timed as a positive duration before or after the visit, or after it is marked completed, and the setting survives editing", async ({ page }) => {
   const name = `Estimate visit ${randomUUID().slice(0, 8)}`;

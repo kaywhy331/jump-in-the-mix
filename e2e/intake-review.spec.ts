@@ -55,7 +55,8 @@ test("Today and Contacts count one ambiguous inquiry, preserve its receipt, and 
   await expect(page.locator(".today-page-header")).toBeVisible();
   await expect(page.locator(".needs-review-entry")).toHaveCount(0);
   await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "Contacts", exact: true }).click();
-  await expect(page.locator(".needs-review-entry")).toHaveAttribute("data-review-count", "0");
+  await expect(page.getByRole("heading", { name: "Contacts", level: 1 })).toBeVisible();
+  await expect(page.locator(".needs-review-entry")).toHaveCount(0);
 });
 
 test("archived and disappeared matches keep explicit create and ignore choices", async ({ page }) => {
@@ -79,6 +80,7 @@ test("archived and disappeared matches keep explicit create and ignore choices",
 test("successful form creation reveals its actual preview, share link and destination before the creation form", async ({ page }) => {
   await visit(page, "/settings"); await page.getByRole("link", { name: /Lead sources/ }).click();
   await expect(page.getByRole("heading", { name: "Lead sources", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Create a form", exact: true }).click();
   await page.getByLabel("Form name", { exact: true }).fill("Site visit form");
   await page.getByRole("button", { name: "Create shareable form", exact: true }).click();
   const setup = page.locator(".connection-setup[open]");

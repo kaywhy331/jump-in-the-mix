@@ -47,6 +47,46 @@ export function idTokens(current: string | null | undefined, { add, remove }: { 
   return tokens.join(" ");
 }
 
+/**
+ * The most characters a contact's first name, last name or company name holds (JITM-08 §2.50). The contact form, the
+ * server and import all read this one constant, so they never disagree. A name is trimmed, then counted as the
+ * browser counts a field's length.
+ */
+export const CONTACT_NAME_MAX_LENGTH = 120;
+
+/** The fields the name cap covers, in form order, with the words a message uses for each. */
+const CONTACT_NAME_FIELDS = { firstName: "first name", lastName: "last name", company: "company name" } as const;
+export type ContactNameField = keyof typeof CONTACT_NAME_FIELDS;
+export type ContactNames = Partial<Record<ContactNameField, string | null | undefined>>;
+
+/** What the contact form, and the server behind it, say beside a name that is over the cap. */
+export function contactNameTooLongMessage(field: ContactNameField): string {
+  return `Shorten the ${CONTACT_NAME_FIELDS[field]} to ${CONTACT_NAME_MAX_LENGTH} characters or fewer.`;
+}
+
+/** What an import row says when one of its names is over the cap: the fix is in the file. */
+export function importNameTooLongMessage(field: ContactNameField): string {
+  return `The ${CONTACT_NAME_FIELDS[field]} is longer than ${CONTACT_NAME_MAX_LENGTH} characters. Shorten it in the file, then import this row again.`;
+}
+
+/** The contact's names as a form sends them. */
+export function contactNamesOf(data: Pick<FormData, "get">): ContactNames {
+  const text = (name: ContactNameField) => { const entry = data.get(name); return typeof entry === "string" ? entry : null; };
+  return { firstName: text("firstName"), lastName: text("lastName"), company: text("company") };
+}
+
+/**
+ * The name fields over the cap, in form order. On an edit, `saved` holds the person's stored names: a name saved
+ * before the cap passes while it is unchanged, so it stays readable and editable and never blocks saving the person's
+ * other details. Changing it means fitting the cap.
+ */
+export function contactNamesOverLimit(names: ContactNames, saved: ContactNames = {}): ContactNameField[] {
+  return (Object.keys(CONTACT_NAME_FIELDS) as ContactNameField[]).filter(field => {
+    const entered = (names[field] ?? "").trim();
+    return entered.length > CONTACT_NAME_MAX_LENGTH && entered !== (saved[field] ?? "").trim();
+  });
+}
+
 /** The server's Add contact rule (contact-actions.ts): at least a name, company, email or phone. */
 export function hasContactIdentity(data: Pick<FormData, "get" | "getAll">): boolean {
   const filled = (value: FormDataEntryValue | null) => typeof value === "string" && value.trim() !== "";

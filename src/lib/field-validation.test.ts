@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONTACT_IDENTITY_MESSAGE, EMAIL_FIELD_MESSAGES, EMAIL_TYPE_MESSAGE, NO_FIELD_ERRORS, afterEdit, afterSubmit, fieldMessage, hasContactIdentity, idTokens, type CheckedControl } from "@/lib/field-validation";
+import { CONTACT_IDENTITY_MESSAGE, CONTACT_NAME_MAX_LENGTH, EMAIL_FIELD_MESSAGES, EMAIL_TYPE_MESSAGE, NO_FIELD_ERRORS, afterEdit, afterSubmit, contactNameTooLongMessage, contactNamesOf, contactNamesOverLimit, fieldMessage, hasContactIdentity, idTokens, importNameTooLongMessage, type CheckedControl } from "@/lib/field-validation";
 
 const VALID = { valid: true, customError: false, valueMissing: false, typeMismatch: false, tooShort: false, tooLong: false, patternMismatch: false, badInput: false, rangeUnderflow: false, rangeOverflow: false, stepMismatch: false };
 const control = (failure: Partial<typeof VALID>, extra: Partial<CheckedControl> = {}): CheckedControl =>
@@ -68,6 +68,48 @@ describe("hasContactIdentity", () => {
 
   it("uses the server's wording", () => {
     expect(CONTACT_IDENTITY_MESSAGE).toBe("Add a name, company, email, or phone number.");
+  });
+});
+
+describe("contact name length (JITM-08 §2.50)", () => {
+  // Synthetic names: a 120-character name fits, one more character does not.
+  const fits = "A".repeat(CONTACT_NAME_MAX_LENGTH);
+  const over = "B".repeat(CONTACT_NAME_MAX_LENGTH + 1);
+
+  it("caps first name, last name and company at one shared 120", () => {
+    expect(CONTACT_NAME_MAX_LENGTH).toBe(120);
+    expect(contactNamesOverLimit({ firstName: fits, lastName: fits, company: fits })).toEqual([]);
+    expect(contactNamesOverLimit({ firstName: over, lastName: over, company: over })).toEqual(["firstName", "lastName", "company"]);
+    expect(contactNamesOverLimit({ company: over })).toEqual(["company"]);
+  });
+
+  it("counts the name without the spaces around it", () => {
+    expect(contactNamesOverLimit({ firstName: `  ${fits}  ` })).toEqual([]);
+    expect(contactNamesOverLimit({ lastName: ` ${over} ` })).toEqual(["lastName"]);
+    expect(contactNamesOverLimit({ firstName: null, lastName: undefined, company: "" })).toEqual([]);
+  });
+
+  it("keeps a longer name saved before the cap while it is unchanged, and caps any change to it", () => {
+    const saved = { firstName: over, lastName: null, company: `${over} Holdings` };
+    expect(contactNamesOverLimit({ firstName: over, lastName: "Lee", company: `${over} Holdings` }, saved)).toEqual([]);
+    expect(contactNamesOverLimit({ firstName: ` ${over} `, company: `${over} Holdings` }, saved)).toEqual([]);
+    expect(contactNamesOverLimit({ firstName: `${over}C`, company: `${over} Holdings` }, saved)).toEqual(["firstName"]);
+    expect(contactNamesOverLimit({ firstName: fits, company: fits }, saved)).toEqual([]);
+    // A saved long name does not let another field take it.
+    expect(contactNamesOverLimit({ firstName: over, lastName: over, company: `${over} Holdings` }, saved)).toEqual(["lastName"]);
+  });
+
+  it("reads the names a contact form sends", () => {
+    const data = new FormData();
+    data.append("firstName", "Avery"); data.append("company", "Fictional Plumbing"); data.append("emailValue", "avery@example.test");
+    expect(contactNamesOf(data)).toEqual({ firstName: "Avery", lastName: null, company: "Fictional Plumbing" });
+  });
+
+  it("says which name to shorten and to how many characters", () => {
+    expect(contactNameTooLongMessage("firstName")).toBe("Shorten the first name to 120 characters or fewer.");
+    expect(contactNameTooLongMessage("lastName")).toBe("Shorten the last name to 120 characters or fewer.");
+    expect(contactNameTooLongMessage("company")).toBe("Shorten the company name to 120 characters or fewer.");
+    expect(importNameTooLongMessage("company")).toBe("The company name is longer than 120 characters. Shorten it in the file, then import this row again.");
   });
 });
 

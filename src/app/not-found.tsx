@@ -10,6 +10,6 @@ export default function NotFound() {
     <span className="recovery-symbol"><AppIcon name="arrowLeft" /></span>
     <h1>Page not found</h1>
     <p>This link may have changed, or the item is no longer available.</p>
-    <div className="page-actions"><Link className="button primary" href="/">Go to home</Link><Link className="button" href="/contact">Contact support</Link></div>
+    <div className="page-actions"><Link className="button primary" href="/">Go to home</Link><Link className="recovery-link" href="/contact">Contact support</Link></div>
   </div></section>;
 }

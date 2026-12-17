@@ -6,10 +6,9 @@ import { VoiceNoteButton } from "@/components/VoiceNoteButton";
 import { saveContactFormAction, type ContactFormState } from "@/lib/contact-actions";
 import { UNCONFIRMED_SAVE, isNavigationSignal } from "@/lib/unconfirmed-save";
 import { customFieldPlaceholder } from "@/lib/contact-custom-fields";
-import { CONTACT_IDENTITY_MESSAGE, EMAIL_TYPE_MESSAGE, hasContactIdentity } from "@/lib/field-validation";
+import { CONTACT_IDENTITY_MESSAGE, EMAIL_TYPE_MESSAGE, contactNameTooLongMessage, contactNamesOf, contactNamesOverLimit, hasContactIdentity } from "@/lib/field-validation";
 import { FieldError, FieldErrorScope, useFieldValidation } from "@/components/FieldError";
 import { FormGuard } from "@/components/FormGuard";
-import { FormSubmitButton } from "@/components/FormSubmitButton";
 import { SaveBar } from "@/components/SaveBar";
 import { WhenField } from "@/components/WhenPicker";
 
@@ -106,8 +105,14 @@ export function ContactForm({
   }, {});
   const formRef = useRef<HTMLFormElement>(null);
   const errorRef = useRef<HTMLParagraphElement>(null);
-  // The server's rule, checked before sending: at least a name, company, email or phone (the server still checks).
-  const { validate, scope } = useFieldValidation(formRef, { check: (form): Record<string, string> => hasContactIdentity(new FormData(form)) ? {} : { firstName: CONTACT_IDENTITY_MESSAGE } });
+  // The server's rules, checked before sending (the server still checks): at least a name, company, email or phone, and
+  // names of 120 characters or fewer. On an edit, a longer name saved before the cap passes while unchanged (JITM-08 §2.50).
+  const { validate, scope } = useFieldValidation(formRef, { check: (form): Record<string, string> => {
+    const data = new FormData(form);
+    const found: Record<string, string> = hasContactIdentity(data) ? {} : { firstName: CONTACT_IDENTITY_MESSAGE };
+    for (const field of contactNamesOverLimit(contactNamesOf(data), mode === "edit" ? contact : undefined)) found[field] ??= contactNameTooLongMessage(field);
+    return found;
+  } });
   useEffect(() => {
     if (!result.error) return;
     // Focus the control the error belongs to (opening its disclosure), otherwise the message.
@@ -178,11 +183,11 @@ export function ContactForm({
   return (
     <form ref={formRef} action={formAction} onSubmit={validate} onReset={(event) => event.preventDefault()} aria-describedby={result.error ? "contact-save-error" : undefined} className="contact-editor" onFocusCapture={(event) => {
       const control = event.target;
-      if (!(control instanceof HTMLElement) || control.closest(".sticky-form-actions")) return;
+      if (!(control instanceof HTMLElement) || control.closest(".save-bar")) return;
       // Pointer-focused buttons and disclosures must stay put until activation.
       if (!control.matches(":focus-visible")) return;
       const bounds = control.getBoundingClientRect();
-      const overlays = document.querySelectorAll(".sticky-form-actions, .mobile-nav, .mobile-app-header");
+      const overlays = document.querySelectorAll(".save-bar, .mobile-nav, .mobile-app-header");
       const obscured = Array.from(overlays).some((overlay) => {
         const rect = overlay.getBoundingClientRect();
         return rect.width > 0 && rect.height > 0 && bounds.left < rect.right && bounds.right > rect.left && bounds.top < rect.bottom && bounds.bottom > rect.top;
@@ -198,37 +203,31 @@ export function ContactForm({
       {contact?.id && revision && <input type="hidden" name="revision" value={revision} />}
 
       <section className="card contact-editor-section contact-quick-form">
-        <div className="card-header"><div><h2>{mode === "create" ? "Add a person" : "Contact details"}</h2><p>{mode === "create" ? "Add a phone or email to prepare messages." : "Enter at least a name, company, email, or phone number."}</p></div></div>
+        {mode === "edit" && <div className="card-header"><div><h2>Contact details</h2><p>Enter at least a name, company, email, or phone number.</p></div></div>}
         {mode === "create" ? <>
           {/* The either-or group says its own rule once, so its fields carry no "optional" (JITM-08 §2.27). */}
           <fieldset className="contact-identity">
             <legend className="form-required-note">Add at least one: name, company, phone or email.</legend>
             <div className="form-grid">
               <div className="field"><label htmlFor="firstName">First name</label><input id="firstName" name="firstName" autoComplete="given-name" defaultValue={contact?.firstName ?? ""} autoFocus {...invalid("firstName")} /><FieldError name="firstName" /></div>
-              <div className="field"><label htmlFor="lastName">Last name</label><input id="lastName" name="lastName" autoComplete="family-name" defaultValue={contact?.lastName ?? ""} /></div>
-              <div className="field full"><label htmlFor="company">Company</label><input id="company" name="company" autoComplete="organization" defaultValue={contact?.company ?? ""} /></div>
+              <div className="field"><label htmlFor="lastName">Last name</label><input id="lastName" name="lastName" autoComplete="family-name" defaultValue={contact?.lastName ?? ""} {...invalid("lastName")} /><FieldError name="lastName" /></div>
               {/* Each add-another control sits under the fields it extends (JITM-08 §2.27). */}
               <div className="field-collection">
                 <input type="hidden" name="phonePrimaryIndex" value="0" />
                 {phones.map((item, index) => <div className="field" key={`quick-phone-${index}`}><label htmlFor={`quick-phone-${index}`}>{index ? `Phone ${index + 1}` : "Phone"}</label><input id={`quick-phone-${index}`} name="phoneValue" type="tel" inputMode="tel" autoComplete={index ? "off" : "tel"} value={item.value} onChange={(event) => setPhones((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, value: event.target.value } : row))} placeholder="(555) 555-0123" {...invalid(`phoneValue:${index}`)} /><input type="hidden" name="phoneLabel" value={index ? item.label || "Other" : "Mobile"} />{index > 0 && <button className="text-button" type="button" onClick={() => removePhone(index)}>Remove</button>}</div>)}
-                <button className="button small" type="button" onClick={() => { setPhones((current) => [...current, { value: "", label: "Other" }]); setFocusId(`quick-phone-${phones.length}`); }}>+ Add phone</button>
+                <button className="text-button" type="button" onClick={() => { setPhones((current) => [...current, { value: "", label: "Other" }]); setFocusId(`quick-phone-${phones.length}`); }}>Add another phone</button>
               </div>
               <div className="field-collection">
                 <input type="hidden" name="emailPrimaryIndex" value="0" />
                 {emails.map((item, index) => <div className="field" key={`quick-email-${index}`}><label htmlFor={`quick-email-${index}`}>{index ? `Email ${index + 1}` : "Email"}</label><input id={`quick-email-${index}`} name="emailValue" type="email" inputMode="email" autoComplete={index ? "off" : "email"} value={item.value} onChange={(event) => setEmails((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, value: event.target.value } : row))} {...invalid(`emailValue:${index}`)} /><FieldError name={`quick-email-${index}`} messages={{ typeMismatch: EMAIL_TYPE_MESSAGE }} /><input type="hidden" name="emailLabel" value={item.label || "Email"} />{index > 0 && <button className="text-button" type="button" onClick={() => removeEmail(index)}>Remove</button>}</div>)}
-                <button className="button small" type="button" onClick={() => { setEmails((current) => [...current, { value: "", label: "Other" }]); setFocusId(`quick-email-${emails.length}`); }}>+ Add email</button>
+                <button className="text-button" type="button" onClick={() => { setEmails((current) => [...current, { value: "", label: "Other" }]); setFocusId(`quick-email-${emails.length}`); }}>Add another email</button>
               </div>
             </div>
           </fieldset>
-          <div className="form-grid">
-            {groups.length > 0 && <label className="field"><span>Tag <small>optional</small></span><select name="groupIds" defaultValue=""><option value="">No tag yet</option>{groups.filter((group) => group.isActive).map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}</select></label>}
-            {/* Dictate and its note sit under the field, so the label keeps its line on a phone. */}
-            <div className="field full"><label htmlFor="publicNotes">Message context <small>optional · may appear in prepared messages</small></label><textarea id="publicNotes" name="publicNotes" defaultValue={contact?.publicNotes ?? ""} placeholder="Job, estimate, how you met, or anything worth remembering" /><VoiceNoteButton targetId="publicNotes" /></div>
-          </div>
         </> : <div className="form-grid">
           <div className="field"><label htmlFor="firstName">First name</label><input id="firstName" name="firstName" autoComplete="given-name" defaultValue={contact?.firstName ?? ""} autoFocus {...invalid("firstName")} /><FieldError name="firstName" /></div>
-          <div className="field"><label htmlFor="lastName">Last name <small>optional</small></label><input id="lastName" name="lastName" autoComplete="family-name" defaultValue={contact?.lastName ?? ""} /></div>
-          <div className="field full"><label htmlFor="company">Company <small>optional</small></label><input id="company" name="company" defaultValue={contact?.company ?? ""} /></div>
+          <div className="field"><label htmlFor="lastName">Last name <small>optional</small></label><input id="lastName" name="lastName" autoComplete="family-name" defaultValue={contact?.lastName ?? ""} {...invalid("lastName")} /><FieldError name="lastName" /></div>
+          <div className="field full"><label htmlFor="company">Company <small>optional</small></label><input id="company" name="company" defaultValue={contact?.company ?? ""} {...invalid("company")} /><FieldError name="company" /></div>
         </div>}
       </section>
 
@@ -274,7 +273,16 @@ export function ContactForm({
         </div>
       </section>}
 
-      <details className="contact-more-details"><summary>{mode === "create" ? "More details" : "Addresses, tags, and notes"}</summary>
+      {/* A new person starts with who they are and how to reach them; the rest waits here, open when Quick Add already filled it in. */}
+      <details className="contact-more-details" open={mode === "create" && Boolean(contact?.publicNotes) || undefined}><summary>{mode === "create" ? "More details" : "Addresses, tags, and notes"}</summary>
+      {mode === "create" && <section className="card contact-editor-section">
+          <div className="form-grid">
+              <div className="field full"><label htmlFor="company">Company</label><input id="company" name="company" autoComplete="organization" defaultValue={contact?.company ?? ""} {...invalid("company")} /><FieldError name="company" /></div>
+            {groups.length > 0 && <label className="field"><span>Tag <small>optional</small></span><select name="groupIds" defaultValue=""><option value="">No tag yet</option>{groups.filter((group) => group.isActive).map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}</select></label>}
+            {/* Dictate and its note sit under the field, so the label keeps its line on a phone. */}
+            <div className="field full"><label htmlFor="publicNotes">Message context <small>optional · may appear in prepared messages</small></label><textarea id="publicNotes" name="publicNotes" defaultValue={contact?.publicNotes ?? ""} placeholder="Job, estimate, how you met, or anything worth remembering" /><VoiceNoteButton targetId="publicNotes" /></div>
+          </div>
+      </section>}
       <section className="card contact-editor-section">
         <div className="card-header"><div><h2>Addresses</h2><p>Optional. Save an address for visits, deliveries, or prepared messages.</p></div><button type="button" className="button small" onClick={() => setAddresses((current) => [...current, { label: "", street1: "", street2: "", city: "", state: "", postalCode: "", country: "" }])}>+ Add address</button></div>
         <div className="repeatable-list">
@@ -332,10 +340,7 @@ export function ContactForm({
       </section>
       </details>
 
-      {mode === "create" ? <SaveBar cancelHref={returnTo || "/contacts"} saveLabel={scheduleFollowUp ? "Save & schedule follow-up" : "Save contact"} /> : <div className="sticky-form-actions">
-        <Link className="button" href={returnTo || (contact?.id ? `/contacts/${contact.id}` : "/contacts")}>Cancel</Link>
-        <FormSubmitButton label="Update contact" pendingLabel="Saving contact…" />
-      </div>}
+      {mode === "create" ? <SaveBar cancelHref={returnTo || "/contacts"} saveLabel={scheduleFollowUp ? "Save & schedule follow-up" : "Save contact"} /> : <SaveBar cancelHref={returnTo || (contact?.id ? `/contacts/${contact.id}` : "/contacts")} saveLabel="Update contact" label="Update contact" pendingLabel="Saving contact…" />}
       </FieldErrorScope>
     </form>
   );

@@ -631,6 +631,24 @@ Question 4 of the same review needed no new decision: the Mix filter's first opt
 - **Merge authority:** none from this record. The coordinator files one independent check, because `src/proxy.ts` changes which paths are public (Ship-fast item 4), and then the landing under JITM-16 §2.5. It covers no deploy; any deploy stays Kevin's.
 - **Applied in:** JITM-03 §5 and §6 (1.0.3); the drift baseline (M-02, M-03).
 
+## D132 — The nine UX laws, applied to every customer screen (2026-12-13)
+
+- **Question and context:** Kevin asked for an audit of every screen against nine UX laws (Jakob, Hick, Fitts, Von Restorff, Doherty, Miller, goal-gradient, aesthetic-usability and peak-end), as a table with the fix and its effort for each finding. The [audit table](../design/NINE_LAWS_AUDIT_2026-12-13.md) has 43 rows. It marks the rows that change a recorded rule.
+- **Kevin's words:** "Yes, please apply them. and get them deployed" — 2026-12-13, his own message in Claude Code session 9b92b8bf, answering that table. Before it he had written: "I'll pick the fixes. Make them one screen at a time and show me each screen before you move to the next."
+- **What kind of answer it is:** a yes to the whole table, including the rows marked as rule changes. Row 38 (staff screens) recommends no change, so nothing changes there. Reading it as approval to merge and deploy this work is the agent's reading of "get them deployed".
+- **Decision:** one main action per screen, in violet, with no other violet fill; on phones it is full width and near the thumb; at most five fields at a time; a progress bar on short flows; grey placeholder rows instead of blank screens; one type scale, one spacing scale and one phone gutter; and an ending that says what the person got.
+- **Kept on purpose:** private pages stay masked until the account is confirmed (JITM-08 §2.44). The return from another app shows the page's title, the navigation's shape and grey rows instead of a blank card, and no private content (row 13).
+- **Merge and deploy authority:** this record covers the pull request for these rows and one production release through WF-06. It covers no later change.
+- **Applied in:** JITM-03 §2.11 and §2.15; JITM-05 §2.17; JITM-06 §2.8, §2.10, §2.32 and §3; JITM-07 §2.8, §2.18, §2.20 and §2.21; JITM-08 §2.1, §2.3, §2.20, §2.23, §2.26, §2.29, §2.32 and new §2.51–§2.54; JITM-09 §2.6, §2.7, §2.9, §2.20, §2.22, §2.26, §2.52 and §2.62. Product and rules change together (WF-08 step 6).
+
+## D133 — The full privacy screen stays when the network drops (2026-11-10, recorded 2026-12-13)
+
+- **Question and context:** A-18 asked what a signed-in page shows when the connection drops. On 2026-11-08 Kevin chose to keep the loaded content readable. The independent review disagreed, and the question went back to him with a recommendation to keep the full screen.
+- **Kevin's words:** "go with your recommendation on UXA-18B" — 2026-11-10, about 01:03 UTC, in Claude Code session a1d8727b. It is recorded as OWNER WORD `note_a558d30196ca1e14` and on job_88f49ed6aaaf.
+- **Decision:** the privacy screen covers the whole page on network loss and says the connection is the reason. It replaces the 2026-11-08 answer quoted in the [audit record](../design/UX_AUDIT_2026-11-08.md), which keeps its text as history. UXA-18B is cancelled.
+- **Why it is recorded late:** the decision was in the coordination records only, so JITM-08 §2.44 still stated the earlier answer. A release review found the difference on 2026-12-13.
+- **Applied in:** JITM-08 §2.44 and §6; the drift baseline (A-18). No product change: the app already works this way.
+
 ## Still open
 
 The standards' §6 sections list the remaining open questions and known deviations. The second packet's product changes are tasks in the audit's [follow-up backlog](../STANDARDS_AUDIT_2026-09-28.md#8-follow-up-backlog).
