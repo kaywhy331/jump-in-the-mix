@@ -6,6 +6,8 @@ import { prisma } from "../src/lib/prisma";
 import { ROUTE_FOCUS_ATTRIBUTE } from "../src/lib/focus-visibility";
 import { axeInPage } from "./axe-in-page";
 import { applyRenderedTheme } from "./theme-fixture";
+import { openMixes } from "./journey-panes";
+import { addSheet } from "./mix-panes";
 
 // JITM-UXB-03 (design audit E-08, E-09, E-17, A-13, A-20): the signed-in app works by keyboard, screen reader and touch
 // as the public site does. Skip link and focus after a page change: JITM-10 §2.9 and §2.23. A disabled action's visible
@@ -150,12 +152,12 @@ test("after a page change in the app, focus moves to the new page's H1 without s
   await expectHeadingFocused(page, "Mixes by pointer");
   expect(await scrollTop(page)).toBe(0);
 
-  // Journey keeps its H1 in the people pane, which a phone hides behind the map: focus falls back to the workspace main.
+  // Journey opens on People on a phone, the pane that holds its H1 (JITM-07 §2.20).
   if (phone) {
     await open(page, "/more");
     await page.locator("#workspace-main").getByRole("link", { name: /^Journey/ }).click();
     await expect(page).toHaveURL(/\/journey$/);
-    await expect(page.locator("main#workspace-main"), "Journey on a phone: the workspace main has focus").toBeFocused();
+    await expectHeadingFocused(page, "Journey on a phone");
     await page.keyboard.press("Tab");
     expect(await page.evaluate(() => Boolean(document.activeElement?.closest("#workspace-main"))), "the next Tab starts in Journey").toBe(true);
   }
@@ -287,6 +289,7 @@ test("the built app's stylesheets gate hover and keep press states, and a hoveri
   expect(await lookOf(page, BEAT_OPTIONS), "Beat options hovered by a mouse").not.toBe(restingOptions);
   await page.setViewportSize({ width: 768, height: 1024 });
   await open(page, "/journey");
+  await openMixes(page);
   await page.mouse.move(0, 0);
   const resting = await lookOf(page, ZOOM_IN);
   await page.locator(ZOOM_IN).hover();
@@ -318,10 +321,12 @@ test("on a touch screen a tap leaves no hover look, and the N badge is hidden at
   const tablet = await touchScreen(browser, baseURL, { width: 768, height: 1024 });
   try {
     await open(tablet.page, "/journey");
+    await openMixes(tablet.page);
     const resting = await lookOf(tablet.page, ZOOM_IN);
     await tablet.page.getByRole("button", { name: "Zoom in", exact: true }).tap();
     await holdHover(tablet.page, ZOOM_IN);
-    expect(await lookOf(tablet.page, ZOOM_IN), "a tapped Zoom in keeps its resting look").toBe(resting);
+    // The pressed look eases back as the finger lifts.
+    await expect.poll(() => lookOf(tablet.page, ZOOM_IN), "a tapped Zoom in returns to its resting look").toBe(resting);
   } finally { await tablet.context.close(); }
 
   // The compact rail on a touch tablet (A-13), the full rail on a large touch screen and a sideways phone.
@@ -411,7 +416,7 @@ test("the focus move after a page change changes nothing the page shows or does:
     // The Mega-Mix setup (the E-179 case): its H1 is visually hidden, and Review my setup opens the review step.
     await open(page, "/mixes");
     mark = await markDocument(page);
-    await page.getByRole("link", { name: "Choose a complete Mega-Mix", exact: true }).click();
+    await (await addSheet(page)).getByRole("link", { name: "Choose a complete Mega-Mix", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Contractor Mega-Mix", exact: true })).toBeVisible();
     await expectArrivalChangesNothing(page, "Mega-Mix setup", mark);
     await expect(page.getByRole("heading", { name: "Mega-Mixes", level: 1 }), "Mega-Mix setup: its hidden H1 has focus").toBeFocused();
@@ -485,7 +490,7 @@ const focusedElement = (page: Page) => page.evaluateHandle(() => document.active
 test("a page that opens and focuses what a link targets keeps that focus after the page change: Help's support form (F2)", async ({ page }) => {
   await open(page, "/account/tickets");
   const mark = await markDocument(page);
-  const link = page.getByRole("link", { name: "New conversation", exact: true });
+  const link = page.getByRole("link", { name: "Ask for help", exact: true });
   // The target comes from the link itself: its URL fragment names the element the new page opens.
   const fragment = decodeURIComponent(new URL((await link.getAttribute("href")) ?? "", page.url()).hash.slice(1));
   expect(fragment, "the link targets part of the new page").not.toBe("");

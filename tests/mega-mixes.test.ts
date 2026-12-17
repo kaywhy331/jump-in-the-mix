@@ -125,3 +125,82 @@ describe("the Mega-Mix suggested after the one-person start", () => {
     expect(suggestedMegaMix("Real estate")).toBe("real-estate");
   });
 });
+
+
+describe("built-in call talk tracks", () => {
+  const calls = MEGA_MIXES.flatMap(mix => mix.nodes.flatMap(node => node.steps.filter(step => step.channel === "PHONE_CALL").map(step => ({ id: `${mix.id}/${node.key}/${step.name}`, script: step.script! }))));
+  it("covers the complete call inventory, including inherited calls", () => {
+    expect(calls).toHaveLength(43);
+    expect(new Set(calls.map(call => call.id)).size).toBe(calls.length);
+  });
+  it.each(calls)("$id gives the owner a complete spoken conversation", ({ script }) => {
+
+    const lines = script.trim().split("\n");
+    const words = script.trim().split(/\s+/u);
+    expect(words.length).toBeGreaterThanOrEqual(40);
+    expect(words.length).toBeLessThanOrEqual(70);
+    // JITM-04 §2.22: private coaching wraps the owner's spoken wording.
+    expect(lines[0]).toBe("Say hello and check it's a good time to talk");
+    expect(lines.at(-1)).toBe("Agree the next step before you hang up");
+    expect(lines[1]).toMatch(/^Hi, I[’']m /u);
+    const questions = lines.slice(2, -2);
+    expect(questions.length).toBeGreaterThanOrEqual(2);
+    expect(questions.length).toBeLessThanOrEqual(3);
+    for (const question of questions) expect(question).toMatch(/^[^?]+\?$/u);
+    expect(script.match(/\?/gu)).toHaveLength(questions.length);
+    expect(lines.at(-2)).toMatch(/^(Thanks|I’ll|Let’s) .+\.$/u);
+    expect(script).not.toMatch(/\b(snooze|record|choose|mark done|reminder|workflow)\b/iu);
+    // The original call notes contain no merge fields; keep that contract.
+    expect(script.match(/\{\{[^}]+\}\}/gu) ?? []).toEqual([]);
+  });
+});
+
+describe("next-step hints preserve saved decisions", () => {
+  const choices = [
+    ["contractor", "later", "Ready to discuss the project", "inquiry"],
+    ["contractor", "later", "Estimate sent; ready to revisit", "estimate"],
+    ["contractor", "later", "Booked job ready to resume", "booked"],
+    ["real-estate", "later", "Ready to talk about buying", "buyer-consult"],
+    ["real-estate", "later", "Ready to talk about selling", "listing-consult"],
+    ["consultant", "later", "Ready to resume", "discovery"],
+    ["photographer", "later", "Ready to resume", "discovery"],
+    ["recruiter", "candidate-later", "Ready to reconnect", "candidate"],
+    ["recruiter", "client-later", "Ready to reconnect", "client"],
+    ["real-estate", "listing-consult", "Listing agreed", "listed"]
+  ];
+  it.each(choices)("%s/%s keeps the legacy %s decision reaching %s", (id, source, legacy, target) => {
+    const current = MEGA_MIXES.find(mix => mix.id === id)!;
+    const saved = structuredClone(current);
+    // Model the original persisted configuration, not a migration of that data.
+    const savedPath = saved.nodes.find(node => node.key === source)!.paths.find(path => path.to === target)!;
+    savedPath.label = legacy;
+    const before = definition(saved), after = definition(current);
+    const withoutCopy = (graph: WorkflowDefinition) => graph.rules.map(rule => ({ ...rule, routes: rule.routes.map(({ label: _label, outcome: _outcome, ...route }) => route) }));
+    expect(withoutCopy(after)).toEqual(withoutCopy(before));
+    for (const graph of [before, after]) {
+      const rule = graph.rules.find(item => item.source.mixId === source)!;
+      const route = rule.routes.find(item => item.target?.mixId === target)!;
+      expect(new Set(rule.routes.map(item => item.outcome)).size).toBe(rule.routes.length);
+      expect(route.outcome).toBe(route.label);
+      const start = new Date("2026-09-22T10:00:00Z");
+      const state = startWorkflow(graph, { mixId: source, stepId: null }, start.toISOString());
+      observeWorkflow(state, state.visits.map(visit => ({ visitId: visit.id, status: "DONE", outcome: "completed", completedAt: start.toISOString() })));
+      const now = new Date(start.getTime() + 11_000);
+      advanceWorkflow(state, graph, { now, admittedAt: start });
+      recordWorkflowDecision(state, graph, state.evaluations[0].id, route.outcome, now.toISOString());
+      advanceWorkflow(state, graph, { now, admittedAt: start });
+      expect(state.runs.map(run => run.mixId)).toEqual([source, target]);
+    }
+  });
+  it.each(choices)("%s/%s keeps the hint on %s", (id, source, legacy, target) => {
+    const path = MEGA_MIXES.find(mix => mix.id === id)!.nodes.find(node => node.key === source)!.paths.find(path => path.to === target)!;
+    expect(path.label).toBe(`${legacy} — ${legacy === "Listing agreed" ? "agreement signed" : "at the agreed time"}`);
+  });
+});
+
+it("keeps the service-specific completion milestone in the call wording", () => {
+  for (const [id, milestone] of [["consultant", "Delivery complete"], ["photographer", "Shoot completed"]]) {
+    const call = MEGA_MIXES.find(mix => mix.id === id)!.nodes.find(node => node.key === "delivery")!.steps.find(step => step.channel === "PHONE_CALL")!;
+    expect(call.script).toContain(milestone);
+  }
+});

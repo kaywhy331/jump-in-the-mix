@@ -102,7 +102,7 @@ describe("public access wording", () => {
     expect(read("src/components/DemoNote.tsx")).toContain('href="/faq#demo"');
     expect(read("src/components/PublicLanding.tsx")).toContain("We invite people in small groups, so we can’t promise a date. A member can also invite you directly.");
     expect(read("src/app/faq/page.tsx")).toContain("Accounts are by invitation. A member can invite you: each member has three personal invitations to share by text or email. Or join the waitlist: we email invitations from it in small groups as space opens, so we can’t promise a date.");
-    expect(read("src/app/waitlist/page.tsx")).toContain("We email invitations in small groups as space opens. We can’t promise a date.");
+    expect(read("src/components/WaitlistForm.tsx")).toContain("We email invitations in small groups as space opens. We can’t promise a date.");
     expect(read("src/app/register/page.tsx")).toContain("Accounts are by invitation. Each member has three invitations to share with contacts by text or email");
     expect(read("src/lib/waitlist-actions.ts")).toContain("we’ll email your invitation as space opens. We can’t promise a date.");
   });

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AppIcon } from "@/components/AppIcon";
+import { ResultCard, type ResultItem } from "@/components/ResultCard";
 import { useQuickAddShortcut } from "@/components/Appearance";
 import { VoiceNoteButton } from "@/components/VoiceNoteButton";
 import { useConfirmDialog } from "@/components/useConfirmDialog";
@@ -25,7 +26,7 @@ function requestQuickAdd() {
 export function QuickAddButton({ mobile = false }: { mobile?: boolean }) {
   // The hint disappears with the shortcut so the button never advertises a key that does nothing.
   const shortcut = useQuickAddShortcut();
-  return <button type="button" className={mobile ? "nav-link nav-quick-add" : "button primary global-quick-add"} onClick={requestQuickAdd} aria-label="Quick Add" aria-keyshortcuts={shortcut ? "N" : undefined}>
+  return <button type="button" className={mobile ? "nav-link nav-quick-add" : "button global-quick-add"} onClick={requestQuickAdd} aria-label="Quick Add" aria-keyshortcuts={shortcut ? "N" : undefined}>
     <AppIcon name="plus" /> <span>Quick Add</span>{!mobile && shortcut && <kbd aria-hidden="true">N</kbd>}
   </button>;
 }
@@ -41,6 +42,7 @@ export function QuickAddDialog({ timezone, locale = "en-US" }: { timezone: strin
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const reviewRef = useRef<HTMLElement>(null);
+  const savedRef = useRef<HTMLHeadingElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
   const requestId = useRef("");
   const saveController = useRef<AbortController | null>(null);
@@ -57,12 +59,13 @@ export function QuickAddDialog({ timezone, locale = "en-US" }: { timezone: strin
   const [allowDuplicate, setAllowDuplicate] = useState(false);
   const [recoveryReceipt, setRecoveryReceipt] = useState<QuickCaptureReceipt | null>(null);
   const [receipt, setReceipt] = useState<QuickCaptureReceipt | null>(null);
+  const [saved, setSaved] = useState<{ name: string; items: ResultItem[] }>({ name: "", items: [] });
   // The New contacts setting (JITM-09 §2.78): with a chosen Mix or "ask each time", a new person's review offers a Mix.
   const [placement, setPlacement] = useState<{ placement: "NONE" | "MIX" | "ASK"; mixId: string | null; mixes: Array<{ id: string; name: string }>; stageMix?: { stage: string; id: string; name: string } | null } | null>(null);
   const [mixChoice, setMixChoice] = useState("");
   const shortcutEnabled = useQuickAddShortcut();
 
-  useEffect(() => { if (dialogRef.current?.open) { dialogRef.current.scrollTop = 0; (preview || receipt ? reviewRef.current : inputRef.current)?.focus({ preventScroll: true }); } }, [Boolean(preview), Boolean(receipt)]);
+  useEffect(() => { if (dialogRef.current?.open) { dialogRef.current.scrollTop = 0; (receipt ? savedRef.current : preview ? reviewRef.current : inputRef.current)?.focus({ preventScroll: true }); } }, [Boolean(preview), Boolean(receipt)]);
   useEffect(() => { if (error) errorRef.current?.focus(); }, [error]);
   useEffect(() => {
     if (!preview || person || !search.trim()) { setContacts([]); setSearching(false); return; }
@@ -150,6 +153,12 @@ export function QuickAddDialog({ timezone, locale = "en-US" }: { timezone: strin
         setError(response.status >= 500 ? uncertain : result.error || "Your capture could not be saved. Review the details and try again.");
         return;
       }
+      const { event, followUp } = preview, way = { PHONE_CALL: "Call", VOICEMAIL: "Voicemail", SMS: "Text", EMAIL: "Email", WHATSAPP: "WhatsApp" }[followUp.channel] ?? "Follow-up";
+      setSaved({ name: person?.displayName || preview.name.trim() || "Your capture", items: [
+        ...(result.receipt.jumpId ? [{ id: "follow-up", icon: ["Call", "Voicemail"].includes(way) ? "phone" as const : way === "Email" ? "email" as const : "message" as const, title: `${way}: ${followUp.reason}`, detail: localDateTimeLabel(followUp.date, followUp.time, locale, new Date(), timezone) }] : []),
+        ...(result.receipt.eventId ? [{ id: "event", icon: "calendar" as const, title: event.title, detail: localDateTimeLabel(event.date, event.time, locale, new Date(), timezone) }] : []),
+        ...(result.receipt.noteId ? [{ id: "note", icon: "edit" as const, title: "Private note" }] : [])
+      ] });
       setReceipt(result.receipt); setPreview(null); router.refresh();
     } catch { setError(uncertain); }
     finally { window.clearTimeout(timeout); saveController.current = null; setSaving(false); }
@@ -168,7 +177,13 @@ export function QuickAddDialog({ timezone, locale = "en-US" }: { timezone: strin
       <VoiceNoteButton targetId="quick-add-capture" label="Speak" />{empty && <small id="quick-add-continue-reason" className="muted-copy">Type or speak something to continue.</small>}<button className="button primary quick-add-review" type="submit" disabled={empty} aria-describedby={empty ? "quick-add-continue-reason" : undefined}>Continue</button>
     </form>
     {error && <div ref={errorRef} tabIndex={-1} role="alert" className={`notice ${recoveryReceipt ? "info" : "error"}`}><p>{error}{recoveryReceipt && " Your later edits are still shown below. Open the saved person to continue editing."}</p>{recoveryReceipt && <Link className="button" href={`/contacts/${recoveryReceipt.contactId}`} onClick={leaveTo(`/contacts/${recoveryReceipt.contactId}`)}>Open saved person</Link>}</div>}
-    {receipt && <section className="quick-add-proposal"><strong ref={reviewRef} tabIndex={-1}>Saved together</strong><p>{[receipt.createdPerson && "Person", receipt.noteId && "private note", receipt.eventId && "event", receipt.jumpId && "follow-up"].filter(Boolean).join(", ")} saved.{receipt.mixName && ` Started ${receipt.mixName}.`}{receipt.mixKept && ` ${receipt.mixKept} was already running for them, so it didn’t start again.`}</p><div className="card-actions"><Link className="button" href={`/contacts/${receipt.contactId}`} onClick={closeDialog}>View person</Link>{receipt.jumpId && <Link className="button" href={`/jumps?jump=${receipt.jumpId}&range=all`} onClick={closeDialog}>View follow-up</Link>}<button type="button" className="button primary" onClick={closeDialog}>Done</button></div></section>}
+    {receipt && <ResultCard id="quick-add-saved" level="h3" headingRef={savedRef} title={`${saved.name} is saved`} items={[...saved.items,
+      ...(receipt.mixName ? [{ id: "mix", icon: "mixes" as const, title: `Started ${receipt.mixName}` }] : []),
+      ...(receipt.mixKept ? [{ id: "kept", icon: "mixes" as const, title: receipt.mixKept, detail: "It was already running for them, so it didn’t start again." }] : [])]}>
+      <button type="button" className="button primary" onClick={closeDialog}>Done</button>
+      {receipt.jumpId && <Link href={`/jumps?jump=${receipt.jumpId}&range=all`} onClick={closeDialog}>View follow-up</Link>}
+      <Link href={`/contacts/${receipt.contactId}`} onClick={closeDialog}>View person</Link>
+    </ResultCard>}
     {preview && event && followUp && <section className="quick-add-proposal"><blockquote className="quick-add-original">{capture}</blockquote><strong ref={reviewRef} tabIndex={-1}>Saving as</strong><p>Check each item. Times are {zoneLabel(timezone)}.</p>
       <form className="quick-capture-form" onSubmit={e => { e.preventDefault(); void save(); }} onInvalid={e => { const details = (e.target as HTMLElement).closest("details"); if (details) details.open = true; }}>
       <fieldset disabled={saving} className="quick-capture-fields">

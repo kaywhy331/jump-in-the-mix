@@ -8,11 +8,11 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: var(--space-3);
   min-height: 3.5rem;
   padding: 0.75rem 1rem;
   border: 1px solid var(--line);
-  border-radius: 0.8rem;
+  border-radius: var(--radius-control);
   background: var(--raised);
   color: var(--text);
 }
@@ -63,8 +63,18 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--space-4);
   margin-bottom: 0.75rem;
+}
+
+.trayProgress {
+  margin-bottom: var(--space-4);
+}
+
+.trayHeading > button {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
 }
 
 .trayHeading p {
@@ -75,7 +85,17 @@
 .outcomeGrid {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
+}
+
+.outcomeGrid > button {
+  flex: 1 1 8rem;
+}
+
+/* The outcome most people record is the full-width one; the rest share the row below it. */
+.outcomeGrid > :global(.primary) {
+  flex-basis: 100%;
+  min-height: 52px;
 }
 
 .detailDisclosure {
@@ -89,7 +109,7 @@
 .detailForm {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
+  gap: var(--space-3);
   margin-top: 0.75rem;
 }
 
@@ -99,7 +119,7 @@
 
 .detailForm label {
   display: grid;
-  gap: 0.3rem;
+  gap: var(--space-1);
 }
 
 .detailForm textarea {
@@ -110,7 +130,7 @@
   grid-column: 1 / -1;
   display: flex;
   justify-content: flex-end;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .error {
@@ -120,19 +140,19 @@
 
 .timeline {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .noteComposer {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.65rem;
+  gap: var(--space-2);
   align-items: end;
 }
 
 .noteComposer label {
   display: grid;
-  gap: 0.3rem;
+  gap: var(--space-1);
 }
 
 .noteComposer textarea {
@@ -151,7 +171,7 @@
   position: relative;
   display: grid;
   grid-template-columns: 0.8rem minmax(0, 1fr);
-  gap: 0.65rem;
+  gap: var(--space-2);
   padding: 0 0 1rem;
 }
 
@@ -187,9 +207,9 @@
 .timelineMeta {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem 0.75rem;
+  gap: var(--space-2) var(--space-3);
   margin-bottom: 0.25rem;
-  font-size: 0.82rem;
+  font-size: var(--type-meta);
   opacity: 0.67;
 }
 

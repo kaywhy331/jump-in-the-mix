@@ -3,7 +3,7 @@
   min-height: 3em; width: 100%; max-width: 75ch; padding: var(--space-3);
   border: 1px solid var(--field-border); border-radius: var(--radius-control);
   background: var(--surface); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere;
-  font-family: var(--font-voice); font-size: 1.125rem; line-height: 1.5;
+  font-family: var(--font-voice); font-size: var(--type-voice); line-height: 1.5;
 }
 .editor[aria-multiline="false"] { min-height: 44px; }
 .editor:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { ACCOUNT_SHIELD_CLASS, useAccountConfirmation } from "@/components/BrowserAccountBoundary";
+import { useFormHold } from "@/components/useFormHold";
 import { BEFORE_FORM_NAVIGATION } from "@/lib/form-navigation";
 import { isOwnBack } from "@/lib/back-navigation";
 
@@ -152,5 +153,6 @@ export function FormGuard({ forceDirty, guardOtherForms = false, preservedQuery,
     window.addEventListener(BEFORE_FORM_NAVIGATION, programmatic); window.addEventListener("pageshow", restored);
     return () => { holding = false; form.removeEventListener("submit", save); form.removeEventListener("submit", submit); window.removeEventListener("pageshow", restored); for (const type of actions) document.removeEventListener(type, act, true); observer.disconnect(); document.removeEventListener("submit", otherSubmit, true); document.removeEventListener("input", associated); document.removeEventListener("change", associated); form.removeEventListener("reset", reset); document.removeEventListener("click", click, true); window.removeEventListener("beforeunload", unload); navigation?.removeEventListener("navigate", navigate); window.removeEventListener(BEFORE_FORM_NAVIGATION, programmatic); };
   }, [guardOtherForms, nativeSubmit]);
-  return <span ref={marker} className="form-guard-status muted-copy" role="status">{pending || confirming ? "Saving…" : notSent ? NOT_SENT : (forceDirty ?? changed) ? "Unsaved changes. Save before leaving this page." : ""}</span>;
+  useFormHold(marker);
+  return <span ref={marker} data-form-hold className="form-guard-status muted-copy" role="status">{pending || confirming ? "Saving…" : notSent ? NOT_SENT : (forceDirty ?? changed) ? "Unsaved changes. Save before leaving this page." : ""}</span>;
 }

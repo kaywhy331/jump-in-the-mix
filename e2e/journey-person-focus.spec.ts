@@ -6,13 +6,13 @@ import { workflowJson } from "../src/lib/mix-workflow";
 import { journeyPersonFocusFixture } from "../tests/helpers/journey-person-focus-fixture";
 import { applyRenderedTheme } from "./theme-fixture";
 import { axeInPage } from "./axe-in-page";
+import { showJourneyAs } from "./journey-panes";
 
 test.skip(!/^postgres(?:ql)?:\/\/[^@]*@(?:localhost|127\.0\.0\.1):\d+\/jitm_design_/.test(process.env.DATABASE_URL ?? ""), "Requires isolated local fixtures.");
 test.use({ screenshot: "off", video: "off", trace: "off", serviceWorkers: "block" });
 let f: Awaited<ReturnType<typeof journeyPersonFocusFixture>>;
 const token = randomUUID();
 const panes = (page: Page) => page.getByRole("navigation", { name: "Journey workspace panels", exact: true });
-const view = (page: Page, name: string) => page.getByRole("group", { name: "Show the journey as" }).getByRole("button", { name, exact: true });
 const canvas = (page: Page) => page.getByRole("region", { name: /^Scrollable journey diagram/ });
 const node = (page: Page, name: string) => page.locator(`[data-workflow-node="${f.mixes[name]}"]`);
 const row = (page: Page, name: string) => page.locator(`[data-list-mix="${f.mixes[name]}"]`);
@@ -34,7 +34,7 @@ test("choosing a person marks starts and work, reveals real paths, and preserves
   await page.goto("/journey", { waitUntil: "networkidle" }); await pane(page, "People");
   const choose = page.getByRole("button", { name: "View Pia Fixture's journey", exact: true });
   if (isMobile) await choose.tap(); else { await choose.focus(); await page.keyboard.press("Enter"); }
-  await view(page, "Map").click();
+  await showJourneyAs(page, "Map");
   for (const name of ["Personal start", "Past work", "Current work", "Other work"]) await expect(node(page, name)).toHaveAttribute("data-person-here", "true");
   for (const name of ["Earlier unrelated", "Follow-up only", "Inactive start", "Foreign start"]) await expect(node(page, name)).toHaveAttribute("data-subdued", "true");
   await expect(page.locator('[data-workflow-path="taken-route"]')).toHaveAttribute("data-person-path", "true");
@@ -67,7 +67,7 @@ test("a changed account route is subdued until its matching saved map is shown",
   const rules = structuredClone(f.rules); rules[0].routes[0].target = { mixId: f.mixes["Retargeted work"], stepId: null };
   await prisma.mixWorkflow.update({ where: { workspaceId: f.workspaceId }, data: { revision: 2, configuration: workflowJson({ rules, gatedStepIds: f.saved.gatedStepIds, intentionalEnds: f.saved.intentionalEnds }) } });
   try {
-    await page.goto(`/journey?contactId=${f.contactId}&work=${f.work.id}`, { waitUntil: "networkidle" }); await pane(page, "Mixes"); await view(page, "Map").click();
+    await page.goto(`/journey?contactId=${f.contactId}&work=${f.work.id}`, { waitUntil: "networkidle" }); await pane(page, "Mixes"); await showJourneyAs(page, "Map");
     await expect(page.locator('[data-workflow-path="taken-route"]')).toHaveAttribute("data-subdued", "true");
     await page.getByLabel("Show its saved map", { exact: true }).check();
     await expect(page.locator('[data-workflow-path="taken-route"]')).toHaveAttribute("data-person-path", "true");
@@ -81,8 +81,8 @@ test("person focus stays readable in both themes and the width/text matrix", asy
   for (const theme of ["light", "dark"] as const) for (const width of [320, 390, 768, 1200, 1440]) for (const large of [false, true]) {
     await applyRenderedTheme(page, theme, { width, height: 1000 }); await pane(page, "Mixes");
     const textSize = await page.addStyleTag({ content: `html { font-size: ${large ? 200 : 100}% !important; }` });
-    for (const display of ["List", "Map"]) {
-      await view(page, display).click();
+    for (const display of ["List", "Map"] as const) {
+      await showJourneyAs(page, display);
       const selected = display === "List" ? row(page, "Personal start") : node(page, "Personal start").locator("button").first();
       const muted = display === "List" ? row(page, "Follow-up only") : node(page, "Follow-up only").locator("button").first();
       const targets = [];

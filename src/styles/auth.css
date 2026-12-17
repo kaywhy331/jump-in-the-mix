@@ -4,13 +4,13 @@
 .registration-intro { display: none; }
 .registration-mobile-brand { display: flex; }
 .registration-desktop-brand { display: none; }
-.registration-card { display: grid; gap: 22px; }
+.registration-card { display: grid; gap: var(--space-5); }
 .registration-card h1 { margin-top: 12px; line-height: 1.12; }
 .registration-card p { margin-bottom: 0; color: var(--muted); }
 .registration-card .eyebrow { margin-top: 0; color: var(--brand-dark); }
 .registration-card .form-stack > .button { width: 100%; }
 .registration-card > p a { color: var(--brand-dark); font-weight: 750; }
-.onboarding-top { flex-wrap: wrap; gap: 12px; }
+.onboarding-top { flex-wrap: wrap; gap: var(--space-3); }
 .first-win-onboarding h1 { overflow-wrap: anywhere; }
 .first-win-onboarding .onboarding-step-card { min-width: 0; }
 
@@ -18,45 +18,61 @@
   .registration-mobile-brand { display: none; }
   .registration-desktop-brand { display: block; }
   .registration-layout { grid-template-columns: minmax(0, 1fr) minmax(360px, 470px); align-items: center; gap: clamp(40px, 6vw, 88px); }
-  .registration-intro { min-width: 0; display: grid; gap: 32px; }
+  .registration-intro { min-width: 0; display: grid; gap: var(--space-6); }
   .registration-intro > .logo { justify-self: start; }
   .registration-intro h2 { margin: 10px 0 18px; font-size: clamp(2.35rem, 3.2vw, 3.2rem); line-height: 1.08; letter-spacing: -.045em; text-wrap: balance; }
   .registration-intro p { margin: 0; color: var(--muted); }
   .registration-intro .eyebrow { color: var(--brand-dark); }
-  .registration-use-cases { display: grid; gap: 24px; margin: 0; padding: 0; list-style: none; }
-  .registration-use-cases li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; align-items: start; }
-  .registration-use-cases svg { width: 44px; height: 44px; padding: 11px; border-radius: 12px; color: var(--brand-dark); background: var(--brand-soft); }
-  .registration-use-cases h3 { margin: 0 0 4px; font-size: 1rem; }
-  .registration-use-cases p { font-size: .9375rem; }
-  .registration-intro .registration-control-note { display: flex; align-items: start; gap: 10px; padding-top: 24px; border-top: 1px solid var(--line); font-size: .875rem; }
+  .registration-use-cases { display: grid; gap: var(--space-5); margin: 0; padding: 0; list-style: none; }
+  .registration-use-cases li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: var(--space-3); align-items: start; }
+  .registration-use-cases svg { width: 44px; height: 44px; padding: 11px; border-radius: var(--radius-control); color: var(--brand-dark); background: var(--brand-soft); }
+  .registration-use-cases h3 { margin: 0 0 4px; font-size: var(--type-body); }
+  .registration-use-cases p { font-size: var(--type-body); }
+  .registration-intro .registration-control-note { display: flex; align-items: start; gap: var(--space-2); padding-top: 24px; border-top: 1px solid var(--line); font-size: var(--type-support); }
   .registration-control-note svg { flex: 0 0 20px; width: 20px; height: 20px; color: var(--brand-dark); }
 }
 
-.auth-inline-actions { display: flex; justify-content: flex-end; margin-top: -4px; font-size: .85rem; }
-.auth-inline-actions a { color: var(--brand-dark); font-weight: 750; }
+.auth-inline-actions { display: flex; justify-content: flex-end; margin-top: -4px; font-size: var(--type-support); }
+.auth-inline-actions a { display: inline-flex; align-items: center; min-height: 44px; color: var(--brand-dark); font-weight: 750; }
+.auth-card > [role="progressbar"] { margin-top: var(--space-5); }
+.auth-card .verify-email-resend .text-button { min-height: 44px; }
+
+/* The waitlist's steps, and what its form becomes once the request is sent. */
+.waitlist-steps { display: grid; gap: var(--space-2); margin: var(--space-4) 0; padding: 0; list-style: none; }
+.waitlist-steps li { display: flex; align-items: flex-start; gap: var(--space-2); color: var(--muted); }
+.waitlist-steps li[aria-current], .waitlist-steps li:not([data-done]):first-child { color: var(--ink); font-weight: 600; }
+.waitlist-step-mark { display: grid; flex: 0 0 24px; place-items: center; width: 24px; height: 24px; border: 1px solid var(--line); border-radius: 50%; font-size: var(--type-meta); font-weight: 600; }
+.waitlist-steps li[data-done] .waitlist-step-mark { border-color: var(--ink); background: var(--ink); color: var(--raised); }
+.waitlist-step-mark svg { width: 14px; height: 14px; }
+.waitlist-sent > .button { width: 100%; min-height: 48px; }
+.waitlist-sent > :is(h1, h3):focus { outline: none; }
+.waitlist-resend { display: grid; gap: var(--space-2); margin-top: var(--space-4); color: var(--muted); font-size: var(--type-support); }
+.waitlist-resend p { margin: 0; }
+.waitlist-resend-actions { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); }
+.waitlist-resend-actions .text-button { width: auto; min-height: 44px; }
 .mobile-app-header { display: none; }
 .account-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start; margin-bottom: var(--space-4); }
 .account-summary-card, .account-password-card, .account-sessions-card { margin-top: 0; min-width: 0; }
 .account-definition-list { display: grid; gap: 0; margin: 0; }
-.account-definition-list > div { display: grid; grid-template-columns: minmax(115px, .38fr) minmax(0, 1fr); gap: 14px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.account-definition-list > div { display: grid; grid-template-columns: minmax(115px, .38fr) minmax(0, 1fr); gap: var(--space-3); padding: 11px 0; border-bottom: 1px solid var(--line); }
 .account-definition-list > div:last-child { border-bottom: 0; }
-.account-definition-list dt { color: var(--muted); font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+.account-definition-list dt { color: var(--muted); font-size: var(--type-meta); font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
 .account-definition-list dd { margin: 0; overflow-wrap: anywhere; font-weight: 700; text-transform: capitalize; }
-.session-list { display: grid; gap: 9px; }
-.session-row { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; gap: 11px; align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface-soft); }
-.session-row h3 { margin: 0; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: .95rem; }
-.session-row p { margin: 4px 0 2px; color: var(--muted); font-size: .82rem; }
+.session-list { display: grid; gap: var(--space-2); }
+.session-row { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; gap: var(--space-3); align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface-soft); }
+.session-row h3 { margin: 0; display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font-size: var(--type-body); }
+.session-row p { margin: 4px 0 2px; color: var(--muted); font-size: var(--type-meta); }
 .session-row small { color: var(--muted); }
-.session-device-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 13px; background: var(--brand-soft); color: var(--brand-dark); font-weight: 900; }
+.session-device-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: var(--radius-control); background: var(--brand-soft); color: var(--brand-dark); font-weight: 900; }
 .account-signout-all { margin-top: 16px; display: inline-block; }
-.account-sidebar-footer { display: grid; gap: 8px; }
-.account-sidebar-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.account-sidebar-footer { display: grid; gap: var(--space-2); }
+.account-sidebar-actions { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; }
 .account-sidebar-actions form { margin: 0; }
 .profile-menu { position: relative; width: 100%; }
 .profile-menu > summary { width: 100%; list-style: none; cursor: pointer; }
 .profile-menu > summary::-webkit-details-marker { display: none; }
-.profile-menu-panel { position: absolute; z-index: 40; left: 0; bottom: calc(100% + 8px); width: 220px; display: grid; gap: 3px; padding: 9px; border: 1px solid var(--line); border-radius: 13px; background: var(--raised); box-shadow: var(--shadow); }
-.profile-menu-panel > a, .profile-menu-panel > form > button { display: flex; width: 100%; min-height: 38px; align-items: center; padding: 8px 9px; border-radius: 8px; color: var(--muted); font-size: .85rem; font-weight: 700; }
+.profile-menu-panel { position: absolute; z-index: 40; left: 0; bottom: calc(100% + 8px); width: 220px; display: grid; gap: var(--space-1); padding: 9px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--raised); box-shadow: var(--shadow); }
+.profile-menu-panel > a, .profile-menu-panel > form > button { display: flex; width: 100%; min-height: 38px; align-items: center; padding: 8px 9px; border-radius: var(--radius-small); color: var(--muted); font-size: var(--type-support); font-weight: 700; }
 @media (hover: hover) and (pointer: fine) { .profile-menu-panel > a:hover, .profile-menu-panel > form > button:hover { background: var(--surface-soft); color: var(--ink); } }
 .mobile-profile-link { width: 44px; min-width: 44px; padding: 0; border-radius: 50%; }
 
@@ -65,56 +81,70 @@
 }
 
 @media (max-width: 900px) {
-  .mobile-app-header { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 10px 16px; background: color-mix(in srgb, var(--raised) 96%, transparent); border-bottom: 1px solid var(--line); backdrop-filter: blur(12px); }
+  .mobile-app-header { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 64px; padding: 10px 16px; background: color-mix(in srgb, var(--raised) 96%, transparent); border-bottom: 1px solid var(--line); backdrop-filter: blur(12px); }
   .mobile-app-header .button { min-height: 44px; }
   .session-row { grid-template-columns: 42px minmax(0, 1fr); align-items: start; }
   .session-row form { grid-column: 2; }
   .session-row .button { width: 100%; }
-  .account-definition-list > div { grid-template-columns: 1fr; gap: 3px; }
+  .account-definition-list > div { grid-template-columns: 1fr; gap: var(--space-1); }
   .account-sessions-card .card-header { align-items: stretch; }
   .account-sessions-card .card-header form, .account-sessions-card .card-header .button { width: 100%; }
   .account-signout-all, .account-signout-all > summary { width: 100%; }
 }
 
-.first-win-onboarding .checkbox-card > span { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.first-win-onboarding .checkbox-card > span { display: grid; gap: var(--space-1); min-width: 0; overflow-wrap: anywhere; }
 .first-win-onboarding .checkbox-card { align-items: flex-start; }
 /* Long option text wraps (above) instead of squeezing the radio or checkbox into a sliver. */
 .first-win-onboarding .checkbox-card > input { flex: none; }
 /* The one-person start on about two phone screens (D73): pairs of short fields side by side above JITM-07's 600px
    boundary, compact reasons, the note and the import behind a tap, the signature in the preview, and the pipeline as
    one link. */
-.onboarding-one-person .onboarding-step-card { display: grid; gap: 12px; }
+.onboarding-one-person .onboarding-step-card { display: grid; gap: var(--space-3); }
 .onboarding-one-person .form-grid > small { grid-column: 1 / -1; color: var(--text-2); }
 .onboarding-one-person .form-grid.onboarding-pair { align-items: end; }
 .onboarding-one-person .form-grid.onboarding-pair > .field.full { grid-column: 1 / -1; }
 @media (min-width: 601px) { .onboarding-one-person .form-grid.onboarding-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 600px) { .first-win-onboarding h1 { font-size: 1.75rem; } .onboarding-one-person .onboarding-step-card { gap: 10px; padding: 12px; } .onboarding-one-person.form-stack { gap: 12px; } }
-/* At 400px and under, the card and its sections give side padding to the fields, so a reason's whole label shows in the
-   closed drop-down at 320px (D93): "Someone who went quiet" needs 186px. */
-@media (max-width: 400px) { .first-win-onboarding.onboarding-card { padding-inline: 12px; } .onboarding-one-person .onboarding-step-card { padding-inline: 8px; } }
+/* Each step is a plain section of the one setup card, with its own heading. */
+.onboarding-one-person .onboarding-step-card { padding: 0; border: 0; border-radius: 0; }
+.onboarding-one-person .onboarding-step-card > legend { padding: 0; margin-bottom: var(--space-2); font-size: var(--type-heading); font-weight: 600; }
+.onboarding-one-person .onboarding-step-card > legend:focus { outline: none; }
+.first-win-onboarding > [role="progressbar"] { margin-bottom: var(--space-5); }
+.onboarding-pipeline { display: grid; align-content: start; gap: var(--space-4); }
+.first-win-onboarding .onboarding-back { margin-bottom: var(--space-2); border: 0; background: transparent; text-align: start; cursor: pointer; }
+/* The step's one main button, always in thumb reach: it stays at the bottom of the screen while the step scrolls. */
+.setup-action { position: sticky; bottom: var(--space-2); z-index: var(--z-popover); }
+.setup-action > .button { width: 100%; min-height: 52px; box-shadow: 0 0 0 var(--space-2) var(--raised); }
+@media (max-height: 480px) { .setup-action { position: static; } }
+/* On phones setup is the whole screen, not a card on one, so a short step still keeps its button at the bottom. */
+@media (max-width: 600px) {
+  .onboarding-shell:has(.first-win-onboarding) { display: flex; flex-direction: column; min-height: 100dvh; background: var(--raised); }
+  .onboarding-shell:has(.first-win-onboarding) > .onboarding-top { width: 100%; margin-bottom: var(--space-4); }
+  .first-win-onboarding.onboarding-card { display: flex; flex: 1; flex-direction: column; width: 100%; min-width: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
+  .first-win-onboarding > div:not([hidden], [role="progressbar"]), .first-win-onboarding > div > form { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+  .first-win-onboarding > div > form > .setup-action { margin-top: auto; padding-top: var(--space-2); }
+}
 /* The timezone on one line: its label, the city and Change. */
-.first-win-onboarding .onboarding-timezone .timezone-current { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 48px; padding-block: 2px; }
-.onboarding-timezone .timezone-current > span { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; min-width: 0; }
+.first-win-onboarding .onboarding-timezone .timezone-current { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); min-height: 48px; padding-block: 2px; }
+.onboarding-timezone .timezone-current > span { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); min-width: 0; }
 /* Every text button here is a 44px target (JITM-10 §2.1), and "optional" stays at 13px (§2.2). */
 .first-win-onboarding .text-button { min-height: 44px; }
-.onboarding-one-person .field label small, .onboarding-one-person label.field > span small { font-size: .8125rem; }
-.onboarding-way-back { margin-bottom: 8px; text-align: start; }
+.onboarding-one-person .field label small, .onboarding-one-person label.field > span small { font-size: var(--type-meta); }
 /* "Save answers and finish later" is 44px tall too, so its note wraps below it rather than beside a tall line. */
-.first-win-onboarding .skip-setup-form > span { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }
+.first-win-onboarding .skip-setup-form > span { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-2); }
 .onboarding-note-toggle { justify-self: start; }
 .onboarding-import > summary { display: flex; align-items: center; min-height: 44px; color: var(--violet-text); font-weight: 700; cursor: pointer; }
 .onboarding-import[open] > summary { margin-bottom: 8px; }
-.onboarding-alternatives { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; margin: 0; }
-.onboarding-preview h2 { margin: 0; font-size: 1.125rem; }
-.onboarding-preview h3 { margin: 4px 0 0; font-size: 1rem; }
-.onboarding-preview-when, .onboarding-preview-subject, .onboarding-preview-note, .onboarding-signature { margin: 0; color: var(--text-2); font-size: .875rem; }
-.onboarding-preview .onboarding-preview-message { margin: 4px 0 12px; font-family: var(--font-voice); font-size: 1.125rem; line-height: 1.5; white-space: pre-wrap; }
+.onboarding-alternatives { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2) var(--space-4); margin: 0; }
+.onboarding-preview h2 { margin: 0; font-size: var(--type-voice); }
+.onboarding-preview h3 { margin: 4px 0 0; font-size: var(--type-body); }
+.onboarding-preview-when, .onboarding-preview-subject, .onboarding-preview-note, .onboarding-signature { margin: 0; color: var(--text-2); font-size: var(--type-support); }
+.onboarding-preview .onboarding-preview-message { margin: 4px 0 12px; font-family: var(--font-voice); font-size: var(--type-voice); line-height: 1.5; white-space: pre-wrap; }
 .onboarding-preview-message mark { padding: 0 2px; border-radius: 4px; background: var(--violet-wash); color: var(--violet-text); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-.onboarding-signature { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }
-.onboarding-preview-later { margin: 4px 0 0; padding: 0; list-style: none; color: var(--text-2); font-size: .875rem; }
+.onboarding-signature { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-2); }
+.onboarding-preview-later { margin: 4px 0 0; padding: 0; list-style: none; color: var(--text-2); font-size: var(--type-support); }
 .onboarding-preview-later strong { color: var(--text); font-weight: 600; }
 .onboarding-preview-time { white-space: nowrap; }
 
-.password-control { display: flex; gap: 8px; align-items: center; }
+.password-control { display: flex; gap: var(--space-2); align-items: center; }
 .password-control input { min-width: 0; flex: 1; }
 .password-control button { min-width: 48px; min-height: 44px; }

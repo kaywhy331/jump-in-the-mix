@@ -60,7 +60,7 @@ test("feedback fields reflow, remain keyboard accessible, and meet automated acc
 
 test("an empty Today offers a working first-person action", async ({ page }) => {
   await page.goto("/jumps");
-  await expect(page.getByRole("heading", { name: "Nothing due right now" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Add your first person" })).toBeVisible();
   await page.getByRole("link", { name: "Add a person", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Add a contact", exact: true })).toBeVisible();
 });

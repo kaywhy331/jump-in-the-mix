@@ -157,14 +157,15 @@ test("both themes, full width matrix, short height, keyboard and enlarged text",
     await page.evaluate(theme => { localStorage.setItem("jitm-appearance", theme); document.documentElement.dataset.theme = theme; }, theme);
     for (const [width, height] of sizes) {
       await page.setViewportSize({ width, height });
-      const bar = page.locator(".mix-editor-form > .save-bar");
+      const bar = page.locator(".mix-editor-form .save-bar");
       await bar.scrollIntoViewIfNeeded();
       const metrics = await page.evaluate(() => {
-        const bar = document.querySelector(".mix-editor-form > .save-bar")!;
+        const bar = document.querySelector(".mix-editor-form .save-bar")!;
         return { overflow: document.documentElement.scrollWidth > innerWidth, position: getComputedStyle(bar).position, barHeight: bar.getBoundingClientRect().height };
       });
       expect(metrics.overflow, `${theme} ${width}x${height}`).toBe(false);
-      expect(metrics.position).toBe(width <= 900 || height <= 480 ? "static" : "sticky");
+      // Save stays in reach at every width; a short screen keeps its height for the form (JITM-07 §2.26).
+      expect(metrics.position).toBe(height <= 480 ? "static" : "sticky");
       const insertBounds = await page.getByRole("button", { name: "Insert field", exact: true }).first().boundingBox();
       expect(insertBounds!.width).toBeGreaterThanOrEqual(44); expect(insertBounds!.height).toBeGreaterThanOrEqual(44);
       await page.screenshot({ path: `${output}/${info.project.name}-${theme}-${width}x${height}.png` });

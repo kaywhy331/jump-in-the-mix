@@ -45,6 +45,8 @@ async function openToday(page: Page) {
 async function firstReview(page: Page) {
   const trigger = page.locator(DUE_CARDS).first().locator(REVIEW);
   await expect.poll(() => trigger.evaluate(element => Object.keys(element.parentElement!).some(key => key.startsWith("__reactProps")))).toBe(true);
+  // Follow-ups still being prepared by an earlier suite put a note above the list, so the button can start below the fold.
+  await trigger.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
   return trigger;
 }
 
@@ -87,7 +89,8 @@ test("Review looks pressed at once and opens its review within 300 ms while ever
   await page.setViewportSize(PHONE);
   await openToday(page);
   const trigger = await firstReview(page);
-  const resting = await trigger.evaluate(element => getComputedStyle(element).backgroundColor);
+  const look = () => trigger.evaluate(element => { const style = getComputedStyle(element); return `${style.backgroundColor} ${style.opacity} ${style.transform}`; });
+  const resting = await look();
   // From here every request waits 3 seconds, so a review that needed the server could not open in time.
   let slowed = 0;
   await page.route("**/*", async route => { slowed++; await new Promise(resolve => setTimeout(resolve, 3_000)); await route.continue().catch(() => undefined); });
@@ -96,7 +99,7 @@ test("Review looks pressed at once and opens its review within 300 ms while ever
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
     expect(await trigger.evaluate(element => element.matches(":active"))).toBe(true);
-    expect(await trigger.evaluate(element => getComputedStyle(element).backgroundColor)).not.toBe(resting);
+    expect(await look()).not.toBe(resting);
     await page.evaluate(() => {
       const card = document.querySelector('[data-today-section="overdue"] article.jump-card, [data-today-section="today"] article.jump-card')!;
       (window as unknown as { reviewOpened: Promise<number> }).reviewOpened = new Promise(resolve => {

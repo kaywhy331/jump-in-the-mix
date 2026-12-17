@@ -7,10 +7,33 @@ import { DEMO_BEATS, demoContact, demoDrafts, demoSituations } from "@/lib/demo-
 import { MARKETING_SCENARIOS } from "@/lib/marketing-scenarios";
 import { DemoPhoneQr } from "@/components/DemoPhoneQr";
 import { KeepHyphens } from "@/components/KeepHyphens";
-import { demoActionUrl, demoHandoff, demoQrPayload, isAppleMobile } from "@/lib/product-demo";
+import { DEMO_MARKER, demoActionUrl, demoHandoff, demoQrPayload, isAppleMobile } from "@/lib/product-demo";
 import styles from "./ProductDemo.module.css";
 
 type Practice = { drafts: ReturnType<typeof demoDrafts>; beat: number; view: "edit" | "returned" | "recorded"; done: number[] };
+
+// Never put an unmarked example on the clipboard. The fallback selects the same marked text.
+function CopyExample({ message }: { message: string }) {
+  const [status, setStatus] = useState<"copied" | "manual" | null>(null);
+  const manual = useRef<HTMLTextAreaElement>(null);
+  const text = `${DEMO_MARKER}\n\n${message}`;
+  useEffect(() => {
+    if (status === "manual") { manual.current?.focus(); manual.current?.select(); }
+  }, [status]);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus("copied");
+    } catch {
+      setStatus("manual");
+      manual.current?.select();
+    }
+  }
+  return <>
+    <button type="button" className="text-button" onClick={copy}>{status === "copied" ? "Example copied" : "Copy example"}</button>
+    {status === "manual" && <label className={styles.manual}>Select and copy this example<textarea ref={manual} readOnly rows={4} value={text} onFocus={event => event.currentTarget.select()} /></label>}
+  </>;
+}
 
 // Memory-only practice: no storage, account actions or delivery claims. Like a Beat in the app, the
 // action is an ordinary anchor to the visitor's own app; a click only proves a handoff was requested,
@@ -29,6 +52,7 @@ export function ProductDemo({ scenarioId, heading = "Try a 3-step Mix" }: { scen
   const initial: Practice = { drafts: demoDrafts(example), beat: 0, view: "edit", done: [] };
   const practice = practices[key] ?? initial;
   const beat = DEMO_BEATS[practice.beat];
+  const activeMessage = practice.drafts[practice.beat].message;
   const contact = demoContact(example);
   const update = (patch: Partial<Practice>) => setPractices(current => ({ ...current, [key]: { ...(current[key] ?? initial), ...patch } }));
   const edit = (patch: Partial<Practice["drafts"][number]>) => update({ drafts: practice.drafts.map((value, index) => index === practice.beat ? { ...value, ...patch } : value) });
@@ -91,11 +115,13 @@ export function ProductDemo({ scenarioId, heading = "Try a 3-step Mix" }: { scen
   const undo = () => { focusStep.current = true; update({ view: "edit", done: practice.done.filter(index => index !== practice.beat) }); };
 
   return <section className={`product-demo ${styles.demo}`} id="sample" aria-label={heading} data-marketing-scenario={selection} aria-busy={!ready}>
-    <header className={styles.header}><h2><KeepHyphens>{heading}</KeepHyphens></h2><p>Fictional contact. This page sends nothing and schedules nothing. Edits stay in this tab and clear on refresh.</p></header>
+    <header className={styles.header}><h2><KeepHyphens>{heading}</KeepHyphens></h2>
+      <div className={styles.person}><span className={styles.avatar} aria-hidden="true">{contact.initials}</span><div><strong>{example.person}</strong><p>{example.context}</p></div></div>
+      <p>Fictional contact. This page sends nothing and schedules nothing. Edits clear on refresh.</p>
+    </header>
     <label className={`field ${styles.situation}`}><span>Situation</span><select value={example.id} disabled={!ready} onChange={event => { focusStep.current = true; setSelected(event.target.value); }}>{choices.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
     <div className={styles.workspace}>
       <div className={styles.today}><span><AppIcon name="today" />Today</span><span>{practice.done.includes(0) ? "Today’s Beat done" : "1 Beat due"}</span></div>
-      <div className={styles.person}><span className={styles.avatar} aria-hidden="true">{contact.initials}</span><div><strong>{example.person}</strong><p>{example.context}</p></div></div>
       <div className={styles.mix}><AppIcon name="mixes" /><span>3 Beats in one reusable follow-up plan</span></div>
       <ol className={styles.rhythm} aria-label="Mix schedule">
         {DEMO_BEATS.map((item, index) => <li key={item.channel}><button type="button" disabled={!ready} aria-current={practice.beat === index ? "step" : undefined} onClick={() => go(practice.done.includes(index) ? "recorded" : "edit", index)} data-demo-beat={item.channel} data-due-day={item.day}>
@@ -116,7 +142,7 @@ export function ProductDemo({ scenarioId, heading = "Try a 3-step Mix" }: { scen
           {beat.channel === "email" && <label className="field"><span>Subject</span><input value={draft.subject} maxLength={200} disabled={!active || !ready || recorded} onChange={event => edit({ subject: event.target.value })} /></label>}
           <label className={styles.draft}><span className="sr-only">{beat.channel === "phone" ? "Call notes" : "Message"} to {example.person}</span><textarea ref={active ? field : undefined} value={draft.message} onChange={event => edit({ message: event.target.value })} maxLength={1500} rows={beat.channel === "email" ? 7 : 4} disabled={!active || !ready || recorded} /></label>
           {recorded ? <><p>This Beat is already recorded in the demo.</p><button className="button" type="button" onClick={undo}>Undo recorded outcome</button></> : nativeUrl && desktop && beat.channel !== "email"
-            ? <button className={`button primary ${styles.primary}`} type="button" aria-haspopup="dialog" onClick={() => setScanning(true)}><AppIcon name={beat.icon} />{beat.action}</button>
+            ? <button className={`button primary ${styles.primary}`} type="button" aria-haspopup="dialog" data-demo-scan={beat.channel} onClick={() => setScanning(true)}><AppIcon name={beat.icon} />{beat.action}</button>
             : nativeUrl
             ? <a className={`button primary ${styles.primary}`} href={nativeUrl} data-demo-native={beat.channel} onClick={handOff}><AppIcon name={beat.icon} />{beat.action}</a>
             : <button className={`button primary ${styles.primary}`} type="button" disabled><AppIcon name={beat.icon} />{beat.action}</button>}
@@ -135,12 +161,20 @@ export function ProductDemo({ scenarioId, heading = "Try a 3-step Mix" }: { scen
         {practice.view === "recorded" && <>
           <p className={styles.outcome} role="status"><AppIcon name="check" />{beat.label} marked {beat.channel === "phone" ? "called" : "sent"} in the demo. {beat.channel === "phone" ? "No call was placed by this demo." : "Nothing was sent by this demo."} Undo changes only this demo record; it cannot recall a message or call.</p>
           <button className="text-button" type="button" onClick={undo}>Undo recorded outcome</button>
-          {nextBeat >= 0 ? <><p className={styles.hint}>Still on the plan: {DEMO_BEATS[nextBeat].label.toLowerCase()} {DEMO_BEATS[nextBeat].due.toLowerCase()}. You can preview it now.</p><button className={`button primary ${styles.primary}`} type="button" onClick={() => go("edit", nextBeat)}>Review {DEMO_BEATS[nextBeat].label.toLowerCase()} · {DEMO_BEATS[nextBeat].due.toLowerCase()}</button></> : <><p>You tried all three Beats: text today, email tomorrow, and a call in one week.</p><Link className={`button primary ${styles.primary}`} href={selection ? `/waitlist?scenario=${encodeURIComponent(selection)}` : "/waitlist"}>Join the waitlist</Link><p className={styles.hint}>Confirm your email, then wait for an invitation. Free account; no card.</p></>}
+          {nextBeat >= 0 ? <><p className={styles.hint}>Still on the plan: {DEMO_BEATS[nextBeat].label.toLowerCase()} {DEMO_BEATS[nextBeat].due.toLowerCase()}. You can preview it now.</p><button className={`button primary ${styles.primary}`} type="button" onClick={() => go("edit", nextBeat)}>Review {DEMO_BEATS[nextBeat].label.toLowerCase()} · {DEMO_BEATS[nextBeat].due.toLowerCase()}</button></> : <p>You tried all three Beats in this example.</p>}
+          <Link className={nextBeat >= 0 ? "text-button" : `button primary ${styles.primary}`} href={selection ? `/waitlist?scenario=${encodeURIComponent(selection)}` : "/waitlist"}>Join the waitlist</Link>
+          <p className={styles.hint}>Confirm your email, then wait for an invitation. Free account, no card.</p>
         </>}
       </div>}
       </div>
     </div>
-    <button className={`text-button ${styles.reset}`} type="button" disabled={!ready} onClick={() => { setPractices(current => ({ ...current, [key]: initial })); requestAnimationFrame(() => field.current?.focus()); }}>Reset example</button>
+    <div className={styles.tools}>
+      {/* Reserve the Copy row even when large text wraps the two tools onto separate lines. */}
+      {ready && practice.view === "edit" && beat.channel !== "phone" && !practice.done.includes(practice.beat) && activeMessage.trim()
+        ? <CopyExample key={`${key}:${practice.beat}:${activeMessage}`} message={activeMessage} />
+        : <button className={`text-button ${styles.reserved}`} type="button" disabled aria-hidden="true">Copy example</button>}
+      <button className={`text-button ${styles.reset}`} type="button" disabled={!ready} onClick={() => { setPractices(current => ({ ...current, [key]: initial })); requestAnimationFrame(() => field.current?.focus()); }}>Reset example</button>
+    </div>
     <noscript><p>This example needs JavaScript to edit and try. The Mix is text today, email tomorrow, and a call in one week. Opening a draft in your own text, email or phone app also needs JavaScript. You can still <Link href="/waitlist">join the waitlist</Link>.</p></noscript>
   </section>;
 }

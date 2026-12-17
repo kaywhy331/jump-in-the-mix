@@ -13,7 +13,7 @@
   padding: 14px 16px;
   margin-bottom: 16px;
   border: 2px solid var(--conversation-stroke);
-  border-radius: 22px;
+  border-radius: var(--radius-sheet);
   background: var(--bubble-fill);
   color: var(--ink);
   box-shadow: 3px 4px 0 var(--conversation-shadow);
@@ -41,16 +41,16 @@
 /* Large preview windows pair the shared speech tail with an offset frame. */
 .public-page .conversation-panel {
   border: 2px solid var(--conversation-stroke);
-  border-radius: 28px;
+  border-radius: var(--radius-sheet);
   box-shadow: 6px 6px 0 var(--conversation-shadow);
 }
 
 .public-page .demo-message-preview { margin-bottom: 8px; }
-.relationship-example.speech-bubble { padding: 12px 16px; font-size: .9375rem; line-height: 1.55; }
+.relationship-example.speech-bubble { padding: 12px 16px; font-size: var(--type-body); line-height: 1.55; }
 .public-page .public-control.speech-bubble {
   display: flex;
   border: 2px solid var(--conversation-stroke);
-  border-radius: 28px;
+  border-radius: var(--radius-sheet);
   background: var(--bubble-fill);
   margin-bottom: 40px;
 }
@@ -70,7 +70,7 @@
 .conversation-note {
   padding: 14px 16px;
   border: 2px solid var(--conversation-stroke);
-  border-radius: 18px;
+  border-radius: var(--radius);
   background: var(--raised);
   color: var(--ink);
   overflow-wrap: anywhere;
@@ -80,7 +80,7 @@
   .relationship-example.speech-bubble { margin-bottom: 14px; justify-self: start; }
 }
 @media (max-width: 600px) {
-  .public-page .conversation-panel, .public-page .public-control.speech-bubble { border-radius: 22px; box-shadow: 4px 4px 0 var(--conversation-shadow); }
+  .public-page .conversation-panel, .public-page .public-control.speech-bubble { border-radius: var(--radius-sheet); box-shadow: 4px 4px 0 var(--conversation-shadow); }
   .speech-bubble { padding: 12px 14px; }
   .speech-bubble--compose { padding: 0; }
 }

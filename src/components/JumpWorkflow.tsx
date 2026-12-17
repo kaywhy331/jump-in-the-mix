@@ -8,6 +8,7 @@ import { createPortal, flushSync } from "react-dom";
 import styles from "@/components/JumpWorkflow.module.css";
 import { useBrowserScope } from "@/components/BrowserAccountBoundary";
 import { readOpenedJump, readUnresolvedAttempts, resolveOpenedJump, validOpenedJump, type OpenedAttemptPayload, type OpenedJumpDetail } from "@/lib/opened-jump-state";
+import { ProgressBar } from "@/components/ProgressBar";
 import { WhenPicker } from "@/components/WhenPicker";
 import { useConfirmDialog } from "@/components/useConfirmDialog";
 import { addDays, dateKeyOf } from "@/lib/when-picker";
@@ -581,12 +582,13 @@ export function JumpReturnTray() {
   return (
     <aside className={styles.returnTray} aria-label={`Finish follow-up with ${session.contactName}`} data-today-notice>
       {notice && <p role="status">{notice}</p>}
+      <div className={styles.trayProgress}><ProgressBar label="Follow-up progress" steps={["Review", isCall ? "Call" : "Open app", "Record"]} done={2} /></div>
       <div className={styles.trayHeading}>
         <div>
           <strong>{isCall ? `How did the follow-up with ${session.contactName} go?` : `Did you send the message to ${session.contactName}?`}</strong>
-          <p>Step 3 · Record what happened. Opening an app does not send it.</p>
+          <p>Opening an app does not send it.</p>
         </div>
-        <button className="button small" type="button" onClick={close} aria-label="Record outcome later">Later</button>
+        <button className="text-button" type="button" onClick={close} aria-label="Record outcome later">Later</button>
       </div>
       <WorkflowChoicesStatus {...workflowChoices} /><WorkflowOutcomeFields choices={workflowChoices.choices} values={workflowDecisions} onChange={setWorkflowDecisions} />
       <div className={styles.outcomeGrid}>

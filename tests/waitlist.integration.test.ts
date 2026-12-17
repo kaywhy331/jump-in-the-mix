@@ -12,6 +12,7 @@ vi.mock("@/lib/transactional-email", async original => ({ ...await original<type
 import { confirmWaitlistEntry, inviteSelectedWaitlistEntries, normalizeWaitlistEmail, requestWaitlistEntry, runDueWaitlistWave, WAITLIST_INTERVAL_MS } from "../src/lib/waitlist";
 import { deliverWaitlistInvitations, WAITLIST_RETRY_WINDOW_MS } from "../src/lib/waitlist-delivery";
 import { allocateAccessInvite } from "../src/lib/referral-access";
+import { MARKETING_DEMO_MIXES, MARKETING_SCENARIOS } from "../src/lib/marketing-scenarios";
 import { createBusinessAccount } from "../src/lib/account-provisioning";
 import { decryptIntegrationCredentials } from "../src/lib/integration-crypto";
 import { createInvitationStopLink, requestInvitationStopLink, stopInvitationEmails } from "../src/lib/invitation-preferences";
@@ -81,31 +82,39 @@ describe.skipIf(!local)("waitlist on PostgreSQL", () => {
     expect(await requestWaitlistEntry(email)).toBeNull();
     expect(await prisma.user.count({ where: { email } })).toBe(0);
   });
-  it("carries the latest valid scenario chosen before confirmation through invitation and account creation, then preserves it", async () => {
+  const situations = MARKETING_SCENARIOS.flatMap(({ id }) => Object.keys(MARKETING_DEMO_MIXES[id]).map(mix => `${id}~${mix}`));
+  it.each(["recruiting", ...situations])("preserves the latest valid choice %s through confirmation, invitation and setup", async scenario => {
     const email = "scenario-continuity@example.test";
     // Before the email is confirmed the latest valid choice wins and the queue position is unchanged;
     // an unknown scenario never overwrites a valid one.
     const oldToken = await requestWaitlistEntry(email, "painting");
     const first = await prisma.waitlistEntry.findUniqueOrThrow({ where: { email } });
-    const staleToken = await requestWaitlistEntry(email, "recruiting");
+    const staleToken = await requestWaitlistEntry(email, scenario);
     // Every request rotates the single-use confirmation link, even one with an unknown scenario.
     const token = await requestWaitlistEntry(email, "not-a-scenario");
     const entry = await prisma.waitlistEntry.findUniqueOrThrow({ where: { email } });
-    expect(entry).toMatchObject({ marketingScenario: "recruiting", marketingScenarioVersion: 1, createdAt: first.createdAt });
+    expect(entry).toMatchObject({ marketingScenario: scenario, marketingScenarioVersion: 1, createdAt: first.createdAt });
     expect(await confirmWaitlistEntry(oldToken!)).toBe(false);
     expect(await confirmWaitlistEntry(staleToken!)).toBe(false);
     expect(await confirmWaitlistEntry(token!)).toBe(true);
     // A confirmed choice is preserved: a later request neither re-queues nor changes the scenario.
     expect(await requestWaitlistEntry(email, "painting")).toBeNull();
-    expect(await prisma.waitlistEntry.findUniqueOrThrow({ where: { email } })).toMatchObject({ marketingScenario: "recruiting", verifiedAt: expect.any(Date) });
+    expect(await prisma.waitlistEntry.findUniqueOrThrow({ where: { email } })).toMatchObject({ marketingScenario: scenario, verifiedAt: expect.any(Date) });
     await inviteSelectedWaitlistEntries([entry.id], actor, "Scenario test");
     const invite = await prisma.referralAccessInvite.findFirstOrThrow({ where: { recipientEmail: email } });
-    expect(invite).toMatchObject({ marketingScenario: "recruiting", marketingScenarioVersion: 1 });
+    expect(invite).toMatchObject({ marketingScenario: scenario, marketingScenarioVersion: 1 });
     const { token: accessToken } = decryptIntegrationCredentials<{ token: string }>(invite.tokenCiphertext);
     const account = await prisma.$transaction(tx => createBusinessAccount(tx, { email, name: "Scenario member", passwordHash: null, emailVerifiedAt: null, accessToken }));
     users.push(account.id);
-    expect(await prisma.workspaceMarketingPreference.findUnique({ where: { workspaceId: account.workspaceId } })).toMatchObject({ scenario: "recruiting", version: 1 });
+    expect(await prisma.workspaceMarketingPreference.findUnique({ where: { workspaceId: account.workspaceId } })).toMatchObject({ scenario, version: 1 });
   });
+
+  it("rejects an unlisted profession and situation pair in the database", async () => {
+    await expect(prisma.waitlistEntry.create({ data: {
+      email: `${randomUUID()}@example.test`, marketingScenario: "consulting~job-done", marketingScenarioVersion: 1
+    } })).rejects.toThrow(/WaitlistEntry_marketing_scenario_check/);
+  });
+
   it("rejects expired and invalid confirmation tokens", async () => {
     const token = await requestWaitlistEntry("expired@example.test", new Date(Date.now() - 25 * 60 * 60_000));
     expect(await confirmWaitlistEntry(token!)).toBe(false);

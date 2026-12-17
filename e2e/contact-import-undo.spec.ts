@@ -156,7 +156,10 @@ test("a failed Undo transaction rolls back its archive and can be retried", asyn
 async function completeInBrowser(page: Page) {
   await page.goto("/contacts/import");
   await expect(page.locator("[data-browser-scope]")).not.toHaveAttribute("inert", "");
-  await page.locator('input[type="file"]').setInputFiles({ name: "synthetic-people.csv", mimeType: "text/csv", buffer: Buffer.from("First Name,Last Name,Email\nSynthetic,Person,synthetic@example.test") });
+  // The page is readable before its wizard listens; a file chosen before then would be lost.
+  const input = page.locator('input[type="file"]');
+  await expect.poll(() => input.evaluate(element => Object.keys(element).some(key => key.startsWith("__reactProps")))).toBe(true);
+  await input.setInputFiles({ name: "synthetic-people.csv", mimeType: "text/csv", buffer: Buffer.from("First Name,Last Name,Email\nSynthetic,Person,synthetic@example.test") });
   const queued = page.waitForResponse(response => response.url().endsWith(endpoint) && response.request().postDataJSON()?.mode === "queue");
   await page.getByRole("button", { name: "Import 1 person", exact: true }).click();
   const { batch } = await (await queued).json();
@@ -183,6 +186,28 @@ test("browser Undo recovers a lost response and keeps its completed result on re
   await page.reload();
   await page.getByRole("button", { name: /synthetic-people.csv/ }).click();
   await expect(page.getByRole("status").filter({ hasText: "1 new person archived. Updates stay." })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(0);
+});
+
+test("a device clock that runs fast still offers Undo", async ({ page }) => {
+  await page.addInitScript(() => { const now = Date.now.bind(Date); Date.now = () => now() + 60_000; });
+  await completeInBrowser(page);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "1 new person archived. Updates stay." })).toBeVisible();
+  // Everyone this import added is archived now, so nothing is left to view.
+  await expect(page.getByRole("link", { name: "View imported Contacts" })).toHaveCount(0);
+});
+
+test("a device clock set back a minute does not keep Undo past the server's ten seconds", async ({ page }) => {
+  await completeInBrowser(page);
+  await page.reload();
+  const imported = page.getByRole("button", { name: /synthetic-people.csv/ });
+  await expect(imported).toBeVisible();
+  // The list already holds the time left when the clock changes.
+  await page.evaluate(() => { const now = Date.now.bind(Date); Date.now = () => now() - 60_000; });
+  await page.waitForTimeout(10_500);
+  await imported.click();
+  await expect(page.getByRole("status").filter({ hasText: "The 10 seconds to undo this import have passed" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(0);
 });
 

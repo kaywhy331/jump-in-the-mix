@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AppIcon, type AppIconName } from "@/components/AppIcon";
 import { useSectionSwipe } from "@/components/Appearance";
 import { NAV_LINKS, readSectionSwipe } from "@/lib/app-navigation";
-import { nextArrival, ringNeighbour, ringStop, slide, wait } from "@/lib/back-navigation";
+import { appShell, nextArrival, ringNeighbour, ringStop, slide, wait } from "@/lib/back-navigation";
 import { allowFormNavigation } from "@/lib/form-navigation";
 import type { Direction } from "@/lib/gestures/swipe";
 import { useSwipe } from "@/lib/gestures/useSwipe";
@@ -103,7 +103,7 @@ export function SectionSwipe() {
 
   // The touch may land anywhere on the page, or below a short one; the navigation, header and rail keep theirs. The page
   // alone follows the finger.
-  useSwipe({ get current() { return document.querySelector<HTMLElement>(".app-shell"); } }, {
+  useSwipe({ get current() { return appShell(); } }, {
     axis: "x",
     direction: 0,
     moves: page,

@@ -2,9 +2,9 @@
 id: JITM-05
 title: Vocabulary and glossary
 status: active
-version: 2.2.1
+version: 2.3.0
 owner: Kevin
-last_reviewed: 2026-10-12
+last_reviewed: 2026-12-13
 applies_to: [copy, interface-text, help, public-pages, email, onboarding, customer-docs]
 supersedes: [docs/CANONICAL_PRODUCT_DECISIONS.md, CONTRIBUTING.md#product-language]
 sources:
@@ -129,7 +129,7 @@ Say what the owner sees instead: "saved version", "this piece of work", "text, e
 
 ### Teaching the words
 
-**2.17** The "What these words mean" sheet MUST use the plain meanings in §2.2. It ships on Mixes, Mega-Mixes, the Marketplace and Journey, and it SHOULD also be reachable where a first-time owner meets the words: Today, the contact page and onboarding. [SHIPPED 9439fd6 src/components/BrandTermsHelp.tsx:6-12] [SHIPPED 9439fd6 src/app/(app)/marketplace/page.tsx:74] [SHIPPED 9439fd6 src/app/(app)/mixes/mega/page.tsx:61] [OWNER 2026-09-22 docs/UI_UX_WORKFLOW_AND_ICON_IMPLEMENTATION_2026-09-22.md:9] [PROPOSED]
+**2.17** The "What these words mean" sheet MUST use the plain meanings in §2.2. It is a closed section at the end of the Mix tools sheet (Mixes, Mega-Mixes and the Marketplace) and an entry of the Journey tools sheet, not a button of its own. [OWNER 2026-12-13 D132] It is on Mixes, Mega-Mixes, the Marketplace and Journey, and it SHOULD also be reachable where a first-time owner meets the words: Today, the contact page and onboarding. [SHIPPED 9439fd6 src/components/BrandTermsHelp.tsx:6-12] [SHIPPED 9439fd6 src/app/(app)/marketplace/page.tsx:74] [SHIPPED 9439fd6 src/app/(app)/mixes/mega/page.tsx:61] [OWNER 2026-09-22 docs/UI_UX_WORKFLOW_AND_ICON_IMPLEMENTATION_2026-09-22.md:9] [PROPOSED]
 
 **2.18** Public pages introduce Mix and Beat only after the value is clear ("A Mix is a reusable follow-up plan"), and a visitor MUST NOT need the vocabulary to try the demo. [SOURCE docs/HOMEPAGE_EXPERIENCE_ROADMAP_2026-09-10.md:90] [SHIPPED 9439fd6 src/components/PublicLanding.tsx:32]
 
@@ -195,3 +195,4 @@ Known deviations, rechecked at 9f967bc after the copy batch (PR #96) and its cas
 - 2.1.2 — 2026-10-06 — Base a05b189. §2.3: the meaning of No Mix says that no Mix will remind you about them, since a one-time follow-up may still be on its way, and is tagged as Kevin's wording decision (D44); D33 confirmed the labels only. The row is in §2.3's table, which 2.1.0 and 2.1.1 cited as §2.2.
 - 2.2.0 — 2026-10-08 — Base f23db11. New §2.19: 12-hour times, city time-zone names, no IANA names, ISO dates or 24-hour times in copy (D79); the date format and the shared formatter are proposed. §6 adds the locale question and the audit's format deviations.
 - 2.2.1 — 2026-10-12 — Base 4e78545. §2.19: accounts with the en-GB or en-AU display locale use the 12-hour clock too (Kevin, 2026-10-09, PR #140); §6 drops the question.
+- 2.3.0 — 2026-12-13 — Base cd168aaf. §2.17: the meanings moved from a header button into the Mix tools and Journey tools sheets (D132, rows 24 and 30).

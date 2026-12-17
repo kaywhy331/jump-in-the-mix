@@ -197,12 +197,16 @@ test("each import step moves focus to its heading and the next Tab continues fro
   await expect(page.getByRole("heading", { name: "Import results" })).toBeFocused();
   expect(requests.map(request => request.mode)).toEqual(["match", "queue"]);
   await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "View imported Contacts" })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Import another file" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Choose a Contact file" })).toBeFocused();
-  await expect(page.getByRole("button", { name: "Download sample CSV" })).not.toBeFocused();
+  // The file comes first, then the sample.
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Download sample CSV" })).toBeFocused();
+  await expect(page.locator('input[type="file"]')).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Download a sample file" })).toBeFocused();
 });
 
 test("Choose another file and Back return focus to the first heading", async ({ page }) => {
@@ -214,6 +218,16 @@ test("Choose another file and Back return focus to the first heading", async ({ 
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { name: "Choose a Contact file" })).toBeFocused();
   }
+});
+
+test("on a short screen the import buttons scroll with the form (JITM-07 §2.26)", async ({ page }) => {
+  await openWizard(page);
+  await chooseByKeyboard(page, nameOnly);
+  const actions = page.locator(".import-stage-actions");
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(actions).toHaveCSS("position", "static");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(actions).toHaveCSS("position", "sticky");
 });
 
 test("a rejected file moves focus to the error, and the corrected file moves it to the next heading", async ({ page }) => {
@@ -239,6 +253,7 @@ test("a repeated rejection moves focus back to the error", async ({ page }) => {
 test("an import that cannot start moves focus to its error and keeps the review", async ({ page }) => {
   await openWizard(page, { queueFails: true });
   await chooseByKeyboard(page, nameOnly);
+  await expect(page.getByRole("heading", { name: "Review issues" })).toBeFocused();
   await tabTo(page, /^Import 1 person$/);
   await page.keyboard.press("Enter");
   // The name-only file asks first (the Cancel button has focus); the keyboard confirms it.
@@ -292,8 +307,11 @@ for (const theme of ["light", "dark"] as const) {
       await expect(details).toHaveJSProperty("open", false);
       for (const state of ["closed", "already-open", "reopened"]) {
         if (state === "reopened") {
+          // The page learns of the close from the toggle event, a task after the panel shuts. Listen first, then press.
+          await details.evaluate(element => { (window as Window & { toggled?: Promise<void> }).toggled = new Promise(resolve => element.addEventListener("toggle", () => setTimeout(resolve), { once: true })); });
           await details.locator("summary").press("Enter");
           await expect(details).toHaveJSProperty("open", false);
+          await page.evaluate(() => (window as Window & { toggled?: Promise<void> }).toggled);
         }
         // Focus first so Playwright's keyboard activation cannot add its own scroll during sampling.
         await button.focus();

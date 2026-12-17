@@ -9,7 +9,7 @@ export function generateStaticParams() { return PERSONAS.map(item => ({ professi
 export async function generateMetadata({ params }: { params: Promise<{ profession: string }> }): Promise<Metadata> {
   const { profession } = await params;
   const persona = findPersona(profession);
-  if (!persona || persona.slug !== profession) return {};
+  if (!persona || persona.slug !== profession) return { title: "Page not found" };
   return publicPageMetadata({ path: `/for/${persona.slug}`, title: persona.seoTitle, description: persona.description });
 }
 
