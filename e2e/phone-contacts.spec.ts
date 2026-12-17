@@ -209,7 +209,7 @@ test.describe("Contacts directory and History", () => {
       navigation = page.goto("/contacts", { waitUntil: "commit" });
       const loading = page.getByRole("status", { name: "Loading contacts", exact: true });
       await expect(loading).toBeVisible();
-      await expect(loading.getByRole("heading", { name: "Contacts", exact: true })).toBeVisible();
+      await expect(loading.getByRole("heading", { name: "Loading Contacts", exact: true })).toBeVisible();
       await expect(loading.locator('[class*="row"]')).toHaveCount(6);
       if (process.env.CONTACTS_ARTIFACTS) await page.screenshot({ path: `${process.env.CONTACTS_ARTIFACTS}/loading-${testInfo.project.name}.png`, fullPage: true });
     } finally {
