@@ -2,7 +2,7 @@
 
 Jump in the Mix is a client follow-up app for independent professionals and owner-operated small businesses: contractors, consultants, real estate agents, photographers and recruiters. It organizes contacts into reusable follow-up plans called Mixes; each Beat is a scheduled text, call or email step with a draft ready to make your own. You review and send each message yourself, and the app does not read replies. The public site's positioning is recorded in [docs/SEARCH_STRATEGY_IMPLEMENTATION_2026-09-12.md](docs/SEARCH_STRATEGY_IMPLEMENTATION_2026-09-12.md).
 
-The primary product is a hosted free beta. A Docker-based, single-owner edition remains available as a secondary privacy-oriented option. The active product contract is [docs/CANONICAL_PRODUCT_DECISIONS.md](docs/CANONICAL_PRODUCT_DECISIONS.md).
+The hosted beta is free and invitation-only. People can try the public demo or confirm an email address for the waitlist. An invitation is still needed to create a hosted account. A Docker-based, single-owner edition is available separately. See the [current standards](docs/standards/README.md) and [admission controls](docs/ADMISSION_CONTROLS.md).
 
 ## What is included
 
@@ -14,20 +14,16 @@ The primary product is a hosted free beta. A Docker-based, single-owner edition 
 - Meetings, time blocks, and iCalendar import/export/subscriptions
 - Hosted lead forms and authenticated intake connections for external tools
 - Business profile, scheduling preferences, digests, Web Push, sessions, spreadsheet/JSON export, and account deletion
-- Optional, review-window-protected email/SMS delivery and review/referral requests
+- Owner-reviewed texts, calls and emails, with review and referral requests
 - PostgreSQL-backed persistence, a background worker, health checks, and encrypted backup/restore tooling
 
-The free beta does not include billing, paid tiers, teams, Google Contacts sync, Stripe, an AI plan wizard, or signup-reward referrals.
+Free, Plus and Pro are published plans. The hosted beta does not charge customers or enforce commercial plan caps. Kevin controls when charging begins. See [billing](docs/BILLING.md) and [product decisions](docs/standards/01-product-concept-and-goals.md).
 
-Stripe is planned for future payments. The anticipated Route 53/Render production structure, separate private testing environment, and open launch decisions are recorded in [Production structure and launch preparation](docs/PRODUCTION_LAUNCH_PLAN.md). Payment timing remains undecided. Production deployment is the active objective; current verification and external access requirements are tracked in [Product completion](docs/PRODUCT_COMPLETION.md).
-
-See [Customer journeys, calendars, and lead connections](docs/CUSTOMER_JOURNEY_AND_CONNECTIONS.md) for setup, supported formats, and provider limitations. Current verification and remaining release requirements are tracked in [Product quality gates](docs/PRODUCT_QUALITY_GATES.md).
+See [Customer journeys, calendars, and lead connections](docs/CUSTOMER_JOURNEY_AND_CONNECTIONS.md) for setup and supported formats. The [public readiness record](docs/PUBLIC_READINESS_IMPLEMENTATION_2026-12-14.md) tracks what still needs verification before wider access.
 
 ## Hosted deployment
 
-For Netlify, use [docs/NETLIFY_DEPLOYMENT.md](docs/NETLIFY_DEPLOYMENT.md), which covers Next.js, scheduled background processing, PostgreSQL, and the publish checks.
-
-The hosted topology is one web service, one worker service, and PostgreSQL. The checked-in deployment blueprint provisions that topology and runs committed migrations before the web release. See [docs/HOSTED_DEPLOYMENT.md](docs/HOSTED_DEPLOYMENT.md) for required secrets, DNS/provider setup, rollback, and smoke checks.
+Production runs on Render with a web service, a worker and PostgreSQL. Follow the [release and environment standard](docs/standards/14-release-and-environments.md) and the [December 14 release record](docs/NINE_LAWS_RELEASE_2026-12-14.md) for the reviewed deployment. Kevin authorizes production releases and access changes separately. The former Netlify test site is retired.
 
 Hosted production requires HTTPS, verified transactional email, strong unique secrets, provider credentials for each enabled sign-in or delivery option, and the actual operator/support/backup details used by the [public notices](docs/PUBLIC_POLICY_DRAFT.md). `PILOT_MODE` and `DEMO_MODE` must both be false.
 

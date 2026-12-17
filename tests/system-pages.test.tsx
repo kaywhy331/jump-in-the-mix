@@ -59,7 +59,8 @@ describe("auth and system pages share one card with the logo (E-19)", () => {
     ["/review/<expired>", () => CustomerReviewPage({ params: Promise.resolve({ token: "missing" }) })]
   ])("%s renders the logo first inside the auth card", async (_path, render) => {
     const page = await html(render());
-    expect(page).toMatch(/^<main class="auth-shell"><section class="auth-card"><span data-logo=""><\/span>/);
+    expect(page).toContain('<a class="public-skip-link" href="#main-content">Skip to content</a>');
+    expect(page).toMatch(/<main class="auth-shell" id="main-content" tabindex="-1"><section class="auth-card"><span data-logo=""><\/span>/);
     expect(page.match(/<h1>/g)).toHaveLength(1);
   });
 });

@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { MixLibraryHeader } from "@/components/MixLibraryHeader";
 import { MixLibraryShell } from "@/components/MixLibraryShell";
 import { BackLink } from "@/components/BackLink";
 import { AppIcon } from "@/components/AppIcon";
 import { EmptyState } from "@/components/EmptyState";
 import { Notice } from "@/components/Notice";
 import { Sheet } from "@/components/Sheet";
-import { BrandTermsHelp } from "@/components/BrandTermsHelp";
 import { MixFavoriteButton } from "@/components/MixFavoriteButton";
 import { PortableOutline } from "@/components/PortableOutline";
 import { AddFromMarketplaceForm, ListingFavoriteButton, ReportSheet, ReviewRequestForm } from "@/components/MarketplaceControls";
@@ -56,9 +56,12 @@ export default async function MarketplacePage({ searchParams }: { searchParams: 
   };
   const selectedKey = params.item ?? rows[0]?.id.replace(/^(?![a-z]+:)/, "listing:");
   const item = selectedKey ? await readMarketplaceItem(selectedKey.slice(0, 200), viewer) : null;
-  const filterCount = [filters.industry, filters.channel, filters.size, filters.sort !== "popular" ? filters.sort : ""].filter(Boolean).length;
+  const filterCount = [section !== "official", filters.kind, filters.favorites, filters.industry, filters.channel, filters.size, filters.sort !== "popular"].filter(Boolean).length;
+  // The list says where its results come from, because that choice is made in Filter.
+  const from = section === "official" ? "from Jump in the Mix" : section === "community" ? "from other members" : "you share";
   const facts = item?.value ? portableSummary(item.value) : null;
   const channels = item?.value ? [...new Set(item.value.mixes.flatMap(mix => mix.steps.map(step => step.channel === "EMAIL" ? "EMAIL" : step.channel === "PHONE_CALL" || step.channel === "VOICEMAIL" ? "CALL" : "TEXT")))].map(channelName).join(", ") : "";
+  const useHref = item && (item.type === "official-mega" || item.type === "official-mix") ? item.setupHref : null;
   const kindLabel = (kind: "MIX" | "MEGA_MIX") => kind === "MIX" ? "Mix" : "Mega-Mix";
   const itemKind = item ? item.type === "official-mega" ? "MEGA_MIX" : item.type === "official-mix" ? "MIX" : item.listing.kind : "MIX";
   // The author's own share keeps its pane (status, reports, the manage link) even while its content cannot be shown.
@@ -77,14 +80,9 @@ export default async function MarketplacePage({ searchParams }: { searchParams: 
     <MixLibraryShell selectedMixId={item ? selectedKey : undefined} explicitSelection={Boolean(params.item)} back={back}>
       <aside className="mix-library-directory" aria-label="Marketplace">
         {back}
-        <header className="mix-directory-header"><h1>Mixes</h1><div className="mix-directory-actions"><BrandTermsHelp /></div></header>
-        <nav className="mix-library-tabs" aria-label="Mix collection"><Link href="/mixes"><AppIcon name="mixes" />My Mixes</Link><Link href="/mixes/mega"><AppIcon name="journey" />Mega-Mixes</Link><Link href="/marketplace" aria-current="page"><AppIcon name="store" />Marketplace</Link></nav>
-        <nav className="marketplace-sections" aria-label="Marketplace section">
-          <Link href="/marketplace" aria-current={section === "official" ? "page" : undefined}>Jump in the Mix</Link>
-          <Link href="/marketplace?section=community" aria-current={section === "community" ? "page" : undefined}>Community</Link>
-          <Link href="/marketplace?section=mine" aria-current={section === "mine" ? "page" : undefined}>My shares{alerts > 0 ? <span className="marketplace-alert" aria-label={alertLabel}>{alerts}</span> : myShares ? <span className="marketplace-count">{myShares}</span> : null}</Link>
-        </nav>
-        <nav className="marketplace-kinds" aria-label="Show">{([["", "All"], ["MIX", "Mixes"], ["MEGA_MIX", "Mega-Mixes"]] as const).map(([value, label]) => <Link key={value} href={href({ kind: value || undefined, page: undefined, item: undefined })} aria-current={filters.kind === value ? "true" : undefined}>{label}</Link>)}</nav>
+        <MixLibraryHeader current="marketplace" tools={[{ href: "/marketplace?section=mine", icon: "share", label: "My shares" }]} />
+        {/* Reports and replies on the owner's shares stay in view, wherever the list is (JITM-09 §2.49). */}
+        {alerts > 0 && section !== "mine" && <Link className="notice marketplace-alert-line" href="/marketplace?section=mine"><AppIcon name="flag" />{alertLabel} on your shares</Link>}
         <div className="mix-directory-search">
           <form className="mix-library-search" action="/marketplace" key={`${filters.q}:${section}`}>
             <button className="icon-button" type="submit" aria-label="Search the Marketplace"><AppIcon name="search" /></button><label className="sr-only" htmlFor="marketplace-search">Search the Marketplace</label>
@@ -93,18 +91,22 @@ export default async function MarketplacePage({ searchParams }: { searchParams: 
             {filters.industry && <input type="hidden" name="industry" value={filters.industry} />}{filters.channel && <input type="hidden" name="channel" value={filters.channel} />}{filters.size && <input type="hidden" name="size" value={filters.size} />}{filters.sort !== "popular" && <input type="hidden" name="sort" value={filters.sort} />}
           </form>
           <Sheet trigger={<button className="icon-button" type="button" aria-label="Filter and sort the Marketplace" title="Filter and sort"><AppIcon name="filter" />{filterCount > 0 && <span className="mix-filter-count">{filterCount}</span>}</button>} title="Filter and sort" description="Choose filters, then apply them.">
-            <form className="form-grid" action="/marketplace" key={`${filters.industry}:${filters.channel}:${filters.size}:${filters.sort}`}>
-              {section !== "official" && <input type="hidden" name="section" value={section} />}<input type="hidden" name="q" value={filters.q} />{filters.kind && <input type="hidden" name="kind" value={filters.kind} />}{filters.favorites && <input type="hidden" name="favorites" value="1" />}
+            <form className="form-grid" action="/marketplace" key={`${section}:${filters.kind}:${filters.favorites}:${filters.industry}:${filters.channel}:${filters.size}:${filters.sort}`}>
+              <input type="hidden" name="q" value={filters.q} />
+              <label className="field full"><span>From</span><select name="section" defaultValue={section === "official" ? "" : section}><option value="">Jump in the Mix</option><option value="community">Community</option><option value="mine">{`My shares${myShares ? ` (${myShares})` : ""}`}</option></select></label>
+              <label className="field full"><span>Show</span><select name="kind" defaultValue={filters.kind}><option value="">Mixes and Mega-Mixes</option><option value="MIX">Mixes</option><option value="MEGA_MIX">Mega-Mixes</option></select></label>
               <label className="field full"><span>Business type</span><select name="industry" defaultValue={filters.industry}><option value="">Every business type</option>{industries.map(value => <option key={value}>{value}</option>)}</select></label>
-              <label className="field full"><span>Uses</span><select name="channel" defaultValue={filters.channel}><option value="">Any channel</option>{MARKETPLACE_CHANNELS.map(value => <option key={value.value} value={value.value}>{value.label}</option>)}</select></label>
-              <label className="field full"><span>Length</span><select name="size" defaultValue={filters.size}><option value="">Any length</option>{MARKETPLACE_SIZES.map(value => <option key={value.value} value={value.value}>{value.label}</option>)}</select></label>
               <label className="field full"><span>Sort by</span><select name="sort" defaultValue={filters.sort}><option value="popular">Most favorited</option><option value="newest">Newest</option><option value="added">Most added</option></select></label>
+              <label className="checkbox-label full"><input type="checkbox" name="favorites" value="1" defaultChecked={filters.favorites} /><span>Favorites only</span></label>
+              <details className="workflow-options full" open={Boolean(filters.channel || filters.size)}><summary>More filters</summary><div className="form-grid">
+                <label className="field full"><span>Uses</span><select name="channel" defaultValue={filters.channel}><option value="">Any channel</option>{MARKETPLACE_CHANNELS.map(value => <option key={value.value} value={value.value}>{value.label}</option>)}</select></label>
+                <label className="field full"><span>Length</span><select name="size" defaultValue={filters.size}><option value="">Any length</option>{MARKETPLACE_SIZES.map(value => <option key={value.value} value={value.value}>{value.label}</option>)}</select></label>
+              </div></details>
               <button className="button primary" type="submit"><AppIcon name="check" />Apply filters</button>
             </form>
           </Sheet>
         </div>
-        <div className="mix-library-total"><span role="status">{total} {total === 1 ? "result" : "results"}</span>{section !== "mine" && <Link className="mix-favorites-filter" href={href({ favorites: filters.favorites ? undefined : "1", page: undefined, item: undefined })} aria-current={filters.favorites ? "page" : undefined}><AppIcon name="heart" />Favorites</Link>}</div>
-        {(filters.q || filterCount > 0 || filters.favorites || filters.kind) && <Link className="mix-clear-filters" href={section === "official" ? "/marketplace" : `/marketplace?section=${section}`}><AppIcon name="close" />Clear filters</Link>}
+        <div className="mix-library-total"><span role="status">{total} {from}</span>{(filters.q || filterCount > 0) && <Link className="mix-clear-filters" href="/marketplace"><AppIcon name="close" />Clear filters</Link>}</div>
         {rows.length ? <nav className="mix-library-nav marketplace-list" aria-label={section === "official" ? "Jump in the Mix Mixes and Mega-Mixes" : section === "community" ? "Community Mixes and Mega-Mixes" : "Your shares"}>{rows.map(row => {
           const key = row.id.includes(":") ? row.id : `listing:${row.id}`;
           return <div className="mix-library-row" key={row.id}>
@@ -117,6 +119,7 @@ export default async function MarketplacePage({ searchParams }: { searchParams: 
           </div>;
         })}</nav> : <p className="muted-copy">{section === "mine" ? "Share a Mix or Mega-Mix from its page to see it here." : filters.favorites ? "Favorite something to find it here." : "Nothing matches. Try another search or clear your filters."}</p>}
         {pages > 1 && <nav className="mix-library-pagination" aria-label="Marketplace result pages">{page > 1 && <Link className="icon-button" href={href({ page: String(page - 1), item: undefined })} aria-label="Previous results"><AppIcon name="arrowLeft" /></Link>}<span>{page} / {pages}</span>{page < pages && <Link className="icon-button" href={href({ page: String(page + 1), item: undefined })} aria-label="Next results"><AppIcon name="arrowLeft" style={{ transform: "rotate(180deg)" }} /></Link>}</nav>}
+        {section === "official" && page === pages && !filterCount && !filters.q && <p className="marketplace-more"><Link className="inline-action" href="/marketplace?section=community">See what other members share</Link></p>}
       </aside>
 
       {item && (item.value || ownPane) ? <div className="mix-edit-columns">
@@ -130,12 +133,14 @@ export default async function MarketplacePage({ searchParams }: { searchParams: 
           {item.summary && <p className="mix-selected-description">{item.summary}</p>}
           {facts && <p className="mega-mix-facts">{itemKind === "MEGA_MIX" ? `${facts.mixes} Mixes · ` : ""}{facts.beats} Beats{itemKind === "MEGA_MIX" ? ` · ${facts.connections} paths` : ""} · {channels}{"favorites" in item && item.favorites !== undefined ? ` · ${item.favorites} ${item.favorites === 1 ? "favorite" : "favorites"}` : ""}{"added" in item && item.added ? ` · added ${item.added} ${item.added === 1 ? "time" : "times"}` : ""}</p>}
           {item.value && <PortableOutline value={item.value} label={`${item.title} Beats in journey order`} />}
+          {useHref ? <div className="save-bar mix-main-action"><Link className="button primary" href={useHref}>{item.type === "official-mega" ? item.installed ? "Open setup" : "Set up this Mega-Mix" : "Set up this Mix"}</Link></div>
+            : item.type === "listing" && !item.own && item.value && !impersonation ? <div className="save-bar mix-main-action"><a className="button primary" href="#marketplace-add" data-open-pane="details">Add to your account</a></div> : null}
         </section>
         <aside className="mix-context-pane" aria-label="Add or share">
-          {item.type === "official-mega" && <section><h3><AppIcon name="journey" />Add to your account</h3>{item.installed ? <p>Already in your account as <Link href={`/mixes/mega?megaMix=${encodeURIComponent(item.installed.id)}`}>{item.installed.name}</Link>.</p> : <p>Choose your working days and preferred channel, then review before anything is added.</p>}<Link className="button small" href={item.setupHref}><AppIcon name="plus" />{item.installed ? "Open setup" : "Set up this Mega-Mix"}</Link></section>}
-          {item.type === "official-mix" && <section><h3><AppIcon name="mixes" />Add to your account</h3><p>Choose who it’s for and when it starts, then review before anything is added.</p><Link className="button small" href={item.setupHref}><AppIcon name="plus" />Set up this Mix</Link></section>}
+          {item.type === "official-mega" && <section><h3><AppIcon name="journey" />Add to your account</h3>{item.installed ? <p>Already in your account as <Link href={`/mixes/mega?megaMix=${encodeURIComponent(item.installed.id)}`}>{item.installed.name}</Link>.</p> : <p>Choose your working days and preferred channel, then review before anything is added.</p>}</section>}
+          {item.type === "official-mix" && <section><h3><AppIcon name="mixes" />Add to your account</h3><p>Choose who it’s for and when it starts, then review before anything is added.</p></section>}
           {item.type === "listing" && !item.own && item.value && <>
-            <section><h3><AppIcon name="plus" />Add to your account</h3>
+            <section id="marketplace-add"><h3><AppIcon name="plus" />Add to your account</h3>
               {item.imports.length > 0 && <p className="muted-copy">You added this {formatDateTime(item.imports[0].createdAt.toISOString(), display)}.{item.imports[0].fingerprint !== item.listing.fingerprint ? " The author has updated it since. Your copy stays as it is; add this version to use the update." : ""}</p>}
               <AddFromMarketplaceForm listingId={item.id} fingerprint={portableFingerprint(item.value)} defaultName={item.title} kind={item.listing.kind} canEdit={!impersonation} />
             </section>

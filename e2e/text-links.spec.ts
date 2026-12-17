@@ -61,9 +61,13 @@ for (const theme of ["light", "dark"] as const) {
     await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_USER_PASSWORD ?? "JumpInTheMix123!");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page).toHaveURL(/\/(jumps|onboarding)(\?|$)/);
-    await page.goto("/account/preferences");
+    await page.goto("/account/preferences/scheduling");
     await applyRenderedTheme(page, theme);
     await expectTextLinks(page.locator('.account-preferences-page > p a'));
+    await page.goto("/settings/new-contacts");
+    await applyRenderedTheme(page, theme);
+    await page.getByText("Where this applies and what can override it", { exact: true }).click();
+    await expectTextLinks(page.locator(".new-contacts-rules .inline-action"));
     await page.goto("/settings/business");
     await applyRenderedTheme(page, theme);
     const info = page.locator('.settings-business-page > .notice.info');

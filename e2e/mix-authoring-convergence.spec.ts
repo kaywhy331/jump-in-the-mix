@@ -77,7 +77,7 @@ test("an approved template uses one setup screen and explicit audience", async (
     await page.getByLabel("Everyone").check();
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page.getByRole("button", { name: "Save draft" }).click();
-    await page.waitForURL(/\/mixes\/[^/]+\/edit\?imported=1/);
+    await page.waitForURL(/\/mixes\?mix=[^&]+&imported=1/);
     const mix = await prisma.mix.findFirstOrThrow({ where: { workspaceId: "demo_workspace", name: mixName } });
     mixId = mix.id;
     expect(mix.status).toBe("DRAFT");

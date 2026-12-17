@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
+import { useActionState, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Notice } from "@/components/Notice";
+import { useFormHold } from "@/components/useFormHold";
 import { saveJourneyRuleFormAction } from "@/lib/journey-actions";
 import { JOURNEY_EVENTS, journeyRuleRevision, journeyRuleWhen, type JourneyRuleDetails, type JourneyRuleFormState } from "@/lib/journey-types";
 
@@ -11,7 +12,8 @@ type Draft = { toStageId: string; afterDays: string };
 export function JourneyRuleForm({ fromStageId, stages, rules, initialEventType, automatic }: {
   fromStageId: string; stages: Stage[]; rules: JourneyRuleDetails[]; initialEventType?: string; automatic: boolean;
 }) {
-  const descriptionId = useId();
+  const descriptionId = useId(), hold = useRef<HTMLInputElement>(null);
+  useFormHold(hold);
   const router = useRouter();
   const [example, setExample] = useState("active");
   const [eventType, setEventType] = useState(initialEventType ?? "CONVERSATION_STARTED");
@@ -39,7 +41,7 @@ export function JourneyRuleForm({ fromStageId, stages, rules, initialEventType, 
     setReviewedConflict(state);
   };
   return <form action={action} onReset={event => event.preventDefault()} className="form-grid journey-rule-form" aria-label={initialEventType ? `Edit ${journeyRuleWhen(eventType, existing?.afterDays ?? null)} rule` : `Add or change a rule for ${from?.name}`}>
-    <input type="hidden" name="fromStageId" value={fromStageId} />
+    <input type="hidden" name="fromStageId" value={fromStageId} ref={hold} data-form-hold />
     <input type="hidden" name="expectedRule" value={journeyRuleRevision(existing)} />
     {state.error && reviewedConflict !== state && <div className="field full"><Notice type="error">{state.error}</Notice>
       {conflict && <div className="journey-rule-conflict"><p>{conflict.rule?.enabled

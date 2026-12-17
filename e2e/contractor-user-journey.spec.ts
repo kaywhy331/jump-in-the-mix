@@ -38,6 +38,8 @@ test("setup alternatives and finish later retain answers without installing unre
   await page.goto("/onboarding");
   await page.getByRole("button", { name: "Set up a whole pipeline instead", exact: true }).click();
   await page.getByRole("radio", { name: /A complete Mega-Mix/ }).check();
+  // The defaults most owners keep wait under More preferences.
+  await page.locator("summary").filter({ hasText: "More preferences" }).click();
   await page.getByLabel("Preferred communication", { exact: true }).selectOption("EMAIL");
   await page.getByLabel("Space between follow-ups", { exact: true }).selectOption("RELAXED");
   await page.getByRole("button", { name: "Save answers and finish later", exact: true }).click();

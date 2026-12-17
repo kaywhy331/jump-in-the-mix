@@ -73,6 +73,14 @@ afterwards, the full candidate schema/history must pass, and baseline counts
 must remain equal. A partial or already applied attempt refuses; resolve the
 operation through the release ledger before any further migration attempt.
 
+The situation check extension covers only `20261214180000_allow_demo_situations`
+as the sole new migration. It pins the SHA-256 of the SQL and requires the
+existing validated checks on WaitlistEntry, ReferralAccessInvite and
+WorkspaceMarketingPreference. The five earlier choices remain available.
+After migration, all three validated expressions must match the expanded
+21 choices. A missing, modified or partly updated check stops the job.
+The general SQL parser still refuses constraint replacements.
+
 S3 adds `worker_gate.mjs`, `postflight.mjs`, `smoke.mjs` and `cleanup.mjs` in the
 same directory. Run smoke with `node --import tsx`; other commands use `node`.
 Worker gate requires exactly one RUNNING heartbeat with the candidate commit,

@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { prisma } from "../src/lib/prisma";
 import { applyRenderedTheme } from "./theme-fixture";
 import { createPendingJumpFixture, removePendingJumpFixture } from "./pending-jump-fixture";
+import { openMapOptions, openMixes } from "./journey-panes";
 
 // Release A2 CSS batch (design audit 2026-09-24 F2, F3, F5, F10, F11, F17): computed sizes on the real pages.
 const userEmail = process.env.E2E_USER_EMAIL ?? "demo@jumpinthemix.local";
@@ -67,10 +68,12 @@ test("phone controls on Calendar, Journey, Marketplace and Contacts are 44 px ta
   await page.goto("/calendar?new=1");
   await expectTargets(page.locator(".calendar-form-row .when-chip"), "calendar duration chips");
   await page.goto("/journey");
+  await openMixes(page);
+  await openMapOptions(page);
   await expectTargets(page.locator('[aria-label="Journey view"] button'), "Journey view tabs");
   await page.goto("/marketplace");
-  await expectTargets(page.locator(".marketplace-sections a"), "Marketplace section tabs");
-  await expectTargets(page.locator(".marketplace-kinds a"), "Marketplace kind chips");
+  await expectTargets(page.locator(".mix-library-tabs a"), "Mix collection tabs");
+  await expectTargets(page.getByRole("button", { name: "Filter and sort the Marketplace", exact: true }), "Marketplace filter button");
   await page.goto("/contacts");
   await expectTargets(page.locator(".contact-filter-button"), "contact filter button");
 });
@@ -113,6 +116,8 @@ test("with nothing due or done, Today's link to completed follow-ups is a full-h
   const workspace = await prisma.workspace.create({ data: { ownerId: user.id, slug: `empty-today-${suffix}`, name: "Empty Today", members: { create: { userId: user.id, role: "OWNER" } }, profile: { create: { onboardingDone: true } } } });
   try {
     await prisma.userPreference.create({ data: { userId: user.id, timezone: "UTC" } });
+    // With nobody saved yet, Today asks for the first person and has no queues (JITM-09 §2.24).
+    await prisma.contact.create({ data: { workspaceId: workspace.id, displayName: "Quiet Today" } });
     await prisma.session.create({ data: { userId: user.id, tokenHash: createHash("sha256").update(token).digest("hex"), expiresAt: new Date(Date.now() + 3_600_000) } });
     await context.addCookies([{ name: process.env.AUTH_COOKIE_NAME ?? "jitm_session", value: token, url: process.env.APP_URL!, httpOnly: true, secure: true, sameSite: "Strict" }]);
     for (const viewport of [phone, { width: 1440, height: 900 }]) {

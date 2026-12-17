@@ -9,7 +9,7 @@ export function revealObscuredFocus(control: EventTarget | null) {
   if (!(control instanceof HTMLElement) || !control.matches(":focus-visible")) return;
   const bounds = control.getBoundingClientRect();
   const modal = control.closest("dialog:modal");
-  const obscured = Array.from(document.querySelectorAll<HTMLElement>(".sticky-form-actions, .calendar-save-actions, .mobile-nav, .mobile-app-header")).some(overlay => {
+  const obscured = Array.from(document.querySelectorAll<HTMLElement>(".save-bar, .sticky-form-actions, .mobile-nav, .mobile-app-header")).some(overlay => {
     if (overlay.contains(control) || !overlay.checkVisibility() || overlay.closest("dialog:modal") !== modal) return false;
     const position = getComputedStyle(overlay).position;
     if (position !== "fixed" && position !== "sticky") return false;

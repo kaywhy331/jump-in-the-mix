@@ -52,7 +52,7 @@ test("an owner reads saved numbers as another country's, and texts then go to th
   // North America (the default) cannot read a UK national number, so it is handed over as typed.
   await expect(await textLink(page)).toHaveAttribute("href", /^sms:07911123456\?&body=/);
 
-  await page.goto("/account/preferences#phone-region");
+  await page.goto("/account/preferences/phone-numbers");
   const card = page.locator("#phone-region");
   await expect(card.getByRole("combobox", { name: "Country for phone numbers" })).toHaveValue("US");
   await card.getByRole("combobox", { name: "Country for phone numbers" }).selectOption("GB");

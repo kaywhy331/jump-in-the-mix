@@ -103,6 +103,7 @@ test.describe("confirmation and rail layout", () => {
       } else {
         const card = page.locator(`#jump-${ids[0]}`);
         await card.getByRole("button", { name: /^More options for/ }).click();
+        await card.locator(".later-more > summary").click();
         await record(page, card.getByRole("button", { name: /^Mark done for/ }), ids[0]);
       }
       const confirmation = confirmationOf(page.locator("body"), ids[0]);
@@ -116,8 +117,8 @@ test.describe("confirmation and rail layout", () => {
       expect(text.x - box.x).toBeGreaterThanOrEqual(12);
       expect(box.x + box.width - text.x - text.width).toBeGreaterThanOrEqual(12);
       expect(box.y + box.height - text.y - text.height).toBeGreaterThanOrEqual(12);
-      const undo = (await confirmation.getByRole("button", { name: "Undo", exact: true }).boundingBox())!;
-      expect(undo.width).toBeGreaterThanOrEqual(44); expect(undo.height).toBeGreaterThanOrEqual(44);
+      // The pressed look eases back to full size as the pointer lifts.
+      await expect.poll(async () => { const undo = (await confirmation.getByRole("button", { name: "Undo", exact: true }).boundingBox())!; return Math.min(undo.width, undo.height); }).toBeGreaterThanOrEqual(44);
       await expect(confirmation.getByRole("button", { name: "Undo", exact: true })).toBeFocused();
       await page.unroute(`**/api/jumps/${ids[0]}/outcome`);
       await confirmation.getByRole("button", { name: "Undo", exact: true }).click();
@@ -248,7 +249,7 @@ test.describe("on a phone", () => {
       await review.locator(".review-action-bar").scrollIntoViewIfNeeded();
       await review.getByRole("link", { name: `Open text for ${names[2]}`, exact: true }).focus();
       await expectUncovered(page);
-      for (const control of [review.getByRole("link", { name: `Open text for ${names[2]}`, exact: true }), review.getByRole("button", { name: `Mark sent for ${names[2]}`, exact: true }), review.getByRole("button", { name: "Skip Beat", exact: true })]) {
+      for (const control of [review.getByRole("link", { name: `Open text for ${names[2]}`, exact: true }), review.getByRole("button", { name: `Mark sent for ${names[2]}`, exact: true }), review.getByRole("button", { name: "Later", exact: true })]) {
         const box = (await control.boundingBox())!;
         expect(box.y).toBeGreaterThanOrEqual(0); expect(box.y + box.height).toBeLessThanOrEqual(568);
       }
@@ -349,7 +350,7 @@ test.describe("on a phone", () => {
         // JITM-08 §2.3: the handoff and the outcomes show together, without scrolling.
         await expect(review.getByRole("link", { name: `Open text for ${name}`, exact: true })).toBeInViewport();
         await expect(review.getByRole("button", { name: `Mark sent for ${name}`, exact: true })).toBeInViewport();
-        await expect(review.getByRole("button", { name: "Skip Beat", exact: true })).toBeInViewport();
+        await expect(review.getByRole("button", { name: "Later", exact: true })).toBeInViewport();
         await expect(review.locator("[data-follow-up-undo]").first().getByRole("button", { name: "Undo", exact: true })).toBeInViewport();
         if (confirmations === 1) await markSent(page, review, name, ids[1]);
       }
@@ -371,6 +372,7 @@ test.describe("on a phone", () => {
     await page.goto("/jumps"); await ready(page);
     const card = page.locator(`#jump-${ids[0]}`);
     await card.getByRole("button", { name: /^More options for/ }).click();
+    await card.locator(".later-more > summary").click();
     await record(page, card.getByRole("button", { name: /^Mark done for/ }), ids[0]);
     await expect(confirmationOf(page.locator("#follow-up-confirmations"), ids[0])).toBeVisible();
     await page.getByRole("button", { name: `Review message for ${names[2]}`, exact: true }).click();
@@ -391,13 +393,13 @@ test.describe("on a phone", () => {
       // Through the channel choice, the handoff and the outcomes: each control is in the clear when it takes focus. The
       // pass stops at the last outcome; tabbing on would leave the page, and refocusing it runs Today's account check.
       const reached: string[] = [];
-      for (let step = 0; step < 12 && reached.at(-1) !== "Skip Beat"; step++) {
+      for (let step = 0; step < 12 && reached.at(-1) !== "Later"; step++) {
         await page.keyboard.press("Tab");
         const focused = await settledFocus(page);
         reached.push(focused.name);
         expect(focused, `${focused.name} is covered: ${JSON.stringify(focused.at)}`).toMatchObject({ uncovered: true });
       }
-      expect(reached).toEqual(expect.arrayContaining(["Email", "Call", `Open text for ${name}`, `Mark sent for ${name}`, "Skip Beat"]));
+      expect(reached).toEqual(expect.arrayContaining(["Email", "Call", `Open text for ${name}`, `Mark sent for ${name}`, "Later"]));
       if (confirmations === 1) await markSent(page, review, name, ids[1]);
     }
   });
@@ -626,6 +628,7 @@ test.describe("on a phone", () => {
     await page.goto("/jumps"); await ready(page);
     const card = page.locator(`#jump-${ids[0]}`);
     await card.getByRole("button", { name: /^More options for/ }).click();
+    await card.locator(".later-more > summary").click();
     await record(page, card.getByRole("button", { name: /^Mark done for/ }), ids[0]);
     await expect(page.locator("#follow-up-confirmations [data-follow-up-undo]")).toContainText(names[0]);
     await expect(headline(page)).toHaveText("2 follow-ups need your attention.");
@@ -692,6 +695,7 @@ test.describe("on a wider screen", () => {
       // A list action after the question: its confirmation floats above the question, on screen and in the markup.
       const card = page.locator(`#jump-${ids[2]}`);
       await card.getByRole("button", { name: /^More options for/ }).click();
+      await card.locator(".later-more > summary").click();
       await record(page, card.getByRole("button", { name: /^Mark done for/ }), ids[2]);
       await expect(confirmationOf(page.locator("#follow-up-confirmations"), ids[2])).toBeVisible();
       const order = await page.locator("#follow-up-confirmations").evaluate(stack => {
@@ -743,7 +747,8 @@ test.describe("on a wider screen", () => {
   test("Skip doesn't raise Done where Done counts only completed follow-ups", async ({ page }) => {
     await page.goto("/jumps"); await ready(page);
     await expect(doneCount(page)).toHaveText("0");
-    await record(page, openReview(page).getByRole("button", { name: "Skip Beat", exact: true }), ids[0]);
+    await openReview(page).getByRole("button", { name: "Later", exact: true }).click();
+    await record(page, page.getByRole("dialog", { name: "Do this later", exact: true }).getByRole("button", { name: "Skip Beat", exact: true }), ids[0]);
     await expect(headline(page)).toHaveText("2 follow-ups need your attention.");
     await expect(confirmationOf(openReview(page), ids[0])).toContainText("Follow-up skipped");
     await expect(doneCount(page)).toHaveText("0");

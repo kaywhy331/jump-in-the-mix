@@ -4,6 +4,7 @@ import { prisma } from "../src/lib/prisma";
 import { readWorkflowDefinition, saveWorkflowConfiguration, workflowJson } from "../src/lib/mix-workflow";
 import { emptyWorkflow, emptyWorkflowState } from "../src/lib/mix-workflow-types";
 import { axeInPage } from "./axe-in-page";
+import { openMapOptions, openMixes } from "./journey-panes";
 
 test.skip(!/^postgres(?:ql)?:\/\/[^@]*@(?:localhost|127\.0\.0\.1):\d+\/jitm_design_/.test(process.env.DATABASE_URL ?? ""), "Requires isolated local fixtures.");
 test.use({ screenshot: "off", video: "off", trace: "off", serviceWorkers: "block" });
@@ -90,6 +91,7 @@ test("compact layouts retain keyboard access, status counts and both themes", as
     await page.setViewportSize({ width, height: 1000 }); await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     if (process.env.CONNECTION_ARTIFACTS) await page.screenshot({ path: `${process.env.CONNECTION_ARTIFACTS}/analytics-${width}-${theme}.png`, fullPage: true });
+    await openMixes(page);
     const canvas = await page.getByRole("region", { name: /^Scrollable journey diagram/ }).boundingBox(); expect(canvas!.width).toBeGreaterThan(280);
     const results = await axeInPage(page).include('[aria-label="Mix and Beat journey"]').include('[aria-label="Journey details"]').withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze(); expect(results.violations).toEqual([]);
     if (process.env.CONNECTION_ARTIFACTS) await page.screenshot({ path: `${process.env.CONNECTION_ARTIFACTS}/analytics-${width}-${theme}.png`, fullPage: true });
@@ -190,6 +192,8 @@ test("Journey pane boundaries match Contacts and Mixes, and narrow panes keep se
 test("connection drafts survive pane changes and narrow deep links reveal check-ins", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const panels = page.getByRole("navigation", { name: "Journey workspace panels", exact: true });
+  await openMixes(page);
+  await openMapOptions(page);
   await page.getByRole("button", { name: "Setup", exact: true }).click();
   await page.locator(`[data-workflow-node="${mixes[0]}"]`).getByRole("button", { name: /^Welcome(?: On| Beats| Mix|$)/ }).click();
   // Selecting keeps the map in view (040fc25); the Mix's details open on request.

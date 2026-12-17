@@ -5,8 +5,8 @@ import { reviewIntakeAction } from "@/lib/intake-actions";
 import type { IntakeReviews } from "@/lib/intake-review-reader";
 
 export function NeedsReviewLink({ count, today = false }: { count: number | null; today?: boolean }) {
-  // Today keeps its first screen for the work: the entry shows once an inquiry waits, or when they could not be checked (UXA-02).
-  if (today && count === 0) return null;
+  // Each list keeps its first screen for its people: the entry shows once an inquiry waits, or when they could not be checked (UXA-02).
+  if (count === 0) return null;
   const NavigationLink = today ? TodayLink : Link;
   return <div className="needs-review-entry" data-review-count={count ?? "unavailable"}>
     <NavigationLink className="button" href="/contacts/review">Needs review{count !== null ? ` · ${count}` : ""}</NavigationLink>
@@ -29,7 +29,10 @@ export function IntakeReviewPanel({ review, viewOnly, basePath = "/contacts/revi
       <button className="button">Search review queue</button>
     </form>
     {!review.items.length && <p className="muted-copy">{review.search ? "No inquiries match this search." : "No inquiries waiting for review."}</p>}
-    {review.items.map(({ work, payload, sourceName, matches }) => <article className="intake-review" key={work.id} id={`receipt-${work.receiptId}`} data-work-item-id={work.id}>
+    {review.items.map(({ work, payload, sourceName, matches }, index) => {
+      // The first inquiry on Review inquiries carries the one filled button; with nobody to link, that is Create.
+      const lead = !index && basePath === "/contacts/review", linkable = matches.some(contact => !contact.archivedAt);
+      return <article className="intake-review" key={work.id} id={`receipt-${work.receiptId}`} data-work-item-id={work.id}>
       <h3>{work.contactName}</h3><p>{sourceName} · {payload.email || "No email"} · {payload.phone || "No phone"}</p>
       <p className="muted-copy">{journeyEventLabel(payload.eventType)}. Accepting this inquiry applies your matching journey rules.</p>
       {payload.message && <p className="preserve-lines">{payload.message}</p>}
@@ -42,12 +45,12 @@ export function IntakeReviewPanel({ review, viewOnly, basePath = "/contacts/revi
         {matches.some(contact => contact.archivedAt) && <p className="muted-copy">An archived person matches these details. <Link className="inline-action" href="/contacts/archived">Restore them</Link> to link this inquiry, or create a separate contact if appropriate.</p>}
         {!matches.length && <p className="muted-copy">No matching contact is available. Create a separate contact or ignore this inquiry.</p>}
         <div className="form-actions">
-          <button className="button primary" name="decision" value="link" disabled={viewOnly} aria-describedby={viewOnly ? "review-view-only" : undefined}>Link to selected person</button>
-          <button className="button" name="decision" value="create" disabled={viewOnly} aria-describedby={viewOnly ? "review-view-only" : undefined}>Create a separate contact</button>
-          <button className="button" name="decision" value="ignore" disabled={viewOnly} aria-describedby={viewOnly ? "review-view-only" : undefined}>Ignore inquiry</button>
+          <button className={`button${lead && linkable ? " primary" : ""}`} name="decision" value="link" disabled={viewOnly} aria-describedby={viewOnly ? "review-view-only" : undefined}>Link to selected person</button>
+          <button className={`button${lead && !linkable ? " primary" : ""}`} name="decision" value="create" disabled={viewOnly} aria-describedby={viewOnly ? "review-view-only" : undefined}>Create a separate contact</button>
+          <button className="text-button" name="decision" value="ignore" disabled={viewOnly} aria-describedby={viewOnly ? "review-view-only" : undefined}>Ignore inquiry</button>
         </div>
       </form>
-    </article>)}
+    </article>; })}
     <nav className="pagination-bar" aria-label="Review pages"><span>Page {review.page} of {review.pages}</span>
       {review.page > 1 && <Link className="button" href={href(review.page - 1)}>Previous reviews</Link>}
       {review.page < review.pages && <Link className="button" href={href(review.page + 1)}>Next reviews</Link>}

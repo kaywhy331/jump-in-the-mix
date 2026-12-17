@@ -5,6 +5,7 @@ import { prisma } from "../src/lib/prisma";
 import { processWorkflowInstance, saveWorkflowConfiguration, startWorkflowInstance } from "../src/lib/mix-workflow";
 import { emptyWorkflow } from "../src/lib/mix-workflow-types";
 import { axeInPage } from "./axe-in-page";
+import { showJourneyAs } from "./journey-panes";
 
 // A Journey Start's success notice offers Undo for 10 seconds, and the Undo runs Stop this work for exactly the work
 // that Start saved (JITM-08 §2.5). Every account here is synthetic and is deleted after its test.
@@ -132,10 +133,7 @@ test("choosing a connection during the window keeps the Undo, which stops only t
   const undo = notice.getByRole("button", { name: "Undo", exact: true });
   await expect(undo).toBeVisible();
   // Phones open on Details and the list; connections are chosen from the map's Mixes pane.
-  if (testInfo.project.name === "mobile-chromium") {
-    await page.getByRole("navigation", { name: "Journey workspace panels" }).getByRole("button", { name: "Mixes", exact: true }).click();
-    await page.getByRole("group", { name: "Show the journey as" }).getByRole("button", { name: "Map", exact: true }).click();
-  }
+  if (testInfo.project.name === "mobile-chromium") await showJourneyAs(page, "Map");
   await page.getByRole("region", { name: "Connections for Estimate follow-up" }).getByRole("button", { name: /^After completion/ }).click();
   await page.clock.runFor(5_000);
   const kept = page.getByRole("status").filter({ hasText: SAVED });

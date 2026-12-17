@@ -85,7 +85,7 @@ test("a rejected email or phone is marked and focused in the Add and Edit forms"
     await expect(page.getByText("Add at least one: name, company, phone or email.", { exact: false }).first()).toBeVisible();
     await expect(page.getByText("Everything is required unless marked optional.", { exact: true })).toHaveCount(0);
     await page.getByLabel("First name", { exact: true }).fill(firstName);
-    await page.getByRole("button", { name: "+ Add email" }).click();
+    await page.getByRole("button", { name: "Add another email", exact: true }).click();
     await page.locator("#quick-email-0").fill(`field-${suffix}@example.com`);
     // The browser accepts an address without a dot in the domain; the server does not.
     await page.locator("#quick-email-1").fill("second@example");

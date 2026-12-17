@@ -29,3 +29,32 @@ describe("persona mixes", () => {
     }
   });
 });
+
+
+describe("built-in call talk tracks", () => {
+  const calls = PERSONAS.flatMap(persona => persona.mixes.flatMap(mix => mix.steps.filter(step => step.channel === "phone").map(step => ({ id: `${persona.id}/${mix.id}/${step.title}`, script: step.message }))));
+  it("covers the complete call inventory, including inherited calls", () => {
+    expect(calls).toHaveLength(7);
+    expect(new Set(calls.map(call => call.id)).size).toBe(calls.length);
+  });
+  it.each(calls)("$id gives the owner a complete spoken conversation", ({ script }) => {
+
+    const lines = script.trim().split("\n");
+    const words = script.trim().split(/\s+/u);
+    expect(words.length).toBeGreaterThanOrEqual(40);
+    expect(words.length).toBeLessThanOrEqual(70);
+    // JITM-04 §2.22: private coaching wraps the owner's spoken wording.
+    expect(lines[0]).toBe("Say hello and check it's a good time to talk");
+    expect(lines.at(-1)).toBe("Agree the next step before you hang up");
+    expect(lines[1]).toMatch(/^Hi, I[’']m /u);
+    const questions = lines.slice(2, -2);
+    expect(questions.length).toBeGreaterThanOrEqual(2);
+    expect(questions.length).toBeLessThanOrEqual(3);
+    for (const question of questions) expect(question).toMatch(/^[^?]+\?$/u);
+    expect(script.match(/\?/gu)).toHaveLength(questions.length);
+    expect(lines.at(-2)).toMatch(/^(Thanks|I’ll|Let’s) .+\.$/u);
+    expect(script).not.toMatch(/\b(snooze|record|choose|mark done|reminder|workflow)\b/iu);
+    // The original call notes contain no merge fields; keep that contract.
+    expect(script.match(/\{\{[^}]+\}\}/gu) ?? []).toEqual([]);
+  });
+});

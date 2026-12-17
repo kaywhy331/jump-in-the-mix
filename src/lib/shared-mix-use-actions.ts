@@ -73,5 +73,5 @@ export async function useSharedMixTemplateAction(formData: FormData): Promise<vo
   } catch (error) {
     fail(sharedMixId, setupRefusal(error), session);
   }
-  redirect(`/mixes/${result.mixId}/edit?imported=1${status === "ACTIVE" ? "&activated=1" : ""}`);
+  redirect(`/mixes?mix=${encodeURIComponent(result.mixId)}&imported=1${status === "ACTIVE" ? "&activated=1" : ""}#selected-mix`);
 }

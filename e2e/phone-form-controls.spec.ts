@@ -2,7 +2,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { applyRenderedTheme } from "./theme-fixture";
 
 const publicRoutes = ["/", "/for/real-estate-agents", "/waitlist"];
-const ownerRoutes = ["/contacts", "/contacts/new", "/calendar", "/settings/business", "/settings/notifications", "/account/preferences"];
+const ownerRoutes = ["/contacts", "/contacts/new", "/calendar", "/settings/business/details", "/settings/notifications", "/account/preferences/scheduling"];
 const fields = "input:visible, select:visible, textarea:visible";
 let cookies: Awaited<ReturnType<BrowserContext["cookies"]>>;
 
@@ -34,11 +34,15 @@ for (const route of [...publicRoutes, ...ownerRoutes]) {
     const response = await page.goto(route);
     expect(response?.status()).toBe(200);
     await expect(page.locator("main")).toBeVisible();
-    await expect(page.getByText("Your saved work is being loaded.", { exact: false })).toBeHidden();
+    await expect(page.locator("[data-skeleton]:visible")).toHaveCount(0);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect(new URL(page.url()).pathname).toBe(route);
     await expect(page.locator('.product-demo[aria-busy="true"]')).toHaveCount(0);
-    if (route === "/calendar") await page.getByRole("link", { name: "New event", exact: true }).click();
+    if (route === "/calendar") {
+      await page.getByRole("link", { name: "New event", exact: true }).click();
+      // On a phone the form takes the agenda's place.
+      await expect(page.locator("#schedule-event form")).toBeVisible();
+    }
     // Include optional fields after opening their normal disclosure controls.
     for (const details of await page.locator("main details:has(input, select, textarea)").all()) {
       if (await details.isVisible() && await details.getAttribute("open") === null) {
@@ -84,7 +88,7 @@ test("compact desktop control sizes stay unchanged from 768px", async ({ page, c
   await page.goto("/contacts");
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    await expect(page.locator('.contact-header-search input[type="search"]')).toHaveCSS("font-size", "15px");
+    await expect(page.locator('.contact-header-search input[type="search"]')).toHaveCSS("font-size", "16px");
     await expect(page.locator('.contact-list-summary select')).toHaveCSS("font-size", "13px");
   }
 });

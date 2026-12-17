@@ -126,10 +126,13 @@ for (const appearance of ["light", "dark"]) {
       const href = `/jumps?jump=${pending.id}&range=all`;
       if (surface === "Today") {
         await expect(next(page).locator(".contact-next-description")).toHaveAttribute("data-next-action-kind", "outcome");
-        const summary = next(page).locator("summary");
+        const summaries = next(page).locator("summary"), summary = summaries.first();
         await expect.poll(() => summary.evaluate(element => Object.keys(element).some(key => key.startsWith("__reactProps")))).toBe(true);
         await summary.click();
-        await expect(next(page).locator("details.next-action-secondary")).toHaveAttribute("open", "");
+        await expect(next(page).locator("details.next-action-secondary").first()).toHaveAttribute("open", "");
+        // The contact page folds its later dates too; open every group so each control is checked.
+        for (const other of (await summaries.all()).slice(1)) { await other.focus(); await page.keyboard.press("Enter"); }
+        await expect(next(page).locator("details.next-action-secondary:not([open])")).toHaveCount(0);
       }
       await expect(next(page).locator(`a[href="${href}"]`).first()).toBeVisible();
       await installRefresh(page);
@@ -182,12 +185,15 @@ for (const appearance of ["light", "dark"]) {
           const sizes = elements.map(element => parseFloat(getComputedStyle(element).fontSize));
           elements.forEach((element, i) => { element.style.fontSize = `${sizes[i] * scale}px`; });
         }, viewport.text);
-        const summary = next(page).locator("summary");
+        const summaries = next(page).locator("summary"), summary = summaries.first();
         // A native summary can toggle before hydration and have Enter replayed afterwards.
         await expect.poll(() => summary.evaluate(element => Object.keys(element).some(key => key.startsWith("__reactProps")))).toBe(true);
         await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
         await summary.focus(); await page.keyboard.press("Enter");
-        await expect(next(page).locator("details.next-action-secondary")).toHaveAttribute("open", "");
+        await expect(next(page).locator("details.next-action-secondary").first()).toHaveAttribute("open", "");
+        // The contact page folds its later dates too; open every group so each control is checked.
+        for (const other of (await summaries.all()).slice(1)) { await other.focus(); await page.keyboard.press("Enter"); }
+        await expect(next(page).locator("details.next-action-secondary:not([open])")).toHaveCount(0);
         for (const control of await next(page).locator("a, summary").all()) {
           await control.scrollIntoViewIfNeeded(); await control.focus();
           await expect(control).toBeFocused();
@@ -223,6 +229,9 @@ for (const appearance of ["light", "dark"]) {
     await page.setViewportSize({ width, height: 900 }); await theme(page, appearance);
     await visit(page, `/contacts/${contact.id}`);
     await expect(next(page).locator(".contact-review-button")).toHaveText("Record outcome");
+    // What comes due later waits in one fold, so the card opens on what needs attention now.
+    const laterDates = next(page).locator("summary").filter({ hasText: /^3 later dates$/ });
+    await expect(async () => { await laterDates.click(); await expect(next(page).locator("details.next-action-secondary[open]")).toHaveCount(1, { timeout: 1_000 }); }).toPass();
     for (const item of [future, later]) {
       const link = next(page).locator(`a[href="/jumps?jump=${item.id}&range=all"]`);
       await expect(next(page).locator(`a.next-action-link[href="/jumps?jump=${item.id}&range=all"]`)).toBeVisible();

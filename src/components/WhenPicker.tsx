@@ -3,6 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AppIcon } from "@/components/AppIcon";
 import { useSheetDismiss } from "@/lib/gestures/useSwipe";
+import { dateInputInTimezone } from "@/lib/date-input";
 import { slotAvailability, type BookedInterval } from "@/lib/calendar-availability";
 import { DATE_KEY, addDays, compareDateKeys, dateKeyOf, formatDateLong, formatDateTrigger, formatMonthTitle, formatTimeLabel, keyboardDateTarget, keyboardSlotTarget, minutesOf, monthGrid, parseDateKey, quickSelects, splitLocal, timeSlots, weekdayLabels } from "@/lib/when-picker";
 
@@ -36,6 +37,7 @@ export type WhenPickerProps = {
   className?: string;
   // The user's saved BCP 47 locale; the formatters otherwise use one fixed locale so server and client match.
   locale?: string;
+  timezone?: string;
 };
 
 type View = "date" | "time";
@@ -50,7 +52,7 @@ function monthOf(key: string, fallback: string): { year: number; month: number }
 
 const hasModifier = (event: KeyboardEvent) => event.altKey || event.ctrlKey || event.metaKey;
 
-export function WhenPicker({ label, date, time, onChange, variant = "sheet", dateName, timeName, minDate, noPast, disabled, quickSelect = true, availability, allowOverlap, slotRange, hint, className = "", locale }: WhenPickerProps) {
+export function WhenPicker({ label, date, time, onChange, variant = "sheet", dateName, timeName, minDate, noPast, disabled, quickSelect = true, availability, allowOverlap, slotRange, hint, className = "", locale, timezone }: WhenPickerProps) {
   const uid = useId();
   const withTime = time !== undefined;
   const [open, setOpen] = useState<View | null>(null);
@@ -70,7 +72,16 @@ export function WhenPicker({ label, date, time, onChange, variant = "sheet", dat
   const focusOnView = useRef(false);
 
   // Today is read in the browser so server and client render the same absolute label first.
-  useEffect(() => { setToday(dateKeyOf(new Date())); }, []);
+  useEffect(() => {
+    const refresh = () => {
+      const now = new Date();
+      setToday(timezone ? dateInputInTimezone(now, timezone) : dateKeyOf(now));
+    };
+    refresh();
+    if (!open) return;
+    const timer = window.setInterval(refresh, 60_000);
+    return () => window.clearInterval(timer);
+  }, [open, timezone]);
   const earliest = minDate ?? (noPast ? today ?? undefined : undefined);
   const isPast = (key: string) => Boolean(earliest && compareDateKeys(key, earliest) < 0);
 

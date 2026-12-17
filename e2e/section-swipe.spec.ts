@@ -273,7 +273,7 @@ test.describe("on a touch phone", () => {
     for (const [from, link, at] of [
       ["/contacts", `#workspace-main a.contact-open[href="/contacts/${contactId}"]`, new RegExp(`/contacts/${contactId}$`)],
       [`/mixes?mix=${mixId}`, '.mix-view-tabs a:text-is("Edit")', /view=edit/],
-      ...["/journey", "/calendar", "/settings", "/account/preferences"].map(href => ["/more", `#workspace-main a.settings-hub-card[href="${href}"]`, new RegExp(`${href}$`)])
+      ...["/journey", "/calendar", "/settings", "/account/preferences"].map(href => ["/more", `#workspace-main .more-page a[href="${href}"]`, new RegExp(`${href}$`)])
     ] as Array<[string, string, RegExp]>) {
       await open(page, from);
       await ready(page);
@@ -287,11 +287,14 @@ test.describe("on a touch phone", () => {
   test("the Mixes pane switcher stays as it is: with each pane selected, a swipe changes the section and never the pane", async ({ page }) => {
     const panes = page.locator(".mix-phone-panes");
     const selected = () => panes.locator("[aria-pressed=true]").textContent();
+    // The list itself has no pane row above it: choosing it again has nothing to press.
+    const choose = async (pane: string) => { if (await selected() !== pane) await panes.getByRole("button", { name: pane }).click(); };
     const w = width(page);
     for (const pane of ["Mixes", "Beats", "Details"]) {
       for (const [swipe, to] of [[next, "/more"], [previous, "/contacts"]] as const) {
         await open(page, `/mixes?mix=${mixId}`);
-        await panes.getByRole("button", { name: pane }).click();
+        await ready(page);
+        await choose(pane);
         expect(await selected()).toBe(pane);
         // A drag held, then cancelled, leaves the pane where it was.
         await ready(page);
@@ -308,7 +311,7 @@ test.describe("on a touch phone", () => {
         await page.goBack();
         await expect(page).toHaveURL(new RegExp(`/mixes\\?mix=${mixId}$`));
         const swiped = await selected();
-        await panes.getByRole("button", { name: pane }).click();
+        await choose(pane);
         await page.locator(".mobile-nav").getByRole("link", { name: label(to) }).click();
         await expect(page).toHaveURL(new RegExp(`${to}$`));
         await page.goBack();

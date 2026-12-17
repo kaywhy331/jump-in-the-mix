@@ -8,6 +8,7 @@ import { AppIcon } from "@/components/AppIcon";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { activateMixAction, pauseMixAction, archiveMixAction } from "@/lib/mix-lifecycle-actions";
 import { Notice } from "@/components/Notice";
+import { ResultCard } from "@/components/ResultCard";
 import { UrlErrorNotice } from "@/components/UrlErrorNotice";
 import { requireWorkspace } from "@/lib/auth";
 import { mergeGroupActivity } from "@/lib/group-activity";
@@ -20,12 +21,12 @@ import { workflowEditorData } from "@/lib/mix-workflow";
 import { MarketplaceNotices, MarketplaceShare } from "@/components/MarketplaceShare";
 import { archiveShareEffect } from "@/lib/marketplace-service";
 import { contactStageChoices } from "@/lib/mix-stage";
-import { localDateTimeLabel, mixStatusLabel, zoneLabel } from "@/lib/display-labels";
+import { beatsOverDays, localDateTimeLabel, mixStatusLabel, zoneLabel } from "@/lib/display-labels";
 import { previewBeatWording, readBeatPreviewContext } from "@/lib/workflow-start-preview";
 import { UserFacingError } from "@/lib/user-facing-error";
 
 
-export type MixWorkspaceSearchParams = { view?: string; activate?: string; error?: string; at?: string; sig?: string; created?: string; updated?: string; imported?: string; previewContact?: string; previewSearch?: string };
+export type MixWorkspaceSearchParams = { view?: string; activate?: string; error?: string; at?: string; sig?: string; created?: string; updated?: string; imported?: string; activated?: string; previewContact?: string; previewSearch?: string };
 
 export async function MixWorkspace({ mixId, query = {}, libraryHref }: { mixId: string; query?: MixWorkspaceSearchParams; embedded?: boolean; libraryHref?: string }) {
   const { session, workspace, user, impersonation } = await requireWorkspace();
@@ -79,6 +80,9 @@ export async function MixWorkspace({ mixId, query = {}, libraryHref }: { mixId: 
   const archiveCopy = `This Mix stops creating new follow-ups. Completed history stays available.${shareEffect?.mix ? " It also stops being shared on the Marketplace; copies people already added stay theirs." : ""}${shareEffect?.megaMix ? ` Your shared Mega-Mix “${shareEffect.megaMix}” stops being shared too, because none of its other Mixes can be shared.` : ""}`;
   const editing = query.view === "edit" || query.activate === "1" || Boolean(query.error);
   const baseHref = libraryHref ?? `/mixes?mix=${encodeURIComponent(mix.id)}`;
+  // A copy that was just added opens on what the owner got, not in the editor (JITM-08 §2.51).
+  const ready = !editing && query.imported === "1";
+  const startHref = mix.status === "ACTIVE" ? `/journey?mix=${encodeURIComponent(mix.id)}&start=1` : `/mixes?mix=${encodeURIComponent(mix.id)}&view=edit&activate=1#mix-audience`;
   const previewSearch = typeof query.previewSearch === "string" ? query.previewSearch.trim().slice(0, 160) : "";
   const previewContactId = typeof query.previewContact === "string" ? query.previewContact : "";
   const previewPageSize = 20;
@@ -96,12 +100,16 @@ export async function MixWorkspace({ mixId, query = {}, libraryHref }: { mixId: 
   return <div className="mix-edit-columns">
     <section id="selected-mix" className="mix-editor-workspace" aria-label="Selected Mix">
       <header className="mix-selected-header"><div><h2>{mix.name}</h2><span className="status-pill">{mixStatusLabel(mix.status)}</span></div>
-        <nav className="mix-view-tabs" aria-label="Mix view">{!impersonation && mix.source !== "ONE_TIME" && <MarketplaceShare kind="MIX" targetId={mix.id} targetName={mix.name} workspaceId={workspace.id} canEdit={workspace.ownerId === user.id} />}<Link className="button small" href={baseHref} aria-current={!editing ? "page" : undefined} data-back-link={editing || undefined}><AppIcon name="eye" />Preview</Link>{!impersonation && <Link className="button small" href={`${baseHref}&view=edit`} aria-current={editing ? "page" : undefined}><AppIcon name="edit" />Edit</Link>}{!impersonation && mix.status === "ACTIVE" && mix.source !== "ONE_TIME" && <Link className="button small primary mix-start-action" href={`/journey?mix=${encodeURIComponent(mix.id)}&start=1`} aria-label={`Start ${mix.name} for someone`}><AppIcon name="play" />Start</Link>}</nav>
+        <nav className="mix-view-tabs" aria-label="Mix view">{editing ? <Link className="button small" href={baseHref} data-back-link><AppIcon name="eye" />Preview</Link> : <>{!impersonation && mix.source !== "ONE_TIME" && <MarketplaceShare kind="MIX" targetId={mix.id} targetName={mix.name} workspaceId={workspace.id} canEdit={workspace.ownerId === user.id} />}{!impersonation && <Link className="button small" href={`${baseHref}&view=edit`}><AppIcon name="edit" />Edit</Link>}</>}</nav>
       </header>
       <MarketplaceNotices workspaceId={workspace.id} mixId={mix.id} reports={false} />
       {query.created === "manual" && <Notice type="success">Mix created.</Notice>}
       {query.updated && <Notice type="success">Mix saved.</Notice>}
-      {query.imported && <Notice type="success">Your copy is ready to edit.</Notice>}
+      {ready && <ResultCard id="mix-ready" title={`${mix.name} is ready`} items={[
+        { id: "beats", icon: "message", title: beatsOverDays(mix.steps.map(step => ({ channel: step.stepVersion.stepTemplate.channel, dayOffset: step.dayOffset }))), detail: "The wording is yours to change." },
+        { id: "start", icon: "people", title: query.activated ? "Turned on" : "Nothing sends yet", detail: query.activated ? "It starts for the people you chose." : "It starts when you choose who it is for." }]}>
+        {!impersonation && <Link className="button primary" href={query.activated ? `/journey?mix=${encodeURIComponent(mix.id)}` : startHref}>{query.activated ? "View people" : "Choose who starts"}</Link>}
+      </ResultCard>}
       <UrlErrorNotice params={query} viewer={session} />
       {!editing && mix.description && <p className="mix-selected-description">{mix.description}</p>}
       {!editing && <details open={Boolean(previewContactId || previewSearch)}>
@@ -122,7 +130,7 @@ export async function MixWorkspace({ mixId, query = {}, libraryHref }: { mixId: 
         </div>
       </details>}
       {previewError && <Notice type="error">{previewError}</Notice>}
-      {editing && !impersonation ? <MixEditor customFields={customFields.map(field => ({ token: customFieldPlaceholder(field.key), label: field.name }))} reviewBeforeActivation={activationPreference?.reviewMixActivation ?? true}
+      {editing && !impersonation ? <MixEditor openStart={query.activate === "1"} customFields={customFields.map(field => ({ token: customFieldPlaceholder(field.key), label: field.name }))} reviewBeforeActivation={activationPreference?.reviewMixActivation ?? true}
         workflowSources={workflow.mixes.filter(item => item.status !== "ARCHIVED" && item.source !== "ONE_TIME").map(({ id, name }) => ({ id, name }))}
         workflowRevision={workflow.revision}
         completionSourceId={workflow.configuration.rules.find(rule => rule.id === `mix-start:${mix.id}`)?.source.mixId}
@@ -173,6 +181,7 @@ export async function MixWorkspace({ mixId, query = {}, libraryHref }: { mixId: 
           }))
         }}
       /> : <MixBeatPreview steps={mix.steps} gatedStepIds={workflow.configuration.gatedStepIds} timezone={timezone} locale={activationPreference?.locale ?? "en-US"} triggerMode={mix.triggerMode} wording={wording} contactName={previewContext?.contact.displayName} />}
+      {!editing && !ready && !impersonation && mix.status === "ACTIVE" && mix.source !== "ONE_TIME" && <div className="save-bar mix-main-action"><Link className="button primary" href={startHref}><AppIcon name="play" /><span>Start <span className="sr-only">{mix.name} </span>for someone</span></Link></div>}
     </section>
     <aside className="mix-context-pane" aria-label="People and Journey connections">
       <section><h3><AppIcon name="clock" />Starts</h3><p>{mix.triggerMode === "MANUAL_START" ? "When you start it or a connected path arrives." : mix.triggerMode === "BROADCAST" ? "On a scheduled date." : "When its date is added."}</p>{mix.stage?.isActive && <p>Moves people to the {mix.stage.name} stage.{contactStages?.paused ? " Automatic transitions are paused, so no one moves for now." : ""}</p>}{broadcastSchedule && <p>{localDateTimeLabel(formatDateInput(broadcastSchedule.localDate), formatTimeInput(broadcastSchedule.timeMinutes), activationPreference?.locale ?? "en-US", new Date(), broadcastSchedule.timezone)} · {zoneLabel(broadcastSchedule.timezone)}</p>}</section>

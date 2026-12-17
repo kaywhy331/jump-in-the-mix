@@ -2,9 +2,9 @@
 id: JITM-06
 title: Design system
 status: active
-version: 1.3.0
+version: 2.0.0
 owner: Kevin
-last_reviewed: 2026-11-11
+last_reviewed: 2026-12-13
 applies_to: [ui, styles, components, icons, themes, app, public-pages, staff]
 supersedes: [docs/design/DESIGN_GUIDELINES.md]
 sources:
@@ -73,16 +73,18 @@ Neighboring topics have their own homes:
 
 **2.7** Colors MUST come from the semantic tokens in `src/styles/design-tokens.css` (§3). Stylesheets, CSS modules and components MUST NOT add hex, `rgb()` or system-color literals, or styles that work in one theme only. A new color is a new token with a value for each theme. Email HTML, which cannot use CSS variables, is outside this rule. [SOURCE docs/design/DESIGN_GUIDELINES.md:13] [SHIPPED 9439fd6 src/styles/design-tokens.css:4-153]
 
-**2.8** The export's 25 light and 18 dark token values are reproduced exactly. Changing one needs Kevin's decision through WF-08. The shipped extensions in §3 are part of the palette. [SOURCE docs/beta-audit-2026-09-26/lanes/08-design-a11y-copy.md:242] [SHIPPED 9439fd6 src/styles/design-tokens.css:4-31]
+**2.8** The export's 25 light and 18 dark token values are reproduced exactly. Changing one needs Kevin's decision through WF-08. The shipped extensions in §3 are part of the palette. `--neutral-wash` is one of them: the quiet selection fill of the signed-in app. [OWNER 2026-12-13 D132] [SOURCE docs/beta-audit-2026-09-26/lanes/08-design-a11y-copy.md:242] [SHIPPED 9439fd6 src/styles/design-tokens.css:4-31]
 
 **2.9** The four surfaces stay distinct: `--page` (canvas), `--surface` (rail, fields, search, drafts, group bands), `--raised` (sheets, popups, buttons) and `--selected` (the selected segment). [SOURCE docs/design/jump-in-the-mix-designs/screens/ThemeTokens.html:21 (surface swatches)] [SOURCE docs/design/DESIGN_GUIDELINES.md:15]
 
 **2.10** Each violet token has one role:
-- `--violet`: fills (primary buttons, Quick Add, the chosen date) with `--on-violet` text, identical in both themes;
+- `--violet`: the fill of the main action (`.button.primary`) with `--on-violet` text, identical in both themes;
 - `--violet-text`: violet text and icons;
 - `--violet-mark`: marks (focus ring, active icons, dots, timeline points);
 - `--violet-wash`: quiet selection and the owner's drafts;
 - `--violet-ink`: text on `--violet-wash`.
+
+Inside the signed-in app, sign-in, setup and the account check, violet is the main action's alone: those shells set the four other violet roles to ink and to `--neutral-wash`, so icons, badges, tabs, selection, notes and Quick Add are neutral, and a screen shows at most one violet fill (§2.37). A text link (`.text-link`, `.inline-action`) keeps the violet text color, `--link`, because JITM-10 §2.8 needs it to differ from the words around it; a link that stands alone with a chevron is neutral. Public pages and the messages of the app itself (JITM-03 §2.13) keep all five roles. The focus ring keeps its own color, `--focus`. [OWNER 2026-12-13 D132]
 
 Which fills may carry white text: JITM-10 §2.6. [SOURCE docs/design/DESIGN_GUIDELINES.md:15] [SHIPPED 9439fd6 src/styles/design-system.css:14-16]
 
@@ -152,7 +154,7 @@ Which fills may carry white text: JITM-10 §2.6. [SOURCE docs/design/DESIGN_GUID
 
 **2.31** Each component has one clear style owner. Fix the owning rule instead of stacking a later, more specific override. Shared defaults use zero-specificity `:where()` selectors so deliberate page rules still apply. [SOURCE docs/design/CONTACTS_FORENSIC_AUDIT_2026-09-19.md:74] [SHIPPED 9439fd6 src/styles/disclosures.css:9-10] [SHIPPED 9439fd6 src/styles/phone-icons.css:1-4]
 
-**2.32** The design layer has no spacing, type or z-index scale yet; those exist only in legacy `base.css`. Take such values from the matching export screen and reuse values already in the file. Do not add a new scale without WF-08. The motion scale is §2.39, added through WF-08 (D130). [SHIPPED 9439fd6 src/styles/base.css:24-42] [PROPOSED]
+**2.32** Spacing, type and corners each have one scale in `design-tokens.css`. Spacing is `--space-1` to `--space-8` (4, 8, 12, 16, 24, 32, 48 and 64px, with `--space-half` at 2px); type is the nine sizes of §3; the phone page gutter is `--page-gutter` (16px). Text sizes in the product MUST come from the type scale, and gaps SHOULD come from the spacing scale: a size between two steps is a mistake, not a new step. Public display headings keep their fluid sizes (§2.35). [OWNER 2026-12-13 D132] There is no z-index scale in the design layer yet; reuse the values in `base.css`. Do not add a new scale without WF-08. The motion scale is §2.39, added through WF-08 (D130). [SHIPPED 9439fd6 src/styles/base.css:24-42] [PROPOSED]
 
 ### Audit-derived visual patterns
 
@@ -190,8 +192,10 @@ Animate `transform` and `opacity`, never `transition: all`. Script reads the tok
 | Status | `--late`, `--quiet`; `--status-{success,warning,danger}-{bg,ink}`, `--{success,warning,danger}-border` | Export; shipped |
 | Waitlist band | `--band`, `--band-text`, `--band-text-2`, `--band-late`, `--band-success` | Shipped |
 | Overlays | `--scrim`, `--shadow`, `--shadow-sheet`, `--shadow-sm`, `--shadow-md` | Shipped |
-| Shape and type | `--radius-control`, `--radius-sheet`, `--radius-bubble`, `--radius`; `--font-ui`, `--font-voice` | Export; `--radius` shipped |
-| Legacy aliases | `--ink`, `--muted`, `--brand`, `--on-brand`, `--brand-dark`, `--brand-soft`, `--focus`, `--danger` and others | Map onto export tokens; new code prefers the export names |
+| Shape and type | `--radius-control`, `--radius-sheet`, `--radius-bubble`, `--radius`, `--radius-small`; `--font-ui`, `--font-voice` | Export; `--radius` and `--radius-small` shipped |
+| Scales | `--space-half`, `--space-1` … `--space-8`, `--page-gutter`; `--type-caption` … `--type-display` | Shipped (D132) |
+| Quiet selection | `--neutral-wash` | Shipped (D132) |
+| Legacy aliases | `--ink`, `--muted`, `--brand`, `--on-brand`, `--brand-dark`, `--brand-soft`, `--focus`, `--link`, `--danger` and others | Map onto export tokens; new code prefers the export names, except for `--focus` and `--link`, which hold their color where §2.10 turns the violet roles to ink |
 
 **Type roles from the export** (size/line-height/weight in px):
 
@@ -204,6 +208,20 @@ Animate `transform` and `opacity`, never `transition: all`. Script reads the tok
 | Tab label | 11/14/600 (export; shipped 12/500, open: §6) | — |
 | Voice (Newsreader 400) | Preview 15/21 · draft 18/28 · Quick Add 19/28 | Draft 22/35 · Quick Add 24/36 |
 
+**The type scale** (D132, row 43) replaces the export's sizes where they differ; the export still gives weights and line heights:
+
+| Token | px | Used for |
+|---|---|---|
+| `--type-title` | 28 | The page title, the same on every screen |
+| `--type-section` | 24 | A person's or a result's heading |
+| `--type-heading` | 20 | Section headings |
+| `--type-voice` | 18 | The person's own words, sheet titles |
+| `--type-body` | 16 | Names, rows, fields, buttons |
+| `--type-support` | 14 | Supporting sentences |
+| `--type-meta` | 13 | Dates, hints, section labels |
+| `--type-caption` | 12 | Tab labels, counts |
+| `--type-display` | 32 | Public and wide-screen display |
+
 Sources: `screens/Main.html`, `Review.html`, `QuickAdd.html`, `DesktopToday.html`, `DesktopMixes.html`, `DesktopQuickAdd.html` (line 21 of each).
 
 Shared overlays and disclosures (O2; `src/styles/popups.css`, `src/styles/disclosures.css`): popup supporting text is 14px in `--text-2`; a disclosure summary is 14/600 with a trailing 16px chevron. Their behavior is JITM-08 §2.10 and JITM-08 §2.19.
@@ -214,10 +232,10 @@ Shared overlays and disclosures (O2; `src/styles/popups.css`, `src/styles/disclo
 
 | Purpose | Components |
 |---|---|
-| Frame and navigation | `AppShell`, `Nav` / `AccountNav`, `BackLink`, `ContactsBackLink`, `MixLibraryNav`, `MixLibraryShell`, `TodayNavigation`, `Logo` |
+| Frame and navigation | `AppShell`, `Nav` / `AccountNav`, `BackLink`, `ContactsBackLink`, `SettingsRow`, `MixLibraryHeader`, `MixLibraryNav`, `MixLibraryShell`, `TodayNavigation`, `Logo` |
 | Overlays | `Sheet`, `ConfirmDialog`, `useConfirmDialog`, `ReviewDialog`, `QuickAdd`, `BrandTermsHelp` |
 | Forms | `SaveBar`, `ActionForm`, `FormGuard`, `FormSubmitButton`, `RequiredFieldsNote`, `PasswordInput`, `TimezonePicker`, `WhenPicker`, `CopyField` |
-| Feedback | `Notice`, `UrlErrorNotice`, `EmptyState`, `PreparationNotice`, `ViewOnlySupportNotice` |
+| Feedback | `Notice`, `UrlErrorNotice`, `EmptyState`, `ResultCard`, `ProgressBar`, `PageSkeleton`, `PreparationNotice`, `ViewOnlySupportNotice` |
 | Content | `AppIcon`, `AppearanceControl` / `AppearanceSync`, `MergeFieldText`, `MixBeatPreview`, `PortableOutline`, `SchedulePreview` |
 | Public | `PublicLanding`, `PublicHeader`, `PublicFooter`, `PublicArticle`, `PublicDocument`, `PublicContents` |
 
@@ -298,3 +316,4 @@ Under §2.33 (D24), each unexplained difference below defaults to the export val
 
 - 1.2.0 — 2026-11-09 — Base ef7a02c7b86d29d9c3ed5cab4928758166e24740. Add §2.34–§2.38; clarify §2.13, §2.16 and §2.28. Inventory actual public/ToC/save/empty/chip/skip roles and name missing-role owners; preserve export and owner exceptions.
 - 1.3.0 — 2026-11-11 — Base b9bfd1d64674f4a70a017b058fe7ceb1ba42ba39. New §2.39: the motion tokens for gestures (drag 1:1, a 220ms settle, a 180ms cancel and one easing), from Kevin's 2026-11-08 approval of the native navigation spec ("Approve the swipe spec, go with section swipe", D130). §2.32 now points to it; §6 notes the tokens are decided and not yet in `design-tokens.css` (JITM-NAV-01).
+- 2.0.0 — 2026-12-13 — Base cd168aaf. §2.10: violet is the main action's alone in the signed-in app. §2.32 and §3: one spacing scale and one type scale. §2.8 and §3 list the new tokens and the shared components `ResultCard`, `ProgressBar`, `PageSkeleton`, `SettingsRow` and `MixLibraryHeader` (D132, rows 42 and 43). Major because the violet roles change meaning.

@@ -23,7 +23,7 @@ vi.mock("@/lib/staff-invitations", () => ({ peekStaffInvitation: async () => nul
 vi.mock("@/lib/staff-invitation-actions", () => ({ acceptStaffInvitationAction: vi.fn() }));
 vi.mock("@/components/Logo", () => ({ Logo: () => null }));
 vi.mock("@/components/PublicTrustLinks", () => ({ PublicTrustLinks: () => null }));
-vi.mock("@/components/WaitlistForm", () => ({ WaitlistForm: () => null }));
+vi.mock("@/components/WaitlistForm", () => ({ WaitlistForm: ({ children }: { children?: ReactNode }) => children ?? null, WaitlistSteps: () => null }));
 
 import { requireWorkspace } from "../src/lib/auth";
 import { UNVERIFIED_ERROR_MESSAGE, withSignedError } from "../src/lib/form-errors";
