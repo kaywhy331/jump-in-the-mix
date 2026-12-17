@@ -95,7 +95,7 @@ test("a message the owner marks sent names that outcome in Done and phone calls 
   await page.goto("/jumps?channel=PHONE_CALL"); await ready(page);
   await page.getByRole("button", { name: "Review call for Sample Caller", exact: true }).click();
   const review = page.locator(".follow-up-review-sheet[open]");
-  await expect(review.getByText("(415) 555-0100")).toBeVisible();
+  await expect(review.locator(".review-send-hint")).toContainText("(415) 555-0100");
   await review.getByRole("button", { name: "Edit call notes", exact: true }).click();
   const notes = review.getByRole("textbox", { name: "Call notes", exact: true });
   await notes.fill("Updated call script before dialing.");

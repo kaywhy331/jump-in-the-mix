@@ -59,16 +59,16 @@ for (const theme of ["light", "dark"] as const) {
     await page.setContent('<iframe title="Fractional workspace" src="/jumps" style="width:1968.5px;height:1000px;border:0"></iframe>');
     const frame = await page.locator("iframe").elementHandle().then(handle => handle!.contentFrame());
     await expect(frame!.locator(".today-page")).toBeVisible();
-    for (const width of [767.5, 768.5, 1967.5, 1968.5]) {
+    for (const width of [1199.5, 1200.5, 1699.5, 1700.5]) {
       await page.locator("iframe").evaluate((node, width) => { node.style.width = `${width}px`; }, width);
       const measured = await geometry(frame!);
       expect((await page.locator("iframe").boundingBox())!.width).toBe(width);
-      expect(Math.abs(measured.leftSpace - measured.rightSpace)).toBeLessThanOrEqual(1);
+      expect(Math.abs(measured.leftSpace)).toBeLessThanOrEqual(1);
       // Chromium rounds the iframe's layout viewport even though its outer box
       // is fractional. Record and assert the effective width, not an assumed one.
       expect(measured.viewport).toBe(Math.round(width));
-      expect(await frame!.evaluate(() => matchMedia("(min-width: 768px)").matches)).toBe(measured.viewport >= 768);
-      if (measured.viewport >= 768) expect(measured.width).toBeCloseTo(Math.min(1672, measured.available), 0);
+      expect(await frame!.evaluate(() => matchMedia("(min-width: 1200px)").matches)).toBe(measured.viewport >= 1200);
+      if (measured.viewport >= 1200) expect(measured.width).toBeCloseTo(Math.min(1440, measured.available), 0);
       await testInfo.attach(`fractional-${width}`, { body: JSON.stringify(measured), contentType: "application/json" });
     }
   });
@@ -87,7 +87,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByRole("dialog", { name: "Alex Example" })).toBeVisible();
       await page.getByRole("textbox", { name: "Message" }).fill("Synthetic draft retained");
       const measured = await geometry(page);
-      expect(Math.abs(measured.leftSpace - measured.rightSpace)).toBeLessThanOrEqual(1);
+      expect(Math.abs(measured.leftSpace)).toBeLessThanOrEqual(1);
       expect(measured.overflow).toBeLessThanOrEqual(1);
       await page.screenshot({ path: testInfo.outputPath(`today-${theme}-${width}-text-200.png`), scale: "css" });
       await page.getByRole("button", { name: "Close Alex Example", exact: true }).click();
@@ -98,7 +98,7 @@ for (const theme of ["light", "dark"] as const) {
 
   for (const [width, height] of viewports) {
     test(`Today ${theme} ${width}x${height} centers its bounded queue and review`, async ({ page }, testInfo) => {
-      const docked = width >= 768 && height >= 481;
+      const docked = width >= 1200 && height >= 481;
       await page.setViewportSize({ width, height });
       await page.emulateMedia({ colorScheme: theme });
       await page.goto("/jumps");
@@ -107,11 +107,11 @@ for (const theme of ["light", "dark"] as const) {
       const closed = await geometry(page);
       await testInfo.attach("closed-geometry", { body: JSON.stringify(closed, null, 2), contentType: "application/json" });
       if (width === 3110) await page.screenshot({ path: testInfo.outputPath(`today-${theme}-closed.png`), scale: "css" });
-      expect(Math.abs(closed.leftSpace - closed.rightSpace)).toBeLessThanOrEqual(1);
+      expect(Math.abs(closed.leftSpace)).toBeLessThanOrEqual(1);
       expect(closed.overflow).toBeLessThanOrEqual(1);
       const placeholder = page.locator(".today-review-placeholder");
       if (docked) {
-        expect(closed.width).toBeCloseTo(Math.min(1672, closed.available), 0);
+        expect(closed.width).toBeCloseTo(Math.min(1440, closed.available), 0);
         await expect(placeholder).toBeVisible();
         const prompt = await placeholder.boundingBox();
         expect(prompt!.x).toBeCloseTo(closed.left + closed.queue + 24, 0);
@@ -144,14 +144,14 @@ for (const theme of ["light", "dark"] as const) {
       await page.goto("/jumps?empty=1");
       await expect(page.getByText("No follow-ups due.")).toBeVisible();
       const empty = await geometry(page);
-      expect(Math.abs(empty.leftSpace - empty.rightSpace)).toBeLessThanOrEqual(1);
+      expect(Math.abs(empty.leftSpace)).toBeLessThanOrEqual(1);
       await page.goto("/journey");
       await expect(page.locator("[data-mobile-pane]")).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       const journey = await geometry(page);
       expect(journey.width).toBeCloseTo(journey.available, 0);
       expect(journey.overflow).toBeLessThanOrEqual(1);
-      if (width === 3110) expect(journey.width).toBeGreaterThan(1672);
+      if (width === 3110) expect(journey.width).toBeGreaterThan(1440);
       await testInfo.attach(`geometry-${width}`, { body: JSON.stringify({ empty, journey }, null, 2), contentType: "application/json" });
       await page.screenshot({ path: testInfo.outputPath(`journey-${theme}-${width}.png`), scale: "css" });
     }

@@ -594,11 +594,15 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
 
       <header className="page-header today-page-header">
         <div><h1 tabIndex={-1}>Today</h1><p><LiveAttentionSummary /></p>{(!workflowAttention || workflowAttention.total > 0) && <a className="text-button" href="#needs-your-input">Needs your input{workflowAttention ? ` · ${workflowAttention.total}` : ""}</a>}</div>
-        {!firstPersonNeeded && <div className="today-header-tools"><Sheet trigger={<button className={query ? "icon-button today-search-trigger active" : "icon-button today-search-trigger"} type="button" aria-label={query ? `Search: ${query}` : "Search Today"}><AppIcon name="search" /></button>} title="Search Today" description="Find a person, Mix, or reason.">
-          <form action="/jumps" className="search-row" role="search"><label className="field"><span>Find a person, Mix, or reason</span><input type="search" name="q" autoFocus defaultValue={query} maxLength={160} placeholder="Search this follow-up view" /></label>{[...viewParams].filter(([name]) => name !== "q").map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}<button className="button primary" type="submit"><AppIcon name="search" />Search</button></form>
-          {query && <TodayLink className="button" href={`/jumps?${new URLSearchParams([...viewParams].filter(([name]) => name !== "q"))}`}>Clear search</TodayLink>}
-        </Sheet>
-        <Sheet trigger={<button className={activeFilterCount ? "button filter-trigger active" : "button filter-trigger"} type="button"><AppIcon name="filter" />Filter{activeFilterCount ? ` ${activeFilterCount}` : ""}</button>} title="Filter Today" description="Changes apply as soon as you choose them.">
+      </header>
+      {!firstPersonNeeded && <div className="today-search-row">
+        <form action="/jumps" method="get" className="today-header-search live-search-form" role="search">
+          <AppIcon name="search" />
+          <input type="search" name="q" defaultValue={query} maxLength={160} placeholder="Search follow-ups" aria-label="Search Today" autoComplete="off" />
+          {[...viewParams].filter(([name]) => name !== "q").map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
+        </form>
+        {query && <TodayLink className="text-button today-search-clear" href={`/jumps?${new URLSearchParams([...viewParams].filter(([name]) => name !== "q"))}`}>Clear</TodayLink>}
+        <Sheet trigger={<button className={activeFilterCount ? "button filter-trigger today-filter-button active" : "button filter-trigger today-filter-button"} type="button"><AppIcon name="filter" /><span>Filter{activeFilterCount ? ` ${activeFilterCount}` : ""}</span></button>} title="Filter Today" description="Changes apply as soon as you choose them.">
           <nav className="today-filter-presets" tabIndex={0} aria-label="Today layout"><TodayLink className="button" aria-current={!compact ? "page" : undefined} href={`/jumps?${new URLSearchParams({ ...Object.fromEntries(viewParams), view: "focus" })}`}>Focused work</TodayLink><TodayLink className="button" aria-current={compact ? "page" : undefined} href={`/jumps?${new URLSearchParams({ ...Object.fromEntries(viewParams), view: "compact" })}`}>Compact scan</TodayLink><TodayLink className="button" href="/jumps?range=all&status=pending&priority=overdue&view=compact">Review overdue</TodayLink></nav>
           <AutoSubmitForm key={viewParams.toString()} className="form-stack" action="/jumps" ariaLabel="Today filters">
             <input type="hidden" name="q" value={query} /><input type="hidden" name="view" value={compact ? "compact" : "focus"} /><label className="field"><span>Priority</span><select name="priority" defaultValue={priority}><option value="all">All priorities</option><option value="overdue">Overdue commitments</option></select></label>
@@ -608,8 +612,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           </AutoSubmitForm>
 
           {activeFilterCount > 0 && <TodayLink className="button" href="/jumps">Clear filters</TodayLink>}
-        </Sheet></div>}
-      </header>
+        </Sheet>
+      </div>}
       <LiveWorkCategories locale={displayPreferences.locale} />
       {planReady && <ResultCard id="plan-ready" title={firstFollowUpReady ? `${plan[0].contact.firstName || plan[0].contact.displayName}’s plan is ready` : `${plan[0].contact.firstName || plan[0].contact.displayName}’s plan is saved`} items={plan.map(item => ({ id: item.id, icon: beatIcon(item.stepVersion.stepTemplate.channel), title: channelName(item.stepVersion.stepTemplate.channel), detail: beatDay(item.scheduledAt) }))}>
         {firstFollowUpReady ? <OpenReview jumpId={plan[0].id}>Review the {channelWord(channelName(plan[0].stepVersion.stepTemplate.channel))}</OpenReview>

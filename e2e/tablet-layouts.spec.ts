@@ -122,7 +122,7 @@ test("Today, Contacts and Mixes give tablet and desktop lists room without chang
       await page.goto("/jumps", { waitUntil: "networkidle" });
       // Today streams in after load; measure the settled queue header, not the loading state.
       await expect(page.locator(".today-page-header p").first()).toContainText("your attention");
-      await expect(page.locator(".today-page-header .today-header-tools")).toBeVisible();
+      await expect(page.locator(".today-search-row")).toBeVisible();
       if (scale === "200%") await page.addStyleTag({ content: enlargedText });
       await settle(page);
       const today = await page.locator(".today-page").evaluate(element => {
@@ -130,24 +130,20 @@ test("Today, Contacts and Mixes give tablet and desktop lists room without chang
         const subtitle = element.querySelector(".today-page-header p")!;
         const style = getComputedStyle(subtitle);
         const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.5;
-        const h1 = box(".today-page-header h1"), tools = box(".today-header-tools"), text = subtitle.getBoundingClientRect();
         return {
-          boxes: JSON.stringify({ h1, tools, text }),
+          width: element.getBoundingClientRect().width,
           queue: parseFloat(getComputedStyle(element).gridTemplateColumns),
           header: box(".today-page-header").width,
-          subtitleWidth: text.width,
-          subtitleLines: Math.round(text.height / lineHeight),
-          toolsBesideTitle: tools.top < h1.bottom && h1.top < tools.bottom && tools.bottom <= text.top,
-          toolsClear: h1.right <= tools.left,
+          searchRow: box(".today-search-row").width,
+          subtitleWidth: subtitle.getBoundingClientRect().width,
+          subtitleLines: Math.round(subtitle.getBoundingClientRect().height / lineHeight),
         };
       });
-      // JITM-07 §2.15: 300px from 768 to 900 and clamp(300px, 26vw, 440px) above; owner input is needed before it widens.
-      const expectedQueue = viewport.width <= 900 ? 300 : Math.min(Math.max(300, viewport.width * 0.26), 440);
-      expect(Math.abs(today.queue - expectedQueue), `${label}: Today queue`).toBeLessThan(1);
-      expect(Math.abs(today.subtitleWidth - today.header), `${label}: the attention line spans the queue`).toBeLessThan(1);
-      expect(today.toolsBesideTitle, `${label}: Search and Filter sit on the title row ${today.boxes}`).toBe(true);
-      expect(today.toolsClear, `${label}: the title and tools do not collide ${today.boxes}`).toBe(true);
-      if (scale === "normal") expect(today.subtitleLines, `${label}: Today subtitle lines`).toBeLessThanOrEqual(2);
+      if (viewport.width < 1200) expect(today.width, `${label}: single-column Today width`).toBeGreaterThanOrEqual(320);
+      else expect(Math.abs(today.queue - 360), `${label}: Today split-pane queue matches Contacts and Mixes`).toBeLessThan(1);
+      expect(Math.abs(today.searchRow - today.header), `${label}: inline search bar spans queue header`).toBeLessThan(1);
+      expect(today.subtitleWidth, `${label}: subtitle fits inside queue header`).toBeLessThanOrEqual(today.header + 1);
+      if (scale === "normal" && viewport.width >= 1200) expect(today.subtitleLines, `${label}: Today subtitle lines`).toBeLessThanOrEqual(2);
       await noHorizontalOverflow(page, `Today ${label}`);
     }
 

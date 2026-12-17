@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type RefObject } from "react";
-import { DOCKED_REVIEW_MEDIA } from "@/lib/sheet-layout";
+import { CENTERED_SHEET_MEDIA } from "@/lib/sheet-layout";
 import { SwipeTracker, arbitrate, motionMs, scrolledBelowTop, startOn, type Axis, type Direction, type Start, type SwipeNode, type SwipeRelease, type Way } from "@/lib/gestures/swipe";
 
 export type SwipeOptions = {
@@ -262,7 +262,7 @@ export function useSheetDismiss(dialog: RefObject<HTMLDialogElement | null>, clo
     axis: "y",
     direction: 1,
     // Below 768px every sheet is a bottom sheet (JITM-08 §2.11); from there sheets are centered or docked.
-    active: () => !window.matchMedia(DOCKED_REVIEW_MEDIA).matches,
+    active: () => !window.matchMedia(CENTERED_SHEET_MEDIA).matches,
     scrollsFirst: (target, surface) => {
       // A pinned header always moves the sheet. Elsewhere, and on short screens where the header scrolls with
       // the body (JITM-07 §2.26), the body scrolls first, and the same pull dismisses once it reaches its top.
