@@ -18,7 +18,7 @@ test.beforeAll(async () => {
   await prisma.userPreference.create({ data: { userId, timezone: "UTC" } });
   await prisma.session.create({ data: { userId, tokenHash: createHash("sha256").update(token).digest("hex"), expiresAt: new Date(fixtureNow.getTime() + 3_600_000) } });
   for (const [index, channel] of (["PHONE_CALL", "SMS"] as const).entries()) {
-    const contact = await prisma.contact.create({ data: { workspaceId, displayName: index === 0 ? "Sample Caller" : "Sample Recipient", phones: { create: { phone: `+1555010700${index}`, normalized: `+1555010700${index}`, isPrimary: true } } } });
+    const contact = await prisma.contact.create({ data: { workspaceId, displayName: index === 0 ? "Sample Caller" : "Sample Recipient", phones: { create: { phone: `+1415555010${index}`, normalized: `+1415555010${index}`, isPrimary: true } } } });
     const template = await prisma.stepTemplate.create({ data: { workspaceId, name: index === 0 ? "Questions call" : "Check-in text", channel } });
     const content = { body: channel === "SMS" ? "Checking in about your estimate." : null, script: channel === "PHONE_CALL" ? "Ask about the estimate." : null };
     const version = await prisma.stepVersion.create({ data: { stepTemplateId: template.id, version: 1, ...content } });
@@ -44,7 +44,13 @@ const count = (page: Page) => done(page).locator(":scope > summary > span");
 async function ready(page: Page) { await expect(page.locator("[data-browser-scope]")).not.toHaveAttribute("inert", ""); }
 
 async function record(page: Page, name: string) {
-  await page.locator(".follow-up-review-sheet[open]").getByRole("button", { name, exact: true }).click();
+  const review = page.locator(".follow-up-review-sheet[open]");
+  if (name === "Skip Beat") {
+    await review.getByRole("button", { name: "Later", exact: true }).click();
+    await page.getByRole("dialog", { name: "Do this later", exact: true }).getByRole("button", { name, exact: true }).click();
+  } else {
+    await review.getByRole("button", { name, exact: true }).click();
+  }
   const decisions = page.getByRole("group", { name: "Record journey outcome" });
   await expect(decisions.or(page.locator("[data-follow-up-undo]")).first()).toBeVisible();
   if (await decisions.isVisible()) await decisions.getByRole("button", { name: "Save outcome", exact: true }).click();
@@ -89,7 +95,7 @@ test("a message the owner marks sent names that outcome in Done and phone calls 
   await page.goto("/jumps?channel=PHONE_CALL"); await ready(page);
   await page.getByRole("button", { name: "Review call for Sample Caller", exact: true }).click();
   const review = page.locator(".follow-up-review-sheet[open]");
-  await expect(review.getByText("(555) 010-7000")).toBeVisible();
+  await expect(review.getByText("(415) 555-0100")).toBeVisible();
   await review.getByRole("button", { name: "Edit call notes", exact: true }).click();
   const notes = review.getByRole("textbox", { name: "Call notes", exact: true });
   await notes.fill("Updated call script before dialing.");
