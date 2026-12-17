@@ -20,7 +20,7 @@ const VERTICAL_PLANS: ReadyMadePlan[] = [
     steps: [
       { name: "Thank-you text", channel: "SMS", dayOffset: 0, sendTimeMinutes: 1020, body: "Hi {{First Name}}, thanks for trusting {{My Company}} today. Is everything working the way you expected? If anything needs attention, just reply here. {{SMS Signature}}" },
       { name: "Review request", channel: "SMS", dayOffset: 2, sendTimeMinutes: 600, body: "Hi {{First Name}}, glad we could help. If you have a minute, would you leave a quick review? It really helps a local business like ours. {{SMS Signature}}" },
-      { name: "Referral check-in", channel: "PHONE_CALL", dayOffset: 7, sendTimeMinutes: 660, script: "Make sure the work is still going well. If they are happy, thank them and ask them to keep you in mind when a friend or neighbor needs help." }
+      { name: "Referral check-in", channel: "PHONE_CALL", dayOffset: 7, sendTimeMinutes: 660, script: "Say hello and check it's a good time to talk\nHi, I’m calling to see how the work is holding up.\nIs everything still working as you expected?\nIs there anything you’d like me to look at before we wrap up?\nThanks for having me help; if someone you know needs similar work, you’re welcome to pass on my details.\nAgree the next step before you hang up" }
     ]
   },
   {
@@ -37,7 +37,7 @@ const VERTICAL_PLANS: ReadyMadePlan[] = [
     featured: false,
     steps: [
       { name: "Two-day text", channel: "SMS", dayOffset: 2, sendTimeMinutes: 600, body: "Hi {{First Name}}, just checking that you received the estimate from {{My Company}}. Any questions I can clear up for you? {{SMS Signature}}" },
-      { name: "One-week call", channel: "PHONE_CALL", dayOffset: 7, sendTimeMinutes: 660, script: "Ask whether they received the estimate and whether the timing or scope has changed. Answer questions plainly; offer the next available appointment only if useful." }
+      { name: "One-week call", channel: "PHONE_CALL", dayOffset: 7, sendTimeMinutes: 660, script: "Say hello and check it's a good time to talk\nHi, I’m calling about the estimate I sent for your project.\nDid you receive it, and what would you like clarified?\nHas anything changed about the scope or timing you had in mind?\nI’ll go through the details with you and check availability if an appointment would help.\nAgree the next step before you hang up" }
     ]
   },
   {
@@ -87,7 +87,7 @@ const VERTICAL_PLANS: ReadyMadePlan[] = [
     featured: true,
     steps: [
       { name: "Quick hello", channel: "SMS", dayOffset: 0, sendTimeMinutes: 540, body: "Hi {{First Name}}, thanks for reaching out. Are you hoping to buy, sell, or simply understand your options right now? {{SMS Signature}}" },
-      { name: "Personal call", channel: "PHONE_CALL", dayOffset: 1, sendTimeMinutes: 660, script: "Ask about their timing, area, budget or home, and the one thing they most want help making simpler. Agree on one useful next step." },
+      { name: "Personal call", channel: "PHONE_CALL", dayOffset: 1, sendTimeMinutes: 660, script: "Say hello and check it's a good time to talk\nHi, I’m calling about your plans for the home and how I can help.\nWhat timing, area, or budget would you like to discuss?\nWhat is the one thing you most want help making simpler?\nI’ll work from what matters to you and agree on a useful next step.\nAgree the next step before you hang up" },
       { name: "Useful recap", channel: "EMAIL", dayOffset: 3, sendTimeMinutes: 540, subject: "Your next step", body: "Hi {{First Name}},\n\nThanks for sharing what you’re looking for. I’ll keep the next step focused on your timing and priorities, and I’ll be direct when something is or isn’t a fit. Reply anytime if your plans change or a question comes up.\n\n{{Email Signature}}" },
       { name: "Open question", channel: "SMS", dayOffset: 6, sendTimeMinutes: 600, body: "Hi {{First Name}}, has anything changed in your plans, or is there one question I can research for you this week? {{SMS Signature}}" },
       { name: "Keep the door open", channel: "SMS", dayOffset: 10, sendTimeMinutes: 600, body: "Hi {{First Name}}, I don’t want to crowd you. I’m here when the timing is right—should I check back later, or can I help with something now? {{SMS Signature}}" }
@@ -172,7 +172,7 @@ const VERTICAL_PLANS: ReadyMadePlan[] = [
     featured: true,
     steps: [
       { name: "Quote received", channel: "SMS", dayOffset: 0, sendTimeMinutes: 600, body: "Hi {{First Name}}, I sent your quote. Did it come through, and is there anything you’d like me to explain in plain language? {{SMS Signature}}" },
-      { name: "Questions call", channel: "PHONE_CALL", dayOffset: 3, sendTimeMinutes: 660, script: "Ask what questions came up, explain the main protection and cost tradeoffs plainly, and confirm whether their needs or timing changed." },
+      { name: "Questions call", channel: "PHONE_CALL", dayOffset: 3, sendTimeMinutes: 660, script: "Say hello and check it's a good time to talk\nHi, I’m calling about the options we discussed for your coverage.\nWhat questions came up about the protection or cost?\nHave your needs or timing changed since we spoke?\nI’ll explain the tradeoffs using the actual terms and check any detail I’m unsure of before you decide.\nAgree the next step before you hang up" },
       { name: "Leave the door open", channel: "EMAIL", dayOffset: 7, sendTimeMinutes: 540, subject: "Any questions about your quote?", body: "Hi {{First Name}},\n\nI wanted to make sure you have what you need to make a comfortable decision. I’m happy to adjust the quote or explain any part of it. If the timing isn’t right, that’s completely fine too—just let me know.\n\n{{Email Signature}}" }
     ]
   },
@@ -207,7 +207,7 @@ const VERTICAL_PLANS: ReadyMadePlan[] = [
     featured: false,
     steps: [
       { name: "Next-day check", channel: "SMS", dayOffset: 1, sendTimeMinutes: 600, body: "Hi {{First Name}}, checking in after your claim. Do you know the next step, or is there something I can help untangle? {{SMS Signature}}" },
-      { name: "One-week call", channel: "PHONE_CALL", dayOffset: 7, sendTimeMinutes: 660, script: "Ask how the claim is progressing, whether they are waiting on anyone, and whether any part of the process is unclear. Record the agreed next step." }
+      { name: "One-week call", channel: "PHONE_CALL", dayOffset: 7, sendTimeMinutes: 660, script: "Say hello and check it's a good time to talk\nHi, I’m calling to see where things stand with your claim.\nHow is it progressing, and are you waiting on anyone?\nIs there any part of the process you’d like clarified?\nI’ll check what I can help with and agree when to follow up on the next step.\nAgree the next step before you hang up" }
     ]
   },
   {
