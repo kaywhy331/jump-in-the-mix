@@ -23,9 +23,13 @@ import { getRequesterSupportTicket } from "@/lib/support-service";
 import { SUPPORT_RETENTION_NOTICE } from "@/lib/data-retention-policy";
 
 const readRequesterTicket = cache(async (ticketId: string) => {
-  const context = await requireWorkspace();
-  const ticket = await getRequesterSupportTicket({ ticketId, workspaceId: context.workspace.id, requesterUserId: context.user.id });
-  return { context, ticket };
+  const { session, workspace, user, impersonation } = await requireWorkspace();
+  const ticket = await getRequesterSupportTicket({
+    ticketId,
+    workspaceId: workspace.id,
+    requesterUserId: user.id
+  });
+  return { session, workspace, user, impersonation, ticket };
 });
 
 export async function generateMetadata({ params }: { params: Promise<{ ticketId: string }> }): Promise<Metadata> {
@@ -51,7 +55,7 @@ export default async function SupportTicketPage({
   searchParams: Promise<SearchParams>;
 }) {
   const [{ ticketId }, query] = await Promise.all([params, searchParams]);
-  const { context: { session, user, impersonation }, ticket } = await readRequesterTicket(ticketId);
+  const { session, user, impersonation, ticket } = await readRequesterTicket(ticketId);
   if (!ticket) notFound();
   const displayPreferences = await displayPreferencesForUser(user.id);
   const replyAllowed = ticket.status !== "CLOSED" && !impersonation;
