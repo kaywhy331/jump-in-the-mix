@@ -421,7 +421,7 @@ test("the focus move after a page change changes nothing the page shows or does:
     await expectArrivalChangesNothing(page, "Mega-Mix setup", mark);
     await expect(page.getByRole("heading", { name: "Mega-Mixes", level: 1 }), "Mega-Mix setup: its hidden H1 has focus").toBeFocused();
     // The owner's first press after arrival lands: a phone shows the setup pane on request, a wide screen beside the preview.
-    const setUp = page.getByRole("button", { name: "Set up this journey", exact: true });
+    const setUp = page.getByRole("button", { name: "Set up this Mega-Mix", exact: true });
     if (await setUp.isVisible()) await setUp.click();
     await expect(page.getByRole("heading", { name: "Make this fit your day", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Review my setup", exact: true }).click();

@@ -49,7 +49,7 @@ test("the Mega-Mix route validates, previews and atomically installs a tailored 
   expect(await prisma.contact.count({ where: { workspaceId } })).toBe(0);
   expect(await prisma.automatedDelivery.count({ where: { workspaceId } })).toBe(0);
   await page.goto("/templates/journeys?journey=photographer");
-  if (page.viewportSize()!.width < 1200) await page.getByRole("button", { name: "Add journey", exact: true }).click();
+  if (page.viewportSize()!.width < 1200) await page.getByRole("button", { name: "Add Mega-Mix", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Your saved preferences" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Review my setup", exact: true })).toBeHidden();
   await page.goto("/account/preferences/scheduling");
