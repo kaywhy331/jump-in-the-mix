@@ -2,6 +2,7 @@ import { ActionForm } from "@/components/ActionForm";
 import { FormSubmitButton } from "@/components/FormSubmitButton";
 import { SupportContext } from "@/components/SupportContext";
 import type { Metadata } from "next";
+import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Notice } from "@/components/Notice";
@@ -21,7 +22,17 @@ import {
 import { getRequesterSupportTicket } from "@/lib/support-service";
 import { SUPPORT_RETENTION_NOTICE } from "@/lib/data-retention-policy";
 
-export const metadata: Metadata = { title: "Support ticket" };
+const readRequesterTicket = cache(async (ticketId: string) => {
+  const context = await requireWorkspace();
+  const ticket = await getRequesterSupportTicket({ ticketId, workspaceId: context.workspace.id, requesterUserId: context.user.id });
+  return { context, ticket };
+});
+
+export async function generateMetadata({ params }: { params: Promise<{ ticketId: string }> }): Promise<Metadata> {
+  const { ticket } = await readRequesterTicket((await params).ticketId);
+  if (!ticket) notFound();
+  return { title: ticket.title };
+}
 
 type SearchParams = {
   created?: string;
@@ -39,16 +50,8 @@ export default async function SupportTicketPage({
   params: Promise<{ ticketId: string }>;
   searchParams: Promise<SearchParams>;
 }) {
-  const [{ ticketId }, query, { session, workspace, user, impersonation }] = await Promise.all([
-    params,
-    searchParams,
-    requireWorkspace()
-  ]);
-  const ticket = await getRequesterSupportTicket({
-    ticketId,
-    workspaceId: workspace.id,
-    requesterUserId: user.id
-  });
+  const [{ ticketId }, query] = await Promise.all([params, searchParams]);
+  const { context: { session, user, impersonation }, ticket } = await readRequesterTicket(ticketId);
   if (!ticket) notFound();
   const displayPreferences = await displayPreferencesForUser(user.id);
   const replyAllowed = ticket.status !== "CLOSED" && !impersonation;
@@ -75,7 +78,7 @@ export default async function SupportTicketPage({
       {impersonation && <Notice type="info">This is a view-only administrator support session. Ticket replies and status changes are unavailable.</Notice>}
 
       <section className="support-ticket-layout">
-        <main className="card support-thread-card">
+        <div className="card support-thread-card">
           <div className="support-thread">
             {ticket.messages.map((message) => (
               <article className={`support-message ${message.authorType === "ADMIN" ? "admin" : "user"}`} key={message.id}>
@@ -123,7 +126,7 @@ export default async function SupportTicketPage({
               <Link className="button" href="/help#contact-support">Open a new ticket</Link>
             </div>
           )}
-        </main>
+        </div>
 
         <aside className="card support-ticket-summary">
           <div className="card-header"><div><h2>Ticket details</h2><p>The latest information about your conversation.</p></div></div>

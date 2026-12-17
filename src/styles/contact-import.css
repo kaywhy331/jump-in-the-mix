@@ -29,7 +29,7 @@
 .import-mapping-row > * { min-width: 0; }
 .import-mapping-row select { min-height: 48px; }
 .import-groups { padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); }
-.import-groups legend { padding: 0 7px; font-weight: 800; }
+.import-groups legend { padding: 0 7px; font-weight: 700; }
 
 .import-dedupe-list { display: grid; gap: var(--space-3); }
 .import-dedupe-card { display: grid; grid-template-columns: minmax(180px, .9fr) minmax(210px, 1.1fr) minmax(190px, .7fr); align-items: center; gap: var(--space-3); padding: 15px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); }
@@ -44,7 +44,7 @@
 .import-summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
 .import-summary-grid > div { min-height: 92px; padding: 15px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface-soft); display: grid; align-content: center; gap: var(--space-1); text-align: center; }
 .import-summary-grid strong { font-size: var(--type-section); }
-.import-summary-grid span { color: var(--muted); font-size: var(--type-meta); font-weight: 750; }
+.import-summary-grid span { color: var(--muted); font-size: var(--type-meta); font-weight: 700; }
 .import-summary-grid .failed { border-color: var(--danger-border); background: var(--status-danger-bg); color: var(--status-danger-ink); }
 
 .import-error-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: 11px; }

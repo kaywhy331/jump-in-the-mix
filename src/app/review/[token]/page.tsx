@@ -54,11 +54,8 @@ export default async function CustomerReviewPage({ params }: { params: Promise<{
   const page = await readFeedbackPage(token);
   if (page.kind === "closed") return <ClosedFeedbackLink heading={page.heading} company={page.company} contact={page.contact} />;
   const { request, workspace, company, heading } = page;
-  if (request.status === "READY") {
-    await prisma.$transaction(async (tx) => {
-      const opened = await tx.reviewRequest.updateMany({ where: { id: request.id, status: "READY", openedAt: null }, data: { status: "OPENED", openedAt: new Date() } });
-      if (opened.count) await tx.contactActivity.create({ data: { workspaceId: request.workspaceId, contactId: request.contactId, kind: "SYSTEM", visibility: "WORKSPACE", summary: "Opened the private review check-in.", metadata: { reviewRequestId: request.id } } });
-    });
-  }
-  return <main className="review-page"><section className="review-card"><h1>{heading}</h1><p>Your answer goes directly to {company}. It is not posted publicly.</p><ReviewFeedbackForm token={token} initialStatus={request.status === "READY" ? "OPENED" : request.status} initialRating={request.rating} businessContact={businessContact(workspace.profile)} reviewAvailable={Boolean(workspace.profile?.reviewUrl)} /></section></main>;
+  return <>
+    <a className="public-skip-link" href="#main-content">Skip to content</a>
+    <main id="main-content" tabIndex={-1} className="review-page"><section className="review-card"><h1>{heading}</h1><p>Your answer goes directly to {company}. It is not posted publicly.</p><ReviewFeedbackForm token={token} initialStatus={request.status} initialRating={request.rating} businessContact={businessContact(workspace.profile)} reviewAvailable={Boolean(workspace.profile?.reviewUrl)} /></section></main>
+  </>;
 }

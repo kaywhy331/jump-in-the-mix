@@ -114,7 +114,7 @@ test("both themes reflow, allow keyboard preview and keep setup reachable", asyn
       await page.screenshot({ path: `${dir}/preview-${width}-${theme}.png` });
       expect((await axeInPage(page).analyze()).violations).toEqual([]);
       if (width < 1200) {
-        await page.getByRole("button", { name: "Add journey", exact: true }).click();
+        await page.getByRole("button", { name: "Add Mega-Mix", exact: true }).click();
         await expect(page.getByRole("button", { name: "Review my setup", exact: true })).toBeVisible();
         await page.screenshot({ path: `${dir}/setup-${width}-${theme}.png` });
         expect((await axeInPage(page).analyze()).violations).toEqual([]);

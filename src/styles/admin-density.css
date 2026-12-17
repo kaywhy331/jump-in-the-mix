@@ -20,7 +20,7 @@
 .staff-shell input:not([type=checkbox]):not([type=radio]), .staff-shell select, .staff-shell textarea { min-height: 36px; padding: 7px 10px; border-radius: 6px; font-size: .875rem; }
 .staff-shell textarea { min-height: 64px; }
 .staff-shell .field { gap: 4px; }
-.staff-shell .field-label, .staff-shell .field > span, .staff-shell .field > label { font-size: .8125rem; font-weight: 650; }
+.staff-shell .field-label, .staff-shell .field > span, .staff-shell .field > label { font-size: .8125rem; font-weight: 600; }
 .staff-shell .form-stack, .staff-shell .form-grid { gap: 12px; }
 .staff-shell .form-actions { margin-top: 4px; gap: 8px; }
 .staff-shell p { margin-block: 8px; }
@@ -31,7 +31,7 @@
 .staff-shell h3 { font-size: .9375rem; margin-block: 8px; }
 .staff-shell .notice { padding: 9px 12px; margin-bottom: 12px; font-size: .8125rem; border-radius: 6px; }
 .staff-shell .notice > p { margin-block: 4px; }
-.staff-shell details > summary { cursor: pointer; min-height: 32px; padding-block: 6px; font-size: .8125rem; font-weight: 650; }
+.staff-shell details > summary { cursor: pointer; min-height: 32px; padding-block: 6px; font-size: .8125rem; font-weight: 600; }
 .staff-shell details.card:not([open]) { padding-block: 6px; }
 .staff-shell .admin-content-tabs { gap: 4px; padding-bottom: 0; margin-bottom: 12px; }
 .staff-shell .admin-content-tabs a { min-height: 36px; padding: 7px 10px; border-radius: 6px 6px 0 0; font-size: .8125rem; border-bottom: 2px solid transparent; }

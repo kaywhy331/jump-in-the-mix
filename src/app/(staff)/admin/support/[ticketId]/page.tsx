@@ -215,7 +215,7 @@ export default async function AdminSupportTicketPage({
                   <input type="hidden" name="returnTo" value={returnTo} /><input type="hidden" name="ticketId" value={ticket.id} />
                   <input type="hidden" name="assignmentRevision" value={ticket.assignmentRevision} />
                   <label className="field"><span className="field-label">Support reason</span><textarea name="reason" minLength={10} maxLength={500} required /></label>
-                  <button className="button" type="submit">Start view-only session</button>
+                  <FormSubmitButton className="button" label="Start view-only session" pendingLabel="Starting…" />
                 </form>
               ) : <p>{["RESOLVED", "CLOSED"].includes(ticket.status) ? "This case is resolved or closed. Reopen it using the case status control before starting a customer view." : <>This case must be assigned to you first. <a href="#case-assignment">Review assignment</a>.</>}</p>}
             </details>

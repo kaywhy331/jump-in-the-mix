@@ -54,7 +54,7 @@
 .tag-manager { display: grid; gap: var(--space-3); padding-top: 10px; border-top: 1px solid var(--line); }
 .contact-relationship-chips { display: grid; gap: var(--space-3); }
 .contact-relationship-chips fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-.contact-relationship-chips legend { margin-bottom: 6px; color: var(--muted); font-size: var(--type-meta); font-weight: 750; }
+.contact-relationship-chips legend { margin-bottom: 6px; color: var(--muted); font-size: var(--type-meta); font-weight: 700; }
 .relationship-chip-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .relationship-chip { position: relative; cursor: pointer; }
 .relationship-chip input { position: absolute; opacity: 0; pointer-events: none; }
@@ -63,7 +63,7 @@
 .relationship-chip input:focus-visible + span { outline: 3px solid var(--focus, var(--violet-mark)); outline-offset: 2px; }
 .contact-profile-quick-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .contact-next-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface-muted); }
-.contact-next-line > span { color: var(--muted); font-size: var(--type-meta); font-weight: 800; text-transform: uppercase; }
+.contact-next-line > span { color: var(--muted); font-size: var(--type-meta); font-weight: 700; text-transform: uppercase; }
 .contact-next-line time { color: var(--muted); }
 .contact-next-line a { margin-left: auto; }
 .contact-detail-primary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, .65fr); gap: var(--space-3); align-items: start; }
@@ -100,7 +100,7 @@
 .review-card > p:not(.eyebrow), .review-thanks p { color: var(--muted); }
 .review-feedback-form { display: grid; gap: var(--space-4); }
 .review-feedback-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-.review-feedback-form legend { margin-bottom: 10px; font-weight: 800; }
+.review-feedback-form legend { margin-bottom: 10px; font-weight: 700; }
 /* Stars read 1 to 5 from left to right, in DOM order, and fill from the left up to the chosen one (TRU-01). */
 .rating-options { display: flex; justify-content: flex-start; gap: var(--space-2); }
 .rating-options label { position: relative; cursor: pointer; }
@@ -371,7 +371,7 @@
 .journey-rule-preview { padding: 16px; border-radius: var(--radius-control); background: var(--surface-subtle, var(--raised)); border: 1px solid var(--line); gap: var(--space-2); overflow-wrap: anywhere; }
 .journey-rule-preview p + p, .journey-rule-conflict p { margin-top: 8px; }
 .journey-rule-conflict { display: grid; gap: var(--space-2); justify-items: start; }
-.journey-saved-stages { font-weight: 650; overflow-wrap: anywhere; }
+.journey-saved-stages { font-weight: 600; overflow-wrap: anywhere; }
 .journey-stage-settings { scroll-margin-top: 100px; }
 .journey-next-moves { display: grid; gap: var(--space-2); margin: 0; }
 .journey-milestones form { display: grid; gap: var(--space-1); }
@@ -440,7 +440,7 @@
 .intake-review, .intake-receipts details, .source-guide-row { padding-block: 16px; border-bottom: 1px solid var(--line); }
 .intake-review, .intake-receipts { overflow-wrap: anywhere; }
 .intake-receipts dl { font-size: var(--type-support); }
-.intake-receipts dt { margin-top: 12px; font-weight: 650; }
+.intake-receipts dt { margin-top: 12px; font-weight: 600; }
 .intake-receipts dd { margin: 6px 0; color: var(--muted); }
 .preserve-lines { white-space: pre-wrap; overflow-wrap: anywhere; }
 .public-lead-page { max-width: 640px; margin: auto; padding: 40px 20px; display: grid; gap: var(--space-5); }
@@ -460,7 +460,7 @@
 .demo-rhythm { margin-top: 12px; }
 .product-demo .demo-contact { margin-bottom: 16px; padding-bottom: 14px; }
 .product-demo .product-demo-heading { margin-bottom: 18px; }
-.demo-rhythm > h3 { margin: 0 0 6px; font-size: var(--type-meta); font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--ink); }
+.demo-rhythm > h3 { margin: 0 0 6px; font-size: var(--type-meta); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink); }
 .demo-rhythm > h3 span { font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); }
 .demo-rhythm .demo-scenario-description { margin-bottom: 8px; }
 .demo-beats { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
@@ -483,11 +483,11 @@
 .demo-beat-toggle:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 .demo-beat-toggle > svg { width: 18px; height: 18px; flex-shrink: 0; margin-left: auto; color: var(--muted); transition: transform var(--motion-fast) ease; }
 .demo-beat.open .demo-beat-toggle > svg { transform: rotate(180deg); }
-.demo-beat-number { color: var(--muted); font-size: var(--type-meta); font-weight: 750; white-space: nowrap; }
-.demo-beat-title { flex: 1 1 12ch; min-width: 0; font-weight: 650; line-height: 1.3; }
+.demo-beat-number { color: var(--muted); font-size: var(--type-meta); font-weight: 700; white-space: nowrap; }
+.demo-beat-title { flex: 1 1 12ch; min-width: 0; font-weight: 600; line-height: 1.3; }
 .demo-beat-meta { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--brand-dark); font-size: var(--type-meta); white-space: nowrap; }
 .demo-beat-meta svg { width: 16px; height: 16px; flex-shrink: 0; }
-.demo-beat-stamp { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 28px; padding: 2px 8px; border: 1px solid transparent; border-radius: 999px; color: var(--status-success-ink); background: var(--status-success-bg); font-size: var(--type-caption); font-weight: 750; white-space: nowrap; cursor: pointer; }
+.demo-beat-stamp { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 28px; padding: 2px 8px; border: 1px solid transparent; border-radius: 999px; color: var(--status-success-ink); background: var(--status-success-bg); font-size: var(--type-caption); font-weight: 700; white-space: nowrap; cursor: pointer; }
 .demo-beat-stamp.skipped { color: var(--muted); background: var(--surface-soft); border-color: var(--line); }
 @media (hover: hover) and (pointer: fine) { .demo-beat-stamp:hover { border-color: currentColor; } }
 .demo-beat-stamp:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }

@@ -61,7 +61,7 @@ export default async function JumpDateTypesPage({ searchParams }: { searchParams
 
       <section className="card">
         <div className="card-header"><div><h2>Add a date type</h2><p>Examples: Policy Renewal, Closing Anniversary, Program Start, or Warranty Expiration.</p></div></div>
-        <form action={createCustomDateTypeAction} className="inline-create-form"><label className="field"><span>New date type</span><input name="name" placeholder="For example, Warranty expires" required /></label><button className="button primary" type="submit" disabled={viewOnly}>Create type</button></form>
+        <form action={createCustomDateTypeAction} className="inline-create-form"><label className="field"><span>New date type</span><input name="name" placeholder="For example, Warranty expires" required /></label><FormSubmitButton label="Create type" pendingLabel="Creating…" disabled={viewOnly} /></form>
       </section>
 
       {(allCustomTypes.length > 0 || q) && <section className="card">

@@ -83,11 +83,11 @@ describe("review title follows the existing recovery state", () => {
     [{ firstName: " Morgan ", displayName: "Morgan Sample" }, "Morgan"],
     [{ firstName: null, displayName: "Taylor Sample" }, "Taylor"],
     [{ firstName: "", displayName: "" }, "there"]
-  ])("uses the same personalized greeting and writes only during page rendering", async (contact, name) => {
+  ])("uses the same personalized greeting without writing during GET page rendering", async (contact, name) => {
     db.contact.mockResolvedValue(contact);
     expect(await matches(`Hi ${name}, how did we do?`)).toContain("data-feedback");
-    expect(db.transaction).toHaveBeenCalledTimes(1);
-    expect(db.activity).toHaveBeenCalledTimes(1);
+    expect(db.transaction).not.toHaveBeenCalled();
+    expect(db.activity).not.toHaveBeenCalled();
     expect(db.contact).toHaveBeenCalledWith({ where: { id: "contact", workspaceId: "workspace" }, select: { firstName: true, displayName: true } });
   });
   it("retains the token length boundary in metadata and page queries", async () => {

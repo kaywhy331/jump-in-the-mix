@@ -5,12 +5,12 @@
 .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr)); gap: 0; margin: 0; }
 .metric { min-width: 0; padding: 10px 12px; border-left: 2px solid var(--line); }
 .metric dt { color: var(--muted); font-size: .75rem; }
-.metric dd { margin: 4px 0 0; font-size: 1.35rem; font-weight: 800; }
+.metric dd { margin: 4px 0 0; font-size: 1.35rem; font-weight: 700; }
 .scroll { max-width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); }
 .table { width: 100%; border-collapse: collapse; font-size: .875rem; }
 .table caption { text-align: left; padding: 8px 10px; color: var(--muted); }
 .table th, .table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-.table th { font-weight: 750; }
+.table th { font-weight: 700; }
 .table th:first-child { min-width: 130px; }
 .table tbody tr:last-child > * { border-bottom: 0; }
 .chart { margin: 0; }

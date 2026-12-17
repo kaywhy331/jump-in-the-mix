@@ -103,6 +103,13 @@
      average character, so this value renders 64-71 characters a line, where 65ch renders about 100. It is
      resolved with the font of the element that uses it. */
   --reading-measure: 46ch;
+  --qr-bezel: #1c1c1e;
+  --qr-bezel-ring: #3a3a3c;
+  --qr-screen: #ffffff;
+  --qr-ink: #1c1c1e;
+  --qr-ink-muted: #3c3c43;
+  --qr-ink-subtle: #6c6c70;
+  --qr-pending: #f2f2f7;
 }
 
 @media (prefers-color-scheme: dark) {

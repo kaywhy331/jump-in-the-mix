@@ -69,7 +69,8 @@ export function ContactsBulkWorkspace({
   listHref = "/contacts",
   noMixHref = "/contacts?mix=no-mix",
   savedViews,
-  intent
+  intent,
+  viewOnly = false
 }: {
   contacts: ContactBulkDto[];
   totalCount?: number;
@@ -91,6 +92,7 @@ export function ContactsBulkWorkspace({
   noMixHref?: string;
   savedViews?: ReactNode;
   intent?: "important-date" | "one-time-jump" | "log-note";
+  viewOnly?: boolean;
 }) {
   const router = useRouter();
   const [docked, setDocked] = useState(false);
@@ -209,7 +211,7 @@ export function ContactsBulkWorkspace({
               <Link href="/contacts/new"><AppIcon name="userPlus" />Add a contact</Link>
               {contacts.length > 0 && !pickOne && <button type="button" className="text-button" onClick={event => { toggleSelectionMode(); event.currentTarget.closest("dialog")?.close(); }}><AppIcon name="check" />{selectionMode ? "Finish selecting contacts" : "Select contacts"}</button>}
               <Link href="/journey"><AppIcon name="journey" />Customer journey</Link>
-              <Link href="/settings/connections"><AppIcon name="link" />Lead connections</Link>
+              <Link href="/settings/connections"><AppIcon name="link" />Lead sources</Link>
               <Link href="/contacts/import" onClick={saveContactListState}><AppIcon name="import" />Import contacts</Link>
               <Link href="/contacts/custom-fields" onClick={saveContactListState}><AppIcon name="edit" />Custom fields</Link>
               <Link href="/contacts/duplicates"><AppIcon name="copy" />Find duplicates</Link>
@@ -218,21 +220,21 @@ export function ContactsBulkWorkspace({
             <DeviceContactQuickAdd />
             <section className="tag-manager">
               <div className="section-label"><h2>Tags</h2><span>{activeTags.length}</span></div>
-              <form action={createContactGroupAction} className="group-create-form">
+              <fieldset disabled={viewOnly} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}><form action={createContactGroupAction} className="group-create-form">
                 <label className="field"><span>Tag name</span><input name="name" placeholder="For example, Kitchen remodels" required /></label>
                 <label className="field"><span>Note (optional)</span><input name="description" /></label>
                 <label className="color-input"><span>Color</span><input name="color" type="color" defaultValue="#5d4cf2" /></label>
                 <button className="button primary" type="submit">Add tag</button>
-              </form>
+              </form></fieldset>
               {groups.length > 0 && <>
-                <form id="tag-activation-form" action={saveActiveGroupsAction} />
+                {!viewOnly && <form id="tag-activation-form" action={saveActiveGroupsAction} />}
                 <div className="group-manage-list">{groups.map((group) => <div className={`group-manage-row ${group.isActive ? "" : "inactive"}`} key={group.id}>
                   <label className="date-type-active-choice"><input form="tag-activation-form" type="checkbox" name="activeGroupIds" value={group.id} defaultChecked={group.isActive} /><span>Show<span className="sr-only"> the {group.name} tag</span></span></label>
                   <span className="group-dot" style={{ background: group.color ?? "#dfe4ee" }} />
                   <span><strong>{group.name}</strong><small>{group.contactCount} contact{group.contactCount === 1 ? "" : "s"}</small></span>
                   <ConfirmDialog trigger="Delete…" triggerAriaLabel={`Delete the ${group.name} tag`} title={`Delete ${group.name}?`} description={tagDeleteDescription(group.mixCount)} danger><form action={deleteContactGroupAction}><input type="hidden" name="groupId" value={group.id} /><button className="button small danger" type="submit">Delete tag</button></form></ConfirmDialog>
                 </div>)}</div>
-                <button className="button" form="tag-activation-form" type="submit">Save tags</button>
+                {!viewOnly && <button className="button" form="tag-activation-form" type="submit">Save tags</button>}
               </>}
               {inactiveTagCount > 0 && <small className="muted-copy">{inactiveTagCount} hidden tag{inactiveTagCount === 1 ? "" : "s"}.</small>}
             </section>
@@ -252,11 +254,11 @@ export function ContactsBulkWorkspace({
       {intent === "one-time-jump" && <div className="notice info" role="status"><strong>Choose one or more people.</strong></div>}
       {intent === "log-note" && <div className="notice info" role="status"><strong>Choose a person.</strong> Then add what happened to their notes.</div>}
 
-      <div className="contact-list-summary"><span>{selectionMode ? `${selectedIds.length} selected` : `${(totalCount ?? contacts.length).toLocaleString()} ${(totalCount ?? contacts.length) === 1 ? "person" : "people"}`}</span>{!selectionMode && !mixFilter && Boolean(mixCounts?.["no-mix"]) && <Link className="contact-no-mix-link" href={noMixHref}>{mixCounts!["no-mix"].toLocaleString()} with No Mix</Link>}<span className="contact-list-tools"><form action="/contacts">{directoryContext}<input name="q" type="hidden" value={query} />{groupFilter && <input name="group" type="hidden" value={groupFilter} />}{priorityFilter && <input name="priority" type="hidden" value={priorityFilter} />}{permissionFilter && <input name="permission" type="hidden" value={permissionFilter} />}{mixFilter && <input name="mix" type="hidden" value={mixFilter} />}<select name="sort" aria-label="Sort contacts" defaultValue={sort} onChange={event => event.currentTarget.form?.requestSubmit()}><option value="name">Name</option><option value="last-name">Last name</option><option value="updated">Recently updated</option><option value="newest">Recently added</option></select></form>{contacts.length > 0 && !pickOne && <button type="button" className="text-button contact-select-toggle" onClick={toggleSelectionMode}>{selectionMode ? "Done" : "Select"}</button>}</span></div>
+      <div className="contact-list-summary"><span>{selectionMode ? `${selectedIds.length} selected` : `${(totalCount ?? contacts.length).toLocaleString()} ${(totalCount ?? contacts.length) === 1 ? "person" : "people"}`}</span>{!selectionMode && !mixFilter && Boolean(mixCounts?.["no-mix"]) && <Link className="contact-no-mix-link" href={noMixHref}>{mixCounts!["no-mix"].toLocaleString()} with No Mix</Link>}<span className="contact-list-tools"><form action="/contacts">{directoryContext}<input name="q" type="hidden" value={query} />{groupFilter && <input name="group" type="hidden" value={groupFilter} />}{priorityFilter && <input name="priority" type="hidden" value={priorityFilter} />}{permissionFilter && <input name="permission" type="hidden" value={permissionFilter} />}{mixFilter && <input name="mix" type="hidden" value={mixFilter} />}<select name="sort" aria-label="Sort contacts" defaultValue={sort} onChange={event => event.currentTarget.form?.requestSubmit()}><option value="name">Name</option><option value="last-name">Last name</option><option value="updated">Recently updated</option><option value="newest">Recently added</option></select></form>{contacts.length > 0 && !pickOne && !viewOnly && <button type="button" className="text-button contact-select-toggle" onClick={toggleSelectionMode}>{selectionMode ? "Done" : "Select"}</button>}</span></div>
       {/* Outside selection mode only: a tick never moves the list, and an intent's own sheet never stacks with the Mix sheet. */}
       {!intent && !selectionMode && mixFilter === "no-mix" && contacts.length > 0 && <div className="contact-no-mix-strip" role="group" aria-labelledby="contact-no-mix-strip-text">
         <p id="contact-no-mix-strip-text"><strong>{noMixTotal.toLocaleString()}</strong> {noMixTotal === 1 ? "person has" : "people have"} No Mix.{noMixTotal > contacts.length ? ` This page shows ${contacts.length}.` : ""}</p>
-        <div className="contact-no-mix-strip-actions"><button type="button" className="button primary" onClick={() => startBulkMix("mix")}>{contacts.length === 1 ? "Add this person to a Mix" : `Add these ${contacts.length.toLocaleString()} to a Mix`}</button><button type="button" className="button" onClick={() => startBulkMix("none")}>Mark No Mix needed</button></div>
+        {!viewOnly && <div className="contact-no-mix-strip-actions"><button type="button" className="button primary" onClick={() => startBulkMix("mix")}>{contacts.length === 1 ? "Add this person to a Mix" : `Add these ${contacts.length.toLocaleString()} to a Mix`}</button><button type="button" className="button" onClick={() => startBulkMix("none")}>Mark No Mix needed</button></div>}
       </div>}
       {contacts.length ? <div className="contact-list selectable-contact-list">{contacts.map((contact) => {
         const isSelected = selected.has(contact.id);

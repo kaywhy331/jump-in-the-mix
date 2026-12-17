@@ -12,6 +12,7 @@ import { getAdmissionSnapshot, issuanceProblem } from "@/lib/admission";
 import { retryWaitlistDeliveryAction, setWaitlistScheduleAction } from "@/lib/waitlist-admin-actions";
 import { WAITLIST_RETRY_WINDOW_MS } from "@/lib/waitlist-delivery";
 import { waitlistSendingReady } from "@/lib/waitlist";
+import { FormSubmitButton } from "@/components/FormSubmitButton";
 
 const PAGE_NAME = adminAreaName("/admin/waitlist");
 export const metadata: Metadata = { title: PAGE_NAME };
@@ -80,7 +81,7 @@ export default async function AdminWaitlistPage({ searchParams }: { searchParams
       {permissions.includes("waves.pause") && <AdminDraftForm draftKey="waitlist-schedule" fields={["reason"]} saved={params.scheduleSaved} action={setWaitlistScheduleAction}><input name="returnTo" type="hidden" value={href(page)} />
         <input type="hidden" name="scheduleAction" value={schedule?.paused ? "resume" : "pause"} />
         <label className="field"><span>Reason for schedule change</span><input name="reason" maxLength={500} required /></label>
-        <button className="button" type="submit">{schedule?.paused ? "Resume · next wave in 7 days" : "Pause weekly waves"}</button>
+        <FormSubmitButton className="button" label={schedule?.paused ? "Resume · next wave in 7 days" : "Pause weekly waves"} pendingLabel="Updating…" />
       </AdminDraftForm>}
     </details>
     {view === "delivery" && <section className="card form-stack" aria-labelledby="delivery-title"><h2 id="delivery-title">Delivery queue</h2>

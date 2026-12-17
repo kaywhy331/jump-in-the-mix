@@ -20,7 +20,7 @@ const work: Destination[] = [
 const groups: Array<{ id: string; title: string; rows: Destination[] }> = [
   { id: "business", title: "Your business", rows: [
     { href: "/settings", title: "Settings", description: "Business details, saved messages, dates, and scheduling.", icon: "settings" },
-    { href: "/settings/connections", title: "Lead connections", description: "Bring contacts in from forms, messages, and other tools.", icon: "link" }
+    { href: "/settings/connections", title: "Lead sources", description: "Bring contacts in from forms, messages, and other tools.", icon: "link" }
   ] },
   { id: "you", title: "You", rows: [
     { href: "/account/preferences", title: "Personal preferences", description: "Your display name, timezone, follow-up time, quiet hours, and working days.", icon: "filter" },

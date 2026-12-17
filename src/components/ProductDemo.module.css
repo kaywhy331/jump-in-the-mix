@@ -69,15 +69,15 @@
 .qrHeader h2 { margin: 0; font-size: var(--type-voice); line-height: 1.35; font-weight: 700; }
 .qrLede { margin: 4px 0 0; color: var(--text-2); font-size: var(--type-support); line-height: 1.45; }
 .demo .qrDone { width: 100%; min-height: 44px; }
-.phoneFrame { width: 190px; margin: 18px auto 20px; padding: 10px; border-radius: 40px; background: #1c1c1e; box-shadow: 0 0 0 2px #3a3a3c, var(--shadow); }
-.phoneScreen { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--space-3); aspect-ratio: 9 / 19.5; padding: 42px 14px 18px; border-radius: 31px; background: #fff; color: #1c1c1e; }
-.island { position: absolute; top: 10px; left: 50%; width: 72px; height: 22px; border-radius: var(--radius-control); background: #1c1c1e; transform: translateX(-50%); }
-.phoneApp { display: flex; align-items: center; gap: var(--space-2); font-size: var(--type-caption); font-weight: 600; color: #3c3c43; }
+.phoneFrame { width: 190px; margin: 18px auto 20px; padding: 10px; border-radius: 40px; background: var(--qr-bezel); box-shadow: 0 0 0 2px var(--qr-bezel-ring), var(--shadow); }
+.phoneScreen { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--space-3); aspect-ratio: 9 / 19.5; padding: 42px 14px 18px; border-radius: 31px; background: var(--qr-screen); color: var(--qr-ink); }
+.island { position: absolute; top: 10px; left: 50%; width: 72px; height: 22px; border-radius: var(--radius-control); background: var(--qr-bezel); transform: translateX(-50%); }
+.phoneApp { display: flex; align-items: center; gap: var(--space-2); font-size: var(--type-caption); font-weight: 600; color: var(--qr-ink-muted); }
 .phoneApp svg { width: 16px; height: 16px; }
 .demo .qr { display: block; width: 100%; height: auto; margin-top: auto; }
-.qrPending { display: grid; place-items: center; width: 100%; aspect-ratio: 1; margin-top: auto; border-radius: var(--radius-control); background: #f2f2f7; font-size: var(--type-caption); color: #3c3c43; }
+.qrPending { display: grid; place-items: center; width: 100%; aspect-ratio: 1; margin-top: auto; border-radius: var(--radius-control); background: var(--qr-pending); font-size: var(--type-caption); color: var(--qr-ink-muted); }
 .phoneCaption { display: flex; flex-direction: column; align-items: center; gap: var(--space-half); margin-bottom: auto; font-size: var(--type-support); font-weight: 600; }
-.phoneCaption small { font-size: var(--type-caption); font-weight: 400; color: #6c6c70; }
+.phoneCaption small { font-size: var(--type-caption); font-weight: 400; color: var(--qr-ink-subtle); }
 @media (max-height: 820px) {
   .phoneFrame { width: 164px; margin-block: 16px 18px; }
 }

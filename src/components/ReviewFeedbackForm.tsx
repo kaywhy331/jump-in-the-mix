@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type ReviewState = "READY" | "OPENED" | "HAPPY" | "NEEDS_ATTENTION" | "REVIEW_CLICKED" | "REFERRAL_CLICKED";
 
@@ -15,6 +15,11 @@ export function ReviewFeedbackForm({ token, initialStatus, initialRating, review
   const [rating, setRating] = useState<number | null>(initialRating);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (initialStatus !== "READY") return;
+    void fetch(`/api/reviews/${encodeURIComponent(token)}`, { method: "PATCH" }).catch(() => undefined);
+  }, [initialStatus, token]);
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();

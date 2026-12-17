@@ -71,8 +71,8 @@ for (const state of states) {
       if (process.env.RECOVERY_SCREENSHOTS === "1") await page.screenshot({ path: testInfo.outputPath(`${state.name}-${theme}.png`), fullPage: true });
     }
     if (state.name === "review-valid") {
-      expect((await prisma.reviewRequest.findUniqueOrThrow({ where: { id: reviewId } })).status).toBe("OPENED");
-      expect(await prisma.contactActivity.count({ where: { workspaceId, summary: "Opened the private review check-in." } })).toBe(1);
+      await expect.poll(async () => (await prisma.reviewRequest.findUniqueOrThrow({ where: { id: reviewId } })).status).toBe("OPENED");
+      await expect.poll(() => prisma.contactActivity.count({ where: { workspaceId, summary: "Opened the private review check-in." } })).toBe(1);
     }
     // Merely reading titles never consumes an account or waitlist confirmation token.
     expect(await prisma.verificationToken.count({ where: { email, usedAt: null } })).toBe(2);

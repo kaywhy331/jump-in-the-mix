@@ -483,7 +483,7 @@ export async function changePasswordAction(formData: FormData): Promise<void> {
   const currentPassword = value(formData, "currentPassword");
   const password = value(formData, "password");
   const confirmPassword = value(formData, "confirmPassword");
-  const path = "/account";
+  const path = "/account?section=security";
 
   await enforceRateLimit(path, { scope: "auth.password.change", identifiers: [user.id], limit: 8, windowMs: 60 * 60 * 1000, blockMs: 60 * 60 * 1000 }, session);
   const hasPassword = Boolean(user.passwordHash);
@@ -501,24 +501,24 @@ export async function changePasswordAction(formData: FormData): Promise<void> {
   ]);
   await rotateSession(session.id, user.id);
   sendPasswordChangedEmail(user.email, user.name).catch((error) => console.error("Password changed email failed", error));
-  redirect("/account?passwordChanged=1");
+  redirect("/account?section=security&passwordChanged=1");
 }
 
 export async function revokeSessionAction(formData: FormData): Promise<void> {
   const { session, user } = await requireWorkspace();
   const sessionId = value(formData, "sessionId");
-  if (!sessionId || sessionId === session.id) failFor(session, "/account", "Use Sign out to end the current session.");
+  if (!sessionId || sessionId === session.id) failFor(session, "/account?section=security", "Use Sign out to end the current session.");
   await prisma.$transaction([
     prisma.adminMfaSession.deleteMany({ where: { sessionId, userId: user.id } }),
     prisma.session.deleteMany({ where: { id: sessionId, userId: user.id } })
   ]);
-  redirect("/account?sessionRevoked=1");
+  redirect("/account?section=security&sessionRevoked=1");
 }
 
 export async function signOutOtherSessionsAction(): Promise<void> {
   const { session, user } = await requireWorkspace();
   const count = await destroyOtherSessions(user.id, session.id);
-  redirect(`/account?sessionsClosed=${count}`);
+  redirect(`/account?section=security&sessionsClosed=${count}`);
 }
 
 export async function signOutEverywhereAction(): Promise<void> {
@@ -541,3 +541,4 @@ export async function resendVerificationFormAction(_previous: FormResult, data: 
 export async function requestMagicLinkFormAction(_previous: FormResult, data: FormData): Promise<FormResult> { return recoverableFormAction(() => requestMagicLinkAction(data)); }
 
 export async function changeUnverifiedEmailFormAction(_previous: FormResult, data: FormData): Promise<FormResult> { return recoverableFormAction(() => changeUnverifiedEmailAction(data)); }
+export async function changePasswordFormAction(_previous: FormResult, data: FormData): Promise<FormResult> { return recoverableFormAction(() => changePasswordAction(data)); }
