@@ -36,18 +36,22 @@ export function FaqDeepLink() {
       if (link.origin !== location.origin || link.pathname !== location.pathname || link.search !== location.search) return;
       const target = linkedAnswer(link.hash);
       if (!target) return;
-      // Next Link can update history after this frame without hashchange.
+      // Prevent Next Link from re-appending #hash on same-document clicks; manage single-fragment history directly.
+      event.preventDefault();
+      if (window.location.hash !== link.hash) {
+        window.history.pushState(null, "", `${link.pathname}${link.search}${link.hash}`);
+      }
       reveal(target);
     };
     revealCurrent();
     window.addEventListener("hashchange", revealCurrent);
     window.addEventListener("popstate", revealCurrent);
-    document.addEventListener("click", follow);
+    document.addEventListener("click", follow, true);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("hashchange", revealCurrent);
       window.removeEventListener("popstate", revealCurrent);
-      document.removeEventListener("click", follow);
+      document.removeEventListener("click", follow, true);
     };
   }, []);
   return null;

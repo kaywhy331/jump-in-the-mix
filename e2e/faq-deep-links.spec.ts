@@ -70,9 +70,11 @@ for (const theme of ["light", "dark"] as const) {
       await expectAnswer(page, "your-data");
       await page.keyboard.press("Enter");
       await page.locator(".public-footer").getByRole("link", { name: "Your data", exact: true }).click();
+      await expect(page).toHaveURL(/\/faq#your-data$/);
       await expectAnswer(page, "your-data");
       await page.goto("/pricing");
       await page.locator(".public-footer").getByRole("link", { name: "Your data", exact: true }).click();
+      await expect(page).toHaveURL(/\/faq#your-data$/);
       await expectAnswer(page, "your-data");
     });
 
