@@ -53,8 +53,8 @@ test("phone directory sorts by last name and opens a full contact", async ({ pag
   await expect(page.getByText("Remember the preferred appointment time.", { exact: true })).toBeVisible();
 });
 
-test("portrait tablet keeps the draft beside the queue and phone reflow retains edits", async ({ page }) => {
-  await page.setViewportSize({ width: 834, height: 1194 }); await page.goto("/jumps");
+test("split pane keeps the draft beside the queue and phone reflow retains edits", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 900 }); await page.goto("/jumps");
   const panel = page.locator(".follow-up-review-sheet[open]"); const field = panel.getByRole("textbox", { name: "Your message", exact: true });
   await expect(field).toBeEnabled(); await field.fill("Hi Ava, checking in about your plans.");
   await expect.poll(() => panel.evaluate(node => node.matches(":modal"))).toBe(false);

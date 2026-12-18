@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { zonedDateTimeToUtc } from "@/lib/jump-schedule";
-import { calendarDaysOverdue, doneGrowth, doneSummaryCount, failedDeliveryNotice, groupDueFollowUps } from "@/lib/today-view";
+import { calendarDaysOverdue, doneGrowth, doneOutcomeDisplay, doneSummaryCount, failedDeliveryNotice, groupDueFollowUps } from "@/lib/today-view";
 import { todayWorkCategories } from "@/lib/today-work-categories";
 import { resolveNextActions, withoutSettledActions, type NextActionCandidate } from "@/lib/next-action";
 
@@ -224,5 +224,18 @@ describe("groupDueFollowUps", () => {
         }
       }
     }
+  });
+});
+
+describe("doneOutcomeDisplay", () => {
+  it("labels skipped, sent, and nuanced call outcomes cleanly", () => {
+    expect(doneOutcomeDisplay("SKIPPED", "outcome:skipped", "PHONE_CALL")).toEqual({ label: "Skipped", showCheck: false });
+    expect(doneOutcomeDisplay("DONE", "outcome:completed", "SMS")).toEqual({ label: "Sent", showCheck: true });
+    expect(doneOutcomeDisplay("DONE", "outcome:completed", "EMAIL")).toEqual({ label: "Sent", showCheck: true });
+    expect(doneOutcomeDisplay("DONE", "outcome:completed", "PHONE_CALL")).toEqual({ label: "Done", showCheck: true });
+    expect(doneOutcomeDisplay("DONE", "outcome:connected", "PHONE_CALL")).toEqual({ label: "Connected", showCheck: true });
+    expect(doneOutcomeDisplay("DONE", "outcome:left_voicemail", "PHONE_CALL")).toEqual({ label: "Left voicemail", showCheck: true });
+    expect(doneOutcomeDisplay("DONE", "outcome:no_answer", "PHONE_CALL")).toEqual({ label: "No answer", showCheck: false });
+    expect(doneOutcomeDisplay("DONE", "outcome:wrong_number", "VOICEMAIL")).toEqual({ label: "Wrong number", showCheck: false });
   });
 });

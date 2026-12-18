@@ -96,6 +96,7 @@ export function EditableFollowUpAction({
   channel,
   email,
   phone,
+  phoneDisplay = null,
   phoneDialTarget = null,
   initialSubject,
   initialContent,
@@ -119,6 +120,8 @@ export function EditableFollowUpAction({
   channel: string;
   email: string | null;
   phone: string | null;
+  /** Formatted phone string for on-screen display; `phone` / `phoneDialTarget` stay untouched for tel/sms links. */
+  phoneDisplay?: string | null;
   /** The E.164 number for `phone`, computed on the server from its stored key; null when it has none. */
   phoneDialTarget?: string | null;
   initialSubject?: string | null;
@@ -148,6 +151,7 @@ export function EditableFollowUpAction({
   const contentKey: "body" | "script" = family === "CALL" ? "script" : "body";
   const templateSource = useMemo<Source>(() => ({ subject: template?.subject ?? "", content: template?.[contentKey] ?? "" }), [template, contentKey]);
   const [ready, setReady] = useState(false);
+  const [editingCallNotes, setEditingCallNotes] = useState(false);
   const [copiedContent, setCopiedContent] = useState<string | null>(null);
   useEffect(() => { setReady(true); }, []);
 
@@ -415,7 +419,24 @@ export function EditableFollowUpAction({
       {channel === "EMAIL" && <label className="field"><span>Subject</span><input disabled={!ready || busy} value={subject} maxLength={DRAFT_LIMITS.subject} onChange={(event) => editSubject(event.target.value)} /></label>}
       {(channel === "SMS" || channel === "EMAIL" || channel === "WHATSAPP") ? (
         <label className="field review-message-field"><span className="sr-only">Your message</span><span className="speech-bubble speech-bubble--compose"><textarea disabled={!ready || busy} value={content} maxLength={DRAFT_LIMITS.body} onChange={(event) => editContent(event.target.value)} rows={4} /></span></label>
-      ) : <div className="prepared-call-notes conversation-note"><small>Call notes</small><p>{content}</p></div>}
+      ) : <div className="prepared-call-notes conversation-note">
+        <div className="prepared-call-notes-head">
+          <small>Call notes</small>
+          {ready && persists && (
+            <button type="button" className="text-button" onClick={() => { if (editingCallNotes) void flush(); setEditingCallNotes((current) => !current); }}>
+              {editingCallNotes ? "Done editing" : "Edit call notes"}
+            </button>
+          )}
+        </div>
+        {editingCallNotes ? (
+          <label className="field review-message-field">
+            <span className="sr-only">Call notes</span>
+            <span className="speech-bubble speech-bubble--compose">
+              <textarea autoFocus disabled={!ready || busy} value={content} maxLength={DRAFT_LIMITS.script} onChange={(event) => editContent(event.target.value)} rows={4} />
+            </span>
+          </label>
+        ) : <p>{content}</p>}
+      </div>}
       {conflict && <div className="notice warning compact" role="alert" data-follow-up-conflict={conflict.kind}>
         <p>{conflict.theirs
           ? `This message was changed on another device${theirsText ? `: “${preview(theirsText)}”` : ""}. Your wording here is not saved yet.`
@@ -441,7 +462,7 @@ export function EditableFollowUpAction({
                 ? <p className="muted-copy" data-follow-up-held="saving">Saving your edit… it holds automatic sending once saved.</p>
                 : automaticLine)}
       </div>}
-      <p className="review-send-hint">{url ? `To ${channel === "EMAIL" ? email : phone}. ` : ""}Open your app to send, then record what happened.</p>
+      <p className="review-send-hint">{url ? `To ${channel === "EMAIL" ? email : (phoneDisplay ?? phone)}. ` : ""}Open your app to send, then record what happened.</p>
       <div className="review-action-bar">
       {family !== "CALL" && copiedContent === copyContent && <p className="review-copy-question" role="status">Did you send the message to {contactName}?</p>}
       <div className="editable-follow-up-actions">

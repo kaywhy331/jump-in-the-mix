@@ -24,6 +24,8 @@
 .review-mix-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-4); }
 .review-mix-heading .review-mix-name { margin: 0; }
 .review-mix-heading small { font-size: var(--type-meta); }
+.review-heading-meta { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); }
+.call-outcome-sheet { display: inline-flex; }
 .review-due-late { color: var(--late); }
 .review-beat-rhythm { margin-block: 10px 16px; }
 .review-beat-rhythm li:last-child { flex: 0 0 auto; min-width: 0; }

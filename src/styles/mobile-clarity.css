@@ -55,7 +55,6 @@
   .jump-list .jump-card-heading h3 { font-size: var(--type-body); }
   .jump-list .jump-meta { font-size: var(--type-meta); line-height: 1.5; }
   .jump-list .jump-snippet { font-size: var(--type-support); line-height: 1.5; }
-  .today-page-header { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: var(--space-3); margin-bottom: 12px; }
   .mix-template-card-footer { display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; gap: var(--space-2); }
   .mix-template-card-footer .button { width: 100%; min-height: 44px; padding: 10px 12px; }
   .rating-options { gap: var(--space-2); justify-content: space-between; }

@@ -94,3 +94,34 @@ export function groupDueFollowUps<T extends { contactId: string; scheduledAt: Da
   }
   return { overdue, today, moved };
 }
+
+export type DoneOutcomeDisplay = {
+  label: string;
+  showCheck: boolean;
+};
+
+const CALL_CHANNELS = new Set(["PHONE_CALL", "VOICEMAIL"]);
+
+/**
+ * Plain-language outcome label for a finished follow-up in Done.
+ * Skipped items, unanswered calls, and wrong numbers drop the positive check icon.
+ */
+export function doneOutcomeDisplay(
+  status: string,
+  completionMethod: string | null | undefined,
+  channel: string
+): DoneOutcomeDisplay {
+  if (status === "SKIPPED") return { label: "Skipped", showCheck: false };
+  switch (completionMethod) {
+    case "outcome:connected":
+      return { label: "Connected", showCheck: true };
+    case "outcome:left_voicemail":
+      return { label: "Left voicemail", showCheck: true };
+    case "outcome:no_answer":
+      return { label: "No answer", showCheck: false };
+    case "outcome:wrong_number":
+      return { label: "Wrong number", showCheck: false };
+    default:
+      return { label: CALL_CHANNELS.has(channel) ? "Done" : "Sent", showCheck: true };
+  }
+}

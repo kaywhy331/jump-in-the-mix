@@ -1,0 +1,8 @@
+.search, .avatar, .name, .detail { background: var(--surface); }
+.search { height: 44px; border-radius: var(--radius-control); margin-bottom: 16px; }
+.row { display: flex; align-items: center; gap: 12px; min-height: 65px; border-bottom: 1px solid var(--line); }
+.avatar { width: 36px; height: 36px; flex: none; border-radius: 50%; }
+.lines { display: grid; gap: 8px; flex: 1; }
+.name, .detail { display: block; border-radius: var(--radius-control); }
+.name { width: 52%; height: 16px; }
+.detail { width: 78%; height: 13px; }

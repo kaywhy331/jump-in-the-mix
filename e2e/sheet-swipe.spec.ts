@@ -20,16 +20,24 @@ test.beforeAll(async () => {
   await prisma.session.create({ data: { userId, tokenHash: createHash("sha256").update(token).digest("hex"), expiresAt: new Date(Date.now() + 3_600_000) } });
   const template = await prisma.stepTemplate.create({ data: { workspaceId, name: "Estimate text", channel: "SMS" } });
   const version = await prisma.stepVersion.create({ data: { stepTemplateId: template.id, version: 1, body } });
-  const mix = await prisma.mix.create({ data: { workspaceId, name: "Estimate plan", status: "ACTIVE", triggerMode: "MANUAL_START", steps: { create: [{ stepVersionId: version.id, dayOffset: 0, sortOrder: 1 }] } }, include: { steps: true } });
+  const mix = await prisma.mix.create({ data: { workspaceId, name: "Estimate plan", status: "ACTIVE", triggerMode: "MANUAL_START", steps: { create: [{ stepVersionId: version.id, dayOffset: 0, sortOrder: 1 }, { stepVersionId: version.id, dayOffset: 7, sortOrder: 2 }] } }, include: { steps: true } });
   // Long notes make the review sheet scroll, so inner scrolling can be checked against dismissal.
   const contactId = (await prisma.contact.create({ data: { workspaceId, firstName: "Alex", displayName: "Alex Rivera", publicNotes: Array.from({ length: 40 }, (_, line) => `Note ${line + 1}: prefers a text after five.`).join("\n"), phones: { create: { phone: "+15550100300", normalized: "+15550100300", isPrimary: true } } } })).id;
   const scheduledAt = new Date(Date.now() - 60_000);
   jumpId = `${suffix}-swipe-jump`;
-  await prisma.jump.create({ data: {
-    id: jumpId, workspaceId, contactId, mixId: mix.id, mixStepId: mix.steps[0].id, stepVersionId: version.id, scheduledAt, baseScheduledAt: scheduledAt, status: "PENDING", reason: "Estimate follow-up", uniquenessKey: jumpId,
-    templateSnapshot: { subject: null, body, script: null, channel: "SMS", originalLocalDate: scheduledAt.toISOString().slice(0, 10), timezone: "UTC" },
-    renderedSnapshot: { subject: null, body, script: null }
-  } });
+  const nextScheduledAt = new Date(Date.now() + 7 * 86_400_000);
+  await prisma.jump.createMany({ data: [
+    {
+      id: jumpId, workspaceId, contactId, mixId: mix.id, mixStepId: mix.steps.find(step => step.sortOrder === 1)!.id, stepVersionId: version.id, scheduledAt, baseScheduledAt: scheduledAt, status: "PENDING", reason: "Estimate follow-up", uniquenessKey: jumpId,
+      templateSnapshot: { subject: null, body, script: null, channel: "SMS", originalLocalDate: scheduledAt.toISOString().slice(0, 10), timezone: "UTC" },
+      renderedSnapshot: { subject: null, body, script: null }
+    },
+    {
+      id: `${jumpId}-2`, workspaceId, contactId, mixId: mix.id, mixStepId: mix.steps.find(step => step.sortOrder === 2)!.id, stepVersionId: version.id, scheduledAt: nextScheduledAt, baseScheduledAt: nextScheduledAt, status: "PENDING", reason: "Second follow-up", uniquenessKey: `${jumpId}-2`,
+      templateSnapshot: { subject: null, body, script: null, channel: "SMS", originalLocalDate: nextScheduledAt.toISOString().slice(0, 10), timezone: "UTC" },
+      renderedSnapshot: { subject: null, body, script: null }
+    }
+  ] });
 });
 test.beforeEach(async ({ context }) => {
   await context.addCookies([{ name: process.env.AUTH_COOKIE_NAME ?? "jitm_session", value: token, url: process.env.APP_URL!, httpOnly: true, secure: true, sameSite: "Strict" }]);

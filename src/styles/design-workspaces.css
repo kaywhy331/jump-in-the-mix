@@ -98,13 +98,12 @@
 .review-person-context h3 { font-size: var(--type-meta); color: var(--text-2); margin-block: 16px 8px; }
 .review-mix-name { font-weight: 600; margin: 0 0 6px; }
 .today-review-placeholder { display: none; }
-@media (min-width: 768px) and (height > 480px) {
+.today-page { max-width: 1440px; margin-inline: 0; }
+.today-page .follow-up-review-sheet .button { min-height: 44px; }
+@media (min-width: 1200px) and (height > 480px) {
   .today-page:not(:has(.follow-up-review-sheet[open])) .today-review-placeholder { display: block; position: absolute; top: 0; left: calc(var(--today-queue-width) + 24px); right: 0; padding: 64px 32px; text-align: center; color: var(--text-2); }
   .today-review-placeholder h2 { font-family: var(--font-voice); font-weight: 400; font-size: var(--type-title); }
-  .app-main:has(.today-page) { padding: 28px 24px; }
-  /* Resolve both columns against the bounded page, never its wider parent.
-     Percentage padding used the parent width and erased the queue on ultrawide screens. */
-  .today-page { --today-queue-width: clamp(300px, 26vw, 440px); position: relative; display: grid; grid-template-columns: var(--today-queue-width) minmax(0, 1fr); column-gap: var(--space-5); align-content: start; min-height: calc(100dvh - 56px); padding: 0; max-width: 1672px; margin-inline: auto; }
+  .today-page { --today-queue-width: 360px; position: relative; display: grid; grid-template-columns: var(--today-queue-width) minmax(0, 1fr); column-gap: var(--space-5); align-content: start; min-height: calc(100dvh - 64px); padding: 0; max-width: 1440px; margin-inline: 0; }
   .today-page > :not(.confirm-dialog) { grid-column: 1; min-width: 0; }
   .today-page .today-page-header { gap: var(--space-3); }
   .today-page .page-header h1 { font-size: var(--type-title); }
@@ -134,6 +133,9 @@
 @media (min-width: 1600px) {
   .review-workspace { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: var(--space-6); }
   .review-person-context { border-top: 0; border-left: 1px solid var(--line); margin: 0; padding: 0 0 0 24px; }
+}
+@media (min-width: 1700px) and (height > 480px) {
+  .today-page { --today-queue-width: 440px; }
 }
 @media (min-width: 1100px) {
   .calendar-page { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(360px, .85fr); gap: var(--space-5) var(--space-6); align-items: start; }
@@ -251,24 +253,18 @@
   .sidebar .account-sidebar-actions .sidebar-account-trigger { gap: 0; justify-content: center; }
   .sidebar-account-trigger > span { display: none; }
 }
-@media (min-width: 768px) and (max-width: 900px) {
-  .app-main:has(.today-page) { padding: 24px var(--page-gutter); }
-  .today-page { --today-queue-width: 300px; }
-  .today-page .follow-up-review-sheet > .sheet-panel { padding-left: 20px; }
-  .today-page .follow-up-review-sheet .speech-bubble--compose { padding: 20px; }
-  .today-page .follow-up-review-sheet textarea { font-size: var(--type-voice); }
-}
-/* Today: avatars, compact queue rows and a single continuous draft surface. */
-.jump-task-card .jump-card-main { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: var(--space-1) var(--space-2); }
+/* Today: avatars matching Contacts (36px), compact queue rows and a single continuous draft surface. */
+.jump-task-card .jump-card-main { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: var(--space-1) var(--space-3); }
 .jump-task-card .jump-card-main > :not(.jump-person-avatar) { grid-column: 2; min-width: 0; }
-.jump-task-card .jump-person-avatar { grid-column: 1; grid-row: 1 / span 4; width: 40px; height: 40px; min-width: 40px; min-height: 40px; overflow: hidden; font-size: var(--type-support); }
+.jump-task-card .jump-person-avatar { grid-column: 1; grid-row: 1 / span 4; width: 36px; height: 36px; min-width: 36px; min-height: 36px; overflow: hidden; font-size: var(--type-support); }
 .today-page .jump-card-heading { display: flex; gap: var(--space-1) var(--space-2); align-items: baseline; }
 .today-page .jump-card-heading h3 { font-size: var(--type-body); margin: 0; }
 .today-page .jump-card-heading .due-pill { font-size: var(--type-meta); padding: 0; margin: 0; min-height: 0; }
 .today-page .jump-meta { font-size: var(--type-support); gap: var(--space-1); }
 .today-page .jump-meta .status-pill, .today-page .channel-pill { display: none; }
 .today-page .jump-snippet { font-size: var(--type-body); margin: 0; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
-.today-page .jump-list .jump-task-card { padding: 10px 8px; }
+.today-page .jump-list .jump-task-card { min-height: 65px; padding: 12px; }
+@media (hover: hover) and (pointer: fine) { .today-page .jump-list .jump-task-card:hover { background: var(--surface); } }
 .today-page .jump-primary-action { gap: var(--space-2); }
 .today-page .jump-primary-action > .button, .today-page .jump-completion-actions > .button { min-height: 36px; padding: 6px 8px; font-size: var(--type-caption); }
 .today-queue-group { padding: 16px 0; border-top: 1px solid var(--line); font-size: var(--type-meta); }
@@ -441,20 +437,15 @@
 .today-page .jump-primary-action > .sheet-trigger > .jump-channel-action > span { display: none; }
 .today-page .jump-completion-actions > .sheet-trigger > .button { font-size: var(--type-caption); padding: 4px 0; width: 36px; min-height: 32px; background: transparent; border: 0; }
 .today-page .jump-card-heading h3 { flex: 1 1 auto; min-width: 0; }
-.today-page .today-page-header { flex-wrap: nowrap; align-items: flex-start; gap: var(--space-2); }
-.today-page .today-page-header > div { flex: 1; }
-.today-page .today-page-header .filter-trigger { font-size: var(--type-caption); padding: 8px; }
-/* Beside the docked review, Search and Filter sit on the title row and the attention line spans the whole queue below it (JITM-07 §2.27). */
-@media (width >= 768px) {
-  .today-page .today-page-header { display: flex; flex-wrap: wrap; align-items: center; }
-  .today-page .today-page-header > div:not(.today-header-tools) { display: contents; }
-  .today-page .today-page-header h1 { flex: 1 1 auto; min-width: 0; }
-  .today-page .today-page-header > div:not(.today-header-tools) > :not(h1) { order: 1; }
-  .today-page .today-page-header > div:not(.today-header-tools) > p { flex: 1 0 100%; }
-  /* Enlarged text: Filter keeps its word and drops its picture, so both tools stay on the title row. */
-  .today-page .today-page-header { container: today-header / inline-size; }
-  @container today-header (width < 12rem) { .today-header-tools .filter-trigger > svg { display: none; } }
-}
+.today-page .today-page-header { display: block; margin-bottom: 16px; }
+.today-search-row { display: flex; align-items: center; min-width: 0; min-height: 44px; margin: 0 0 16px; border: 1px solid transparent; border-radius: var(--radius-control); background: var(--surface); }
+.today-search-row:focus-within { outline: 2px solid var(--violet-mark); outline-offset: 2px; }
+.today-header-search { display: flex; align-items: center; gap: var(--space-2); flex: 1; min-width: 0; max-width: none; margin: 0; padding-left: 14px; }
+.today-header-search > svg { width: 18px; height: 18px; flex-shrink: 0; color: var(--text-3); }
+.today-header-search input[type="search"] { width: 100%; min-width: 0; min-height: 42px; padding: 8px 0; border: 0; background: transparent; outline: none; box-shadow: none; font-size: var(--type-body); }
+.today-search-clear { padding: 8px 6px; min-height: 44px; font-size: var(--type-meta); }
+.today-search-row .today-filter-button { min-width: 44px; min-height: 44px; height: 44px; padding: 8px 12px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-2); font-size: var(--type-meta); font-weight: 500; box-shadow: none; }
+.today-search-row .today-filter-button.active { background: var(--violet-wash); color: var(--violet-text); }
 .follow-up-channel-choice .when-chip { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 44px; }
 .follow-up-channel-choice .when-chip svg { width: 18px; height: 18px; flex: 0 0 18px; }
 .icon-button { border: 1px solid var(--border); background: var(--page); color: var(--text-2); cursor: pointer; }
@@ -569,7 +560,7 @@
 .app-shell .today-page .jump-card-lead .jump-primary-action > .sheet-trigger { grid-area: 2 / 1 / 3 / 3; display: block; }
 .app-shell .today-page .jump-card-lead .jump-primary-action > .sheet-trigger > .jump-channel-action { display: flex; flex-direction: row; justify-content: center; gap: var(--space-2); width: 100%; min-height: 52px; padding: var(--space-3) var(--space-4); border: 1px solid var(--violet); background: var(--violet); color: var(--on-violet); }
 .app-shell .today-page .jump-card-lead .jump-primary-action > .sheet-trigger > .jump-channel-action > span { display: inline; font-size: var(--type-body); }
-@media (min-width: 768px) and (height > 480px) {
+@media (min-width: 1200px) and (height > 480px) {
   /* Beside an open review, its own main button is the page's one; the card's steps back to an outline. */
   .app-shell .today-page:has(.follow-up-review-sheet[open]) .jump-card-lead .jump-primary-action > .sheet-trigger > .jump-channel-action { min-height: 44px; border-color: var(--border); background: transparent; color: var(--text); }
 }

@@ -338,7 +338,7 @@ test.describe("on a phone", () => {
 
 test.describe("on a wider screen", () => {
   test.beforeEach(async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop-chromium", "The docked review shows from 768px.");
+    test.skip(testInfo.project.name !== "desktop-chromium", "The docked review shows from 1200px.");
     await page.setViewportSize({ width: 1440, height: 900 });
   });
 

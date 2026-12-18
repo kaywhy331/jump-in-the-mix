@@ -196,7 +196,7 @@ test("desktop review has usable space and retains its draft when resized", async
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       }
     }
-    await page.setViewportSize({ width: 1194, height: 834 });
+    await page.setViewportSize({ width: 1200, height: 834 });
     await expect.poll(() => panel.evaluate(element => element.matches(":modal"))).toBe(false);
     expect((await field.boundingBox())!.width).toBeGreaterThan(300);
     await page.setViewportSize({ width: 390, height: 844 });

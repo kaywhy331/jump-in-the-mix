@@ -27,6 +27,8 @@
 .editable-follow-up-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .editable-follow-up-actions .copy-primary .button { color: var(--on-violet); border-color: var(--violet); background: var(--violet); }
 .prepared-call-notes { display: grid; gap: var(--space-1); }
+.prepared-call-notes-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.prepared-call-notes-head .text-button { min-height: 44px; font-size: var(--type-meta); }
 .prepared-call-notes p { margin: 0; white-space: pre-wrap; }
 .notice.compact { margin: 0; padding: 9px 11px; font-size: var(--type-meta); }
 .sheet-section, .sheet-danger-zone { display: grid; gap: var(--space-2); }
