@@ -269,19 +269,6 @@ export async function ContactProfile({ contactId, query = {}, embedded = false, 
         return <span className={`group-chip ${isActive ? "" : "inactive"}`} key={group.id}><span className="group-dot" style={{ background: group.color ?? "#dfe4ee" }} />{group.name}</span>;
       })}</div>}
 
-      <section className="contact-timeline-card" id="contact-history"><ContactTimeline key={contact.id} contactId={contact.id} displayPreferences={displayPreferences} /></section>
-      <aside className="contact-profile-details">
-        <div className="contact-section-heading"><h2>Details</h2><Link className="contact-details-edit contact-inline-action" href={`/contacts/${contact.id}/edit`}><AppIcon name="edit" />Edit</Link></div>
-        <div className="contact-details-rows">
-          {contact.company && <div className="contact-detail-row"><AppIcon name="business" /><span>{contact.company}</span><small>company</small></div>}
-          {contact.phones.map(item => <div className="contact-detail-row" key={item.id}><AppIcon name="phone" />{state.doNotContact ? <span>{phoneDisplay(item.phone, phoneRegion)}</span> : <a href={`tel:${item.phone}`}>{phoneDisplay(item.phone, phoneRegion)}</a>}<small>{item.label || "phone"}</small></div>)}
-          {contact.emails.map(item => <div className="contact-detail-row" key={item.id}><AppIcon name="email" />{state.doNotContact ? <span>{item.email}</span> : <a href={`mailto:${item.email}`}>{item.email}</a>}<small>{item.label || "email"}</small></div>)}
-          {contact.addresses.map(item => <div className="contact-detail-row" key={item.id}><AppIcon name="mapPin" />{addressText(item) ? <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressText(item))}`} target="_blank" rel="noopener noreferrer">{addressText(item)}</a> : <span>Address incomplete</span>}<small>{item.label || "address"}</small></div>)}
-          {importantDates.filter(date => /birthday/i.test(date.type)).slice(0, 1).map(date => <div className="contact-detail-row contact-birthday" key={date.id}><AppIcon name="calendar" /><span>{shortDate(date.date)}</span><small>birthday</small></div>)}
-        </div>
-        <Link className="contact-add-details contact-inline-action" href={`/contacts/${contact.id}/edit`}><AppIcon name="add" />Add company, phone or email</Link>
-        {upcoming.length > 0 && <section className="contact-coming-up"><div className="contact-section-heading"><h2>Coming up</h2></div>{upcoming.length ? <ol>{upcoming.map(item => <li key={item.id}><time dateTime={item.date.toISOString()}>{shortDate(item.date)}</time><Link href={item.href}>{item.title}</Link></li>)}</ol> : null}</section>}
-      </aside>
       <section className="contact-journey-track" aria-label="Recorded stage history and possible next stages" tabIndex={0}>
       <details className="card contact-detail-more" id="dates-and-mixes" open={Boolean(query.stateUpdated || query.error)}>
         <summary><span><strong>More</strong><small>Dates, preferences and custom fields</small></span><AppIcon name="chevronDown" /></summary>
@@ -309,6 +296,19 @@ export async function ContactProfile({ contactId, query = {}, embedded = false, 
         </div>
       </details>
       </section>
+      <section className="contact-timeline-card" id="contact-history"><ContactTimeline key={contact.id} contactId={contact.id} displayPreferences={displayPreferences} /></section>
+      <aside className="contact-profile-details">
+        <div className="contact-section-heading"><h2>Details</h2><Link className="contact-details-edit contact-inline-action" href={`/contacts/${contact.id}/edit`}><AppIcon name="edit" />Edit</Link></div>
+        <div className="contact-details-rows">
+          {contact.company && <div className="contact-detail-row"><AppIcon name="business" /><span>{contact.company}</span><small>company</small></div>}
+          {contact.phones.map(item => <div className="contact-detail-row" key={item.id}><AppIcon name="phone" />{state.doNotContact ? <span>{phoneDisplay(item.phone, phoneRegion)}</span> : <a href={`tel:${item.phone}`}>{phoneDisplay(item.phone, phoneRegion)}</a>}<small>{item.label || "phone"}</small></div>)}
+          {contact.emails.map(item => <div className="contact-detail-row" key={item.id}><AppIcon name="email" />{state.doNotContact ? <span>{item.email}</span> : <a href={`mailto:${item.email}`}>{item.email}</a>}<small>{item.label || "email"}</small></div>)}
+          {contact.addresses.map(item => <div className="contact-detail-row" key={item.id}><AppIcon name="mapPin" />{addressText(item) ? <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressText(item))}`} target="_blank" rel="noopener noreferrer">{addressText(item)}</a> : <span>Address incomplete</span>}<small>{item.label || "address"}</small></div>)}
+          {importantDates.filter(date => /birthday/i.test(date.type)).slice(0, 1).map(date => <div className="contact-detail-row contact-birthday" key={date.id}><AppIcon name="calendar" /><span>{shortDate(date.date)}</span><small>birthday</small></div>)}
+        </div>
+        <Link className="contact-add-details contact-inline-action" href={`/contacts/${contact.id}/edit`}><AppIcon name="add" />Add company, phone or email</Link>
+        {upcoming.length > 0 && <section className="contact-coming-up"><div className="contact-section-heading"><h2>Coming up</h2></div>{upcoming.length ? <ol>{upcoming.map(item => <li key={item.id}><time dateTime={item.date.toISOString()}>{shortDate(item.date)}</time><Link href={item.href}>{item.title}</Link></li>)}</ol> : null}</section>}
+      </aside>
     </div>
   );
 }

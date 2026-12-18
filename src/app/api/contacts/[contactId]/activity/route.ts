@@ -46,6 +46,13 @@ function inputJson(value: unknown): Prisma.InputJsonValue {
   return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 }
 
+function isGeneratedWorkflowEvent(metadata: Prisma.JsonValue | null): boolean {
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return false;
+  // Both workflow event writers in mix-workflow.ts persist this marker.
+  // Wording and note kind cannot distinguish an event from the owner's own note.
+  return typeof metadata.workflowInstanceId === "string" && metadata.workflowInstanceId.trim().length > 0;
+}
+
 async function authenticatedContact(contactId: string) {
   const session = await getCurrentSession();
   const membership = session?.user.memberships[0];
@@ -96,9 +103,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ cont
   ]);
   const items = selected.flatMap(row => {
     const activity = activities.find(item => row.source === "activity" && item.id === row.id);
-    if (activity) return [{ id: activity.id, source: "activity", kind: activity.kind, outcome: activity.outcome, channel: activity.channel, visibility: activity.visibility, summary: activity.summary, conversation: (activity.metadata as Record<string, unknown> | null)?.conversation === true, nextCommitmentAt: activity.nextCommitmentAt?.toISOString() ?? null, occurredAt: activity.occurredAt.toISOString() }];
+    if (activity) return [{ id: activity.id, source: "activity", kind: activity.kind, outcome: activity.outcome, channel: activity.channel, visibility: activity.visibility, summary: activity.summary, isGeneratedEvent: isGeneratedWorkflowEvent(activity.metadata), conversation: (activity.metadata as Record<string, unknown> | null)?.conversation === true, nextCommitmentAt: activity.nextCommitmentAt?.toISOString() ?? null, occurredAt: activity.occurredAt.toISOString() }];
     const jump = completedJumps.find(item => row.source === "jump" && item.id === row.id);
-    return jump ? [{ id: `jump:${jump.id}`, source: "jump", kind: "JUMP_OUTCOME" as const, outcome: jump.status === "SKIPPED" ? "SKIPPED" as const : "COMPLETED" as const, channel: jump.stepVersion.stepTemplate.channel, visibility: "WORKSPACE" as const, summary: `${jump.mix.name} · ${jump.reason}`, conversation: false, nextCommitmentAt: null, occurredAt: jump.completedAt!.toISOString() }] : [];
+    return jump ? [{ id: `jump:${jump.id}`, source: "jump", kind: "JUMP_OUTCOME" as const, outcome: jump.status === "SKIPPED" ? "SKIPPED" as const : "COMPLETED" as const, channel: jump.stepVersion.stepTemplate.channel, visibility: "WORKSPACE" as const, summary: `${jump.mix.name} · ${jump.reason}`, isGeneratedEvent: false, conversation: false, nextCommitmentAt: null, occurredAt: jump.completedAt!.toISOString() }] : [];
   });
   const last = selected.at(-1);
   const nextCursor = keys.length > 50 && last ? Buffer.from(JSON.stringify({ at: last.occurredAt.toISOString(), key: last.key })).toString("base64url") : null;

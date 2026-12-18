@@ -1,0 +1,9 @@
+.search, .count, .avatar, .name, .detail { background: var(--surface); }
+.search { height: 44px; border-radius: var(--radius-control); margin-block: 16px; }
+.count { width: 80px; height: 13px; margin-block: 24px 12px; border-radius: var(--radius-control); }
+.row { display: flex; align-items: center; gap: 12px; min-height: 65px; border-bottom: 1px solid var(--line); }
+.avatar { width: 36px; height: 36px; flex: none; border-radius: 50%; }
+.lines { display: grid; gap: 8px; flex: 1; }
+.name, .detail { display: block; border-radius: var(--radius-control); }
+.name { width: 55%; height: 16px; }
+.detail { width: 75%; height: 13px; }
