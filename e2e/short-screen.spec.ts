@@ -198,7 +198,7 @@ test("Today uses one modal on short screens and retains drafts and nested focus 
     await applyRenderedTheme(page, theme, size);
     await expect(draft).toHaveValue("Keep this unsent short-screen draft.");
     await expect(review).toHaveCount(1);
-    const modal = size.height <= 480 || size.width < 768;
+    const modal = size.height <= 480 || size.width < 1200;
     await expect.poll(() => review.evaluate(el => el.matches(":modal"))).toBe(modal);
     await reachable(draft);
     if (modal) {
@@ -313,9 +313,9 @@ for (const height of [480, 480.5, 481]) for (const theme of ["light", "dark"] as
       const draft = review.getByRole("textbox", { name: "Your message", exact: true });
       await draft.fill("Retain this draft across fractional heights.");
       await setHeight(height);
-      await expect.configure({ soft: true }).poll(() => review.evaluate(el => el.matches(":modal"))).toBe(height <= 480);
-      await expect.soft(page.locator(".today-page")).toHaveCSS("display", height <= 480 ? "block" : "grid");
-      await expect.soft(review.locator(":scope > .sheet-panel > .sheet-header")).toHaveCSS("position", "static");
+      await expect.configure({ soft: true }).poll(() => review.evaluate(el => el.matches(":modal"))).toBe(true);
+      await expect.soft(page.locator(".today-page")).toHaveCSS("display", "block");
+      await expect.soft(review.locator(":scope > .sheet-panel > .sheet-header")).toHaveCSS("position", height <= 480 ? "static" : "sticky");
       await expect(page.locator(".mobile-nav")).toHaveCSS("position", height <= 480 ? "static" : "fixed");
       const normalTextSize = await draft.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
       for (const textSize of ["100%", "200%"]) {

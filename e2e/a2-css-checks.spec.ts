@@ -45,7 +45,7 @@ test("Today rows use the export's name and avatar sizes and sentence-case queue 
       expect(await px(card.locator(".jump-card-heading h3"), "font-size")).toBe(16);
       const avatar = card.locator(".jump-person-avatar");
       const box = await avatar.boundingBox();
-      expect(Math.round(box!.width)).toBe(40); expect(Math.round(box!.height)).toBe(40);
+      expect(Math.round(box!.width)).toBe(36); expect(Math.round(box!.height)).toBe(36);
       for (const heading of await page.locator(".today-page .section-label h2:visible").all()) await expect(heading).toHaveCSS("text-transform", "none");
       // The time pill still fits beside a long name at the narrowest phone width. When the card is "Next up" it bleeds
       // 8 px into the page gutter by design, so measure the card's own contents and the page, not the row around it.

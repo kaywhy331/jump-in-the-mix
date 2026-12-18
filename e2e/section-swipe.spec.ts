@@ -412,12 +412,12 @@ test.describe("on a touch phone", () => {
       await next(page);
       await expect(page, style).toHaveURL(/\/mixes$/);
     }
-    // From 768 px Today's review is docked beside the list: a drag inside it is its own, and the list still swipes.
-    await page.setViewportSize({ width: 1024, height: 1366 });
+    // From 1200 px Today's review is docked beside the list: a drag inside it is its own, and the list still swipes.
+    await page.setViewportSize({ width: 1280, height: 900 });
     await open(page, "/jumps");
     await ready(page);
     const review = page.locator("dialog.follow-up-review-sheet[open]");
-    // The next follow-up's review opens docked by itself from 768 px.
+    // The next follow-up's review opens docked by itself from 1200 px.
     if (!await review.isVisible()) await page.locator("[data-review-trigger]").first().click();
     await expect(review).toBeVisible();
     const docked = (await review.boundingBox())!;

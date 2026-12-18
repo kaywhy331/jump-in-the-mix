@@ -99,6 +99,7 @@
 .review-mix-name { font-weight: 600; margin: 0 0 6px; }
 .today-review-placeholder { display: none; }
 .today-page { max-width: 1440px; margin-inline: 0; }
+.today-page .follow-up-review-sheet .button { min-height: 44px; }
 @media (min-width: 1200px) and (height > 480px) {
   .today-page:not(:has(.follow-up-review-sheet[open])) .today-review-placeholder { display: block; position: absolute; top: 0; left: calc(var(--today-queue-width) + 24px); right: 0; padding: 64px 32px; text-align: center; color: var(--text-2); }
   .today-review-placeholder h2 { font-family: var(--font-voice); font-weight: 400; font-size: var(--type-title); }
