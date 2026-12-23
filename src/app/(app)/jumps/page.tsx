@@ -470,6 +470,9 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
 
     const nextScheduled = followUp.contact.jumps.find(beat => beat.id !== followUp.id);
     const nextBeat = reviewBeats[reviewBeats.indexOf(followUp) + 1];
+    const nextTemplate = nextBeat?.templateSnapshot;
+    const nextChannel = nextTemplate && typeof nextTemplate === "object" && !Array.isArray(nextTemplate)
+      && typeof nextTemplate.channel === "string" ? channelName(nextTemplate.channel) : "";
     // What the follow-up is about: its reason, then its Mix. A one-time follow-up's Mix is never named (TDY-02).
     const reason = followUp.reason?.trim() || null;
     const mixShown = followUp.mix.source !== "ONE_TIME" && (!reason || reason.toLowerCase() !== followUp.mix.name.trim().toLowerCase());
@@ -497,11 +500,11 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
             {isPending && followUp.scheduledAt < endToday && <ContactedToday className="jump-also-due-row jump-contacted-today" jumpIds={otherIds} at={leads && contactedAt.has(followUp.contactId) ? timeToday(contactedAt.get(followUp.contactId)!) : null} />}
             {isPending && followUp.scheduledAt < endToday && (laterAnywhere.length > 0 || otherIds.length > 0 || contactedAt.has(followUp.contactId)) && <WhileAlsoDue jumpIds={laterAnywhere} doneIds={otherIds} contacted={contactedAt.has(followUp.contactId)}><JumpOutcomeButton jumpId={followUp.id} outcome="SKIPPED" className="text-button jump-skip-earlier" ariaLabel={`Skip this ${channelWord(channelName(followUpChannel))} for ${followUp.contact.displayName}`}><AppIcon name="skip" />Skip this {channelWord(channelName(followUpChannel))}</JumpOutcomeButton></WhileAlsoDue>}
           </>}
-          reviewDetails={<><AlsoDueNote className="review-also-due" items={[...others, ...otherPages].map(other => ({ jumpId: other.id, label: alsoDueLabel(other) }))} />{followUp.scheduledAt < endToday && <ContactedToday className="review-also-due" jumpIds={otherIds} at={contactedAt.has(followUp.contactId) ? timeToday(contactedAt.get(followUp.contactId)!) : null} />}</>}
+          reviewDetails={<><AlsoDueNote className={otherPages.length ? "review-also-due" : "review-also-due review-in-queue"} items={[...others, ...otherPages].map(other => ({ jumpId: other.id, label: alsoDueLabel(other) }))} />{followUp.scheduledAt < endToday && <ContactedToday className="review-also-due" jumpIds={otherIds} at={contactedAt.has(followUp.contactId) ? timeToday(contactedAt.get(followUp.contactId)!) : null} />}</>}
           rhythm={reviewBeats.map(beat => <li key={beat.id} aria-current={beat.id === followUp.id ? "step" : undefined}><TodayLink href={`/jumps?jump=${encodeURIComponent(beat.id)}&range=all`} title={beat.reason}><i aria-hidden="true" /><time dateTime={beat.scheduledAt.toISOString()}>{formatDate(beat.scheduledAt, displayPreferences, { year: undefined })}</time></TodayLink></li>)}
           editor={editableAction}
           record={!impersonation && <RecordJumpOutcome jumpId={followUp.id} call={directCall} timeZone={timezone} />}
-          reminder={nextBeat && { title: nextBeat.reason || followUp.mix.name, when: formatDateTime(nextBeat.scheduledAt, displayPreferences) }}
+          reminder={nextBeat && { title: nextChannel, when: formatDateTime(nextBeat.scheduledAt, displayPreferences) }}
           contactAction={<Link className="inline-action" href={`/contacts/${followUp.contactId}`}>Open contact<AppIcon name="chevronRight" className="inline-action-icon" /></Link>}
           completedActions={followUp.completionMethod?.startsWith("automatic:")
                 ? <span className="jump-done-note" data-sent-automatically><AppIcon name="check" />Sent automatically</span>
@@ -624,7 +627,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       {firstPersonNeeded ? <EmptyState title="Add your first person" description="Add someone you want to stay in touch with, and plan when to follow up. Their follow-ups show up here." actionHref="/contacts/new" actionLabel="Add a person" /> : <>
 
       <NeedsReviewLink today count={nextActions.state === "unavailable" ? null : nextActions.items.filter(item => item.kind === "intake-review").length} />
-      {!dayDone && !planReady && <NextActionSummary projection={plainDueView ? nextActions : filteredNextActions} displayPreferences={displayPreferences} today retryHref={firstHref} emptyLabel={plainDueView ? undefined : "Nothing matches this view."} listedJumpIds={pendingIds} />}
+      {!dayDone && !planReady && <NextActionSummary projection={plainDueView ? nextActions : filteredNextActions} displayPreferences={displayPreferences} today preparationShown={preparation.state !== "ready"} retryHref={firstHref} emptyLabel={plainDueView ? undefined : "Nothing matches this view."} listedJumpIds={pendingIds} />}
 
       {unlistedInvitations.length > 0 && <section className="invite-send" aria-labelledby="invite-send-heading">
         <div className="invite-send-head"><AppIcon name="gift" /><div><h2 id="invite-send-heading">{unlistedInvitations.length === 1 ? "1 invitation ready to send" : `${unlistedInvitations.length} invitations ready to send`}</h2><p>Not sent yet. Open each one and send it from your own email or text app.</p></div></div>
@@ -638,7 +641,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       <PreparationNotice initial={preparation} canRetry={!impersonation} deferWhileEditing />
       <TodayQueue
         afterDue={<>
-      <WorkflowAttention viewHref={firstHref} attention={workflowAttention} projection={filteredNextActions} displayPreferences={displayPreferences} />
+      <WorkflowAttention viewHref={firstHref} attention={workflowAttention} projection={filteredNextActions} displayPreferences={displayPreferences} preparationShown={preparation.state !== "ready"} />
       {invitations && outcomeRecorded && !invitationsToSend.length && !planReady && <InvitationPrompt remaining={invitations} />}
       <QuietDaySuggestions locale={displayPreferences.locale} initial={quietDays} canResolve={!impersonation} compact />
       {noMixCount > 0 && <p className="today-no-mix-line"><AppIcon name="people" /><span>{noMixTodayLine(noMixCount)}</span><Link href="/contacts?mix=no-mix">Add to a Mix</Link></p>}
@@ -649,7 +652,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         showCompleted={completed.length > 0 && (status === "done" || status === "skipped" || (pendingCount === 0 && !dayDone))}
         completed={completed.length ? <div className="jump-list">{completed.map(followUp => renderCard(followUp))}</div> : <TodayLink className="today-queue-link" href="/jumps?range=due&status=done">View completed follow-ups</TodayLink>}
       />
-      {totalCount > 0 && <nav className="pagination-bar today-pagination" aria-label="Follow-up pages">
+      {totalCount > 0 && (!plainDueView || list.previous || list.next) && <nav className="pagination-bar today-pagination" aria-label="Follow-up pages">
         <span role="status">Showing {ordered.length} of {totalCount.toLocaleString()} follow-up{totalCount === 1 ? "" : "s"} in this view.</span>
         <div className="page-actions">
           {list.previous && <><TodayLink className="button" href={firstHref}>First follow-ups</TodayLink><TodayLink className="button" href={pageHref("before", list.previous)}>Previous</TodayLink></>}

@@ -53,10 +53,14 @@ test("phone directory sorts by last name and opens a full contact", async ({ pag
   await expect(page.getByText("Remember the preferred appointment time.", { exact: true })).toBeVisible();
 });
 
-test("portrait tablet keeps the draft beside the queue and phone reflow retains edits", async ({ page }) => {
+test("portrait tablet opens one task and keeps the draft through landscape and phone reflow", async ({ page }) => {
   await page.setViewportSize({ width: 834, height: 1194 }); await page.goto("/jumps");
   const panel = page.locator(".follow-up-review-sheet[open]"); const field = panel.getByRole("textbox", { name: "Your message", exact: true });
+  await expect(panel).toHaveCount(0);
+  await page.getByRole("button", { name: "Review message for Ava Zoom" }).first().click();
   await expect(field).toBeEnabled(); await field.fill("Hi Ava, checking in about your plans.");
+  await expect.poll(() => panel.evaluate(node => node.matches(":modal"))).toBe(true);
+  await page.setViewportSize({ width: 1194, height: 834 });
   await expect.poll(() => panel.evaluate(node => node.matches(":modal"))).toBe(false);
   const queue = await page.locator(".jump-task-card").first().boundingBox(); const review = await panel.boundingBox();
   expect(queue!.width).toBeGreaterThan(280); expect(review!.x).toBeGreaterThan(queue!.x + queue!.width);
@@ -89,6 +93,9 @@ test("Today shows horizontal Beats from the selected occurrence and one continuo
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto(`/jumps?jump=${jumpId}&range=all`);
     const panel = page.locator(".follow-up-review-sheet[open]");
+    await expect(page.locator("[data-browser-scope]")).not.toHaveAttribute("inert", "");
+    await panel.locator(".review-dates summary").click();
+    await expect(panel.locator(".review-dates")).toHaveAttribute("open", "");
     const beats = panel.getByRole("list", { name: "Follow-up dates in this Mix" }).getByRole("link");
     await expect(beats).toHaveCount(2);
     await expect(beats.nth(1)).toHaveAttribute("href", new RegExp(`jump=${ids[0]}`));

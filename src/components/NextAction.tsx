@@ -46,7 +46,8 @@ export function NextActionRow({ item, projection, displayPreferences, today = fa
 
 /** One presentation of Next for both surfaces; existing review/outcome destinations remain responsible for writes. */
 export function NextActionSummary({ projection, displayPreferences, today = false, restricted = false, retryHref,
-  sequenceJumpId, children, emptyLabel, listedJumpIds }: { projection: NextActionProjection; displayPreferences: DisplayFormatPreferences; today?: boolean;
+  sequenceJumpId, children, emptyLabel, listedJumpIds, preparationShown }: { projection: NextActionProjection; displayPreferences: DisplayFormatPreferences; today?: boolean;
+  preparationShown?: boolean;
   restricted?: boolean; retryHref: string; sequenceJumpId?: string; children?: ReactNode; emptyLabel?: string;
   /** Follow-ups whose cards this page lists. Next leaves out one it would only repeat. */
   listedJumpIds?: readonly string[] }) {
@@ -83,7 +84,9 @@ export function NextActionSummary({ projection, displayPreferences, today = fals
   const NavigationLink = today ? TodayLink : Link;
   // Today's list already leads with that follow-up's card, marked Next up, so Next shows only work the list doesn't (UXA-02,
   // audit P-01). A state that isn't ready still says so.
-  if (primary?.jumpId && listedJumpIds?.includes(primary.jumpId)) return live.state === "ready" ? null
+  const covered = preparationShown && live.state === "preparing";
+  if (!primary && covered) return null;
+  if (primary?.jumpId && listedJumpIds?.includes(primary.jumpId)) return live.state === "ready" || covered ? null
     : <p role="status" className="next-action-status muted-copy">{nextActionEmptyText(live)} {live.state === "unavailable" && <NavigationLink href={retryHref}>Try again</NavigationLink>}</p>;
   return <section className={today ? "next-action-summary" : "contact-next-line"} aria-label={today ? "Next action" : "Next follow-up"} data-next-action-state={live.state}
     onFocusCapture={event => revealNextFocus(event.target)}>
@@ -104,7 +107,7 @@ export function NextActionSummary({ projection, displayPreferences, today = fals
         </div>)}
       </details>}
     </> : <div className="contact-next-empty"><strong>{restricted ? "Do not contact is on. Follow-ups are off." : live.state === "ready" && emptyLabel ? emptyLabel : nextActionEmptyText(live)}</strong></div>}
-    {!restricted && live.state !== "ready" && <p role="status" className="next-action-status muted-copy">
+    {!restricted && !covered && live.state !== "ready" && <p role="status" className="next-action-status muted-copy">
       {primary && nextActionEmptyText(live)} {live.state === "unavailable" && <NavigationLink href={retryHref}>Try again</NavigationLink>}
     </p>}
   </section>;

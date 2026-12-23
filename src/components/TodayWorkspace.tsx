@@ -19,12 +19,11 @@ export function TodayWorkspace({ locale, dateLabel, daily, completedToday, notic
     <header className="page-header today-page-header">
       <div><h1 tabIndex={-1}>Today</h1>
         {dateLabel && <span className="today-date">{dateLabel}</span>}
-        <p className={showProgress && !attentionLink ? "sr-only" : undefined}><LiveAttentionSummary /></p>{attentionLink}
+        <p className={showProgress ? "sr-only" : undefined}><LiveAttentionSummary /></p>{attentionLink}
       </div>
       {tools}
     </header>
-    {daily && <DailyProgress locale={locale} completedToday={completedToday} />}
-    <LiveWorkCategories locale={locale} />
+    {daily ? <DailyProgress locale={locale} completedToday={completedToday} /> : <LiveWorkCategories locale={locale} />}
     {children}
     {daily && <TodayStart />}
   </TodayLiveCounts>;

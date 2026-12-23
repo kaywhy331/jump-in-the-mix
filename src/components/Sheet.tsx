@@ -20,7 +20,7 @@ export function Sheet({
   trigger: ReactNode;
   title: string;
   accessibleTitle?: string;
-  description?: string;
+  description?: ReactNode;
   leading?: ReactNode;
   children: ReactNode;
   className?: string;

@@ -438,6 +438,7 @@ test("work categories and real task lines remain usable at 320px with 200% text"
     await page.setViewportSize({ width: 320, height: 844 });
     await page.goto("/jumps"); await ready(page);
     await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    await page.locator(".today-progress summary").press("Enter");
     const categories = page.getByRole("list", { name: "Work categories" });
     await expect(categories.locator("li")).toHaveText(["Overdue · 2", "Due today · 3", "Needs your input · 1", "Upcoming · 1"]);
     expect((await categories.boundingBox())!.width).toBeGreaterThan(240);
@@ -453,7 +454,7 @@ test("work categories and real task lines remain usable at 320px with 200% text"
       await applyRenderedTheme(page, theme);
       await page.evaluate(() => document.fonts.ready);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-      for (const line of [categories, card(page, id.gwenText).locator(".jump-task-line"), card(page, id.gwenCall).locator(".jump-task-line")]) {
+      for (const line of [categories, card(page, id.gwenText).locator(".jump-task-line"), card(page, id.gwenCall).locator(".jump-also-due-row").first()]) {
         await expect(line).toBeVisible();
         expect(await line.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
       }

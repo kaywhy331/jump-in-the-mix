@@ -117,8 +117,10 @@ test("the Mix library opens on mobile and a contact leads back to that same draf
   await page.getByRole("button", { name: "John Rivera" }).click();
   await page.getByRole("button", { name: "Review follow-up" }).click();
   await review(page).getByLabel("Your message").fill("John’s practice draft");
+  await review(page).locator(".review-dates summary").click();
   await review(page).getByText("Tomorrow", { exact: true }).click();
   await expect(review(page).getByLabel("Subject")).toHaveValue("Your quote from Alex");
+  await review(page).locator(".review-dates summary").click();
   await review(page).getByRole("link", { name: "Today", exact: true }).click();
   await expect(review(page).getByLabel("Your message")).toHaveValue("John’s practice draft");
   expect(calls).toEqual([]);

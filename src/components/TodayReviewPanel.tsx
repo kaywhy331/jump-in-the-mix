@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useId, useState, type ReactNode } from "react";
+import { Children, createContext, useContext, useId, useState, type ReactNode } from "react";
 import { AppIcon } from "@/components/AppIcon";
 import { WhenPicker } from "@/components/WhenPicker";
 import { addDays } from "@/lib/when-picker";
@@ -13,9 +13,9 @@ export type Reminder = { title: string; when: string };
 const MixReminder = createContext<Reminder | undefined>(undefined);
 
 function NextReminder({ reminder }: { reminder: Reminder }) {
-  return <div className="review-reminder">
-    <AppIcon name="calendar" /><div><small>Next in this Mix</small><strong>{reminder.title}</strong><span>{reminder.when}</span></div>
-  </div>;
+  return <span className="review-reminder">
+    <AppIcon name="calendar" /><span><strong>Next{reminder.title && ` · ${reminder.title}`}</strong> · {reminder.when}</span>
+  </span>;
 }
 
 /** Both views stay mounted so switching between the draft and the outcome preserves edits. */
@@ -37,8 +37,12 @@ export function TodayReviewPanel({ call, editor, record, reminder, rhythm }: {
     {visited && <div className="review-record-pane" hidden={!recording}>
       <MixReminder.Provider value={reminder}>{record}</MixReminder.Provider>
     </div>}
-    {!recording && reminder && <NextReminder reminder={reminder} />}
-    {rhythm && <ol className="review-beat-rhythm" aria-label="Follow-up dates in this Mix">{rhythm}</ol>}
+    {Children.count(rhythm) > 1 && !recording
+      ? <details className="review-dates">
+          <summary>{reminder ? <NextReminder reminder={reminder} /> : "Mix dates"}</summary>
+          <ol className="review-beat-rhythm" aria-label="Follow-up dates in this Mix">{rhythm}</ol>
+        </details>
+      : !recording && reminder && <NextReminder reminder={reminder} />}
   </>;
 }
 

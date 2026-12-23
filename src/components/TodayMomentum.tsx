@@ -99,7 +99,9 @@ export function TodayDueSections() {
   const live = useContext(CountsContext);
   if (!live) return null;
   return <>{(["overdue", "today"] as const).map(name => live.groups[name].length > 0 && <LiveSection key={name} name={name} aria-labelledby={`${name}-follow-ups`}>
-    <div className={`section-label${name === "overdue" ? " urgent" : ""}`}><h2 id={`${name}-follow-ups`}>{name === "overdue" ? "Overdue" : "Today"}</h2><span><LiveCount name={name} /></span></div>
+    <div className={`section-label${live.counts.overdue && live.counts.today && (name === "today" || live.counts.overdue > 1) ? "" : " sr-only"}`}>
+      <h2 id={`${name}-follow-ups`}>{name === "overdue" ? "Overdue" : "Today"}</h2><span><LiveCount name={name} /></span>
+    </div>
     <div className="jump-list">{live.groups[name].map(group => <Fragment key={group.contactId}>{group.content}</Fragment>)}</div>
   </LiveSection>)}</>;
 }
@@ -113,13 +115,17 @@ export function DailyProgress({ locale, completedToday }: { locale: string; comp
   const total = done + today + overdue;
   if (!total) return null;
   // A long queue gets one continuous meter instead of hundreds of tiny segments.
-  return <div className="today-progress" role="progressbar" aria-label="Follow-ups completed today" aria-valuenow={done} aria-valuemin={0} aria-valuemax={total}>
-    <strong>{done.toLocaleString(locale)} of {total.toLocaleString(locale)} {total === 1 ? "follow-up" : "follow-ups"} complete</strong>
-    <div aria-hidden="true">{total <= 12
-      ? Array.from({ length: total }, (_, index) => <span key={index} data-filled={index < done} />)
-      : <span><i style={{ width: `${100 * done / total}%` }} /></span>}
-    </div>
-  </div>;
+  return <details className="today-progress">
+    <summary>
+      <strong>{done.toLocaleString(locale)} of {total.toLocaleString(locale)} {total === 1 ? "follow-up" : "follow-ups"} complete</strong>
+      <span className="today-meter" role="progressbar" aria-label="Follow-ups completed today" aria-valuenow={done} aria-valuemin={0} aria-valuemax={total}>
+        {total <= 12
+          ? Array.from({ length: total }, (_, index) => <span key={index} data-filled={index < done} />)
+          : <span><i style={{ width: `${100 * done / total}%` }} /></span>}
+      </span>
+    </summary>
+    <LiveWorkCategories locale={locale} />
+  </details>;
 }
 
 /** Reuse the row trigger so starting never sends a message or bypasses review. */
@@ -181,7 +187,7 @@ export function LiveAttentionSummary() {
   return <>{`${attention.toLocaleString("en-US")} follow-up${attention === 1 ? " needs" : "s need"} your attention${overdue ? ` · ${overdue.toLocaleString("en-US")} overdue` : ""}.`}</>;
 }
 
-/** Separate from the established headline so it remains a complete sentence. */
+/** On the daily queue, the progress disclosure owns the detailed counts. */
 export function LiveWorkCategories({ locale }: { locale: string }) {
   const live = useContext(CountsContext);
   if (!live) return null;

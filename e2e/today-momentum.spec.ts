@@ -62,6 +62,23 @@ const doneCount = (page: Page) => page.locator("details.today-queue-group:not([d
 const openReview = (page: Page) => page.locator(".follow-up-review-sheet[open]");
 const confirmationOf = (scope: Locator, id: string) => scope.locator(`[data-follow-up-undo][data-jump-workflow="${id}"]`);
 const status = async (id: string) => (await prisma.jump.findUniqueOrThrow({ where: { id } })).status;
+test("desktop shows the overdue time once and keeps the breakdown and Mix dates accessible", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/jumps"); await ready(page);
+  const panel = openReview(page);
+  await expect(panel).toBeVisible();
+  await expect(page.locator(".due-pill.overdue")).toHaveText("1 day overdue");
+  await expect(panel.locator(".review-time")).toBeHidden();
+  await expect(page.locator(".today-work-categories")).toBeHidden();
+  await expect(page.locator(".today-pagination")).toHaveCount(0);
+  await page.locator(".today-progress summary").press("Enter");
+  await expect(page.getByRole("list", { name: "Work categories" })).toContainText("Overdue · 1");
+  await expect(panel.locator(".review-beat-rhythm")).toBeHidden();
+  await panel.locator(".review-dates summary").press("Enter");
+  await expect(panel.getByRole("list", { name: "Follow-up dates in this Mix" }).getByRole("link")).toHaveCount(2);
+  await untouched(ids[0]);
+});
+
 test("recording an outcome in Today updates progress and opens the next review only after save", async ({ page }) => {
   await page.goto("/jumps");
   await ready(page);
