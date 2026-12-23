@@ -291,17 +291,6 @@ export async function consumeMagicLinkAction(formData: FormData): Promise<void> 
   redirect(destination);
 }
 
-export async function demoLoginAction(): Promise<void> {
-  const metadata = await getRequestMetadata();
-  await enforceRateLimit("/login", { scope: "auth.demo.ip", identifiers: [metadata.ipAddress], limit: 20, windowMs: 15 * 60 * 1000 });
-  // Fixed wording, so it is signed for /login (A2's public rule).
-  if (!env.demoMode) redirect(withSignedError("/login", "The demo workspace is disabled in this environment."));
-  const user = await prisma.user.findUnique({ where: { email: env.demoEmail } });
-  if (!user) redirect(withSignedError("/login", "The demo workspace is not ready yet. Run the seed command and try again."));
-  await createSession(user.id);
-  redirect("/jumps?demo=1");
-}
-
 export async function logoutAction(): Promise<void> {
   await destroySession();
   redirect("/signed-out");

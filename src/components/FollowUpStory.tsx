@@ -1,6 +1,7 @@
 "use client";
 
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import Image from "next/image";
 import brandLogo from "../../public/brand-logo.png";
 import { AppIcon } from "@/components/AppIcon";
@@ -52,7 +53,7 @@ const scenes = [
       { text: john.reply, delay: 8.6 }
     ] },
   { id: "email", seconds: 17, title: "Sam’s next.", contact: sam, clock: "8:30", channel: "Email", topic: "Measuring for shelves" },
-  { id: "demo", seconds: 0, title: "Your turn.", caption: "Open Alex’s workspace and make the next message your own.", pose: "ready" }
+  { id: "demo", seconds: 0, title: "Your turn.", caption: "See who’s on Alex’s list today and how one Mix fills in each draft.", pose: "ready" }
 ] as const;
 
 type Scene = typeof scenes[number];
@@ -77,7 +78,7 @@ function Interruptions() {
   </div>;
 }
 
-function Shot({ scene, active, localAccess }: { scene: Scene; active: boolean; localAccess?: ReactNode }) {
+function Shot({ scene, active }: { scene: Scene; active: boolean }) {
   return <div className="story-scene" data-shot={scene.id} aria-hidden={!active} inert={!active}>
     <h2>{scene.title}</h2>
     {"caption" in scene && <p className="story-caption">{scene.caption}</p>}
@@ -90,13 +91,12 @@ function Shot({ scene, active, localAccess }: { scene: Scene; active: boolean; l
     {(scene.id === "rush" || scene.id === "turn") && <div className="story-reveal" aria-hidden="true">
       <Image src={brandLogo} alt="" unoptimized loading="eager" />
     </div>}
-    {scene.id === "demo" && localAccess}
   </div>;
 }
 
 // Timed shots share a CSS playback state. A manual step shows the entire shot, even
 // with reduced motion. The final frame waits for the visitor to choose a demo.
-export function FollowUpStory({ localAccess }: { localAccess?: ReactNode }) {
+export function FollowUpStory() {
   const frame = useRef<HTMLElement>(null);
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -137,7 +137,7 @@ export function FollowUpStory({ localAccess }: { localAccess?: ReactNode }) {
     data-playing={playing} data-stepped={stepped || last} data-scene={index}>
     <ConversationArt />
     <div className="story-stage" aria-live={playing ? "off" : "polite"} aria-atomic="true">
-      {scenes.map((scene, i) => <Shot key={scene.id} scene={scene} active={i === index} localAccess={localAccess} />)}
+      {scenes.map((scene, i) => <Shot key={scene.id} scene={scene} active={i === index} />)}
     </div>
     <div className="story-top"><span>Fictional story</span><span>{index + 1} of {scenes.length}</span></div>
     <div className="story-progress" aria-hidden="true">
@@ -154,9 +154,9 @@ export function FollowUpStory({ localAccess }: { localAccess?: ReactNode }) {
         </button>}
         <button type="button" className="mix-preview-tool" aria-label="Next scene" disabled={last} onClick={() => go(index + 1, true)}><AppIcon name="chevronRight" /></button>
       </div>
-      <a className={last ? "button primary" : "text-link"} href="#sample" data-demo-trigger data-demo-client="client">
-        {last ? "Try Alex’s workspace" : "Skip to demo"}<AppIcon name="arrowDown" />
-      </a>
+      {last
+        ? <Link className="button primary" href="/demo" prefetch={false}>View Alex’s demo <AppIcon name="chevronRight" /></Link>
+        : <a className="text-link" href="#sample" data-demo-trigger data-demo-client="client">Try a draft <AppIcon name="arrowDown" /></a>}
     </div>
   </section>;
 }

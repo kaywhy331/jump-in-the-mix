@@ -96,7 +96,6 @@ type SearchParams = {
   status?: string;
   channel?: string;
   welcome?: string;
-  demo?: string;
   applied?: string;
   mixStopped?: string;
   mixStopError?: string;
@@ -577,7 +576,6 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       {params.setupLater && <Notice type="success">Your setup answers are saved. <Link href="/onboarding">Return to setup</Link> whenever you’re ready.</Notice>}
       {params.invitations && <Notice type="success">{params.invitations === "1" ? "Your invitation is" : "Your invitations are"} ready to send. {params.invitations === "1" ? "It hasn’t" : "They haven’t"} been sent yet.</Notice>}
       {params.welcome && !planReady && !firstPersonNeeded && !dayDone && <Notice type="success">{welcomeMessage}</Notice>}
-      {params.demo && <Notice type="info">Using local demo data.</Notice>}
       {params.applied && <Notice type="success">Mix changes saved.</Notice>}
       {params.mixStopped && <Notice type="success">Mix stopped.</Notice>}
       {params.mixStopError && <Notice type="error">Mix could not be stopped.</Notice>}

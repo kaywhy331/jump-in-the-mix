@@ -77,13 +77,14 @@ test("a busy Monday leads to John’s draft without losing anyone’s edits", as
   await expect(story.locator(".story-confirm strong")).toContainText("Alex");
   await expect(story.locator(".story-confirm p")).toHaveText("Friday sounds good.");
   await next.click();
-  await story.getByRole("link", { name: "Try Alex’s workspace" }).click();
+  await expect(story.getByRole("link", { name: "View Alex’s demo" })).toHaveAttribute("href", "/demo");
+  await story.getByRole("button", { name: "Replay story" }).click();
+  await expect(story.getByRole("heading", { name: "Meet Alex." })).toBeVisible();
+  await story.getByRole("link", { name: "Try a draft" }).click();
   await expect(john).toBeFocused();
   await expect(john).toHaveValue("Hey John! Can we go over the kitchen quote?");
   await page.getByRole("button", { name: /Sam Taylor/ }).click();
   await expect(sam).toHaveValue("How was the move?");
-  await story.getByRole("button", { name: "Replay story" }).click();
-  await expect(story.getByRole("heading", { name: "Meet Alex." })).toBeVisible();
   await page.reload();
   await expect(john).not.toHaveValue("Hey John! Can we go over the kitchen quote?");
 });
@@ -187,7 +188,7 @@ test("story playback pauses and finishes on a user-controlled demo link", async 
       }
     }
   }
-  await expect(story.getByRole("link", { name: "Try Alex’s workspace" })).toBeVisible();
+  await expect(story.getByRole("link", { name: "View Alex’s demo" })).toHaveAttribute("href", "/demo");
   await expect(story).toHaveAttribute("data-playing", "false");
   await expect(page).toHaveURL(/\/$/);
 });
@@ -199,7 +200,7 @@ test("Today demo hands off straight to the native app, then asks for the outcome
   page.on("pageerror", error => errors.push(error.message));
   await guardNativeLinks(page);
   await page.goto("/");
-  await page.getByRole("link", { name: "Try the demo", exact: true }).click();
+  await page.getByRole("link", { name: "Try a draft", exact: true }).click();
   const demo = page.locator("#sample");
   const message = demo.getByRole("textbox", { name: "Message to John Rivera" });
   await expect(message).toBeFocused();

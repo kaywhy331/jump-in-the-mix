@@ -7,7 +7,7 @@
  * remain live in a catch-all action surface.
  */
 
-export { registerAction, loginAction, demoLoginAction, logoutAction } from "@/lib/auth-actions";
+export { registerAction, loginAction, logoutAction } from "@/lib/auth-actions";
 export { completeOnboardingAction, skipOnboardingAction } from "@/lib/onboarding-actions";
 export { createContactAction, updateContactAction } from "@/lib/contact-actions";
 export { archiveContactAction } from "@/lib/contact-lifecycle-actions";

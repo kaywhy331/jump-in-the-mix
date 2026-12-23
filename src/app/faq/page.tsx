@@ -24,7 +24,11 @@ export default function FaqPage() {
         <div className="section-heading"><h1 id="questions-title" className="public-title">A little clarity before you start.</h1><p>How Mixes, sending, replies, your data, cost and invitations work. You stay in control of the conversation.</p></div>
         <FaqDeepLink />
         <div className="public-faq">
-          <section id="demo" aria-labelledby="demo-title"><h2 id="demo-title">What happens when I try the demo?</h2><p>Practice with a fictional contact. The demo sends nothing itself. If you choose to open the draft in your own text, email or phone app, the recipient is a non-working example and you decide whether to send or call. Free accounts, no card; access is by invitation from a member, or from the waitlist as space opens.</p></section>
+          <section id="demo" aria-labelledby="demo-title">
+            <h2 id="demo-title">What happens when I try the demo?</h2>
+            <p><Link href="/demo">Alex’s demo account</Link> is view only. Explore Today, Contacts and Mixes with fictional clients. You can’t send messages, make calls or change anything in the account.</p>
+            <p><Link href="/#sample">Practice with a fictional contact.</Link> The demo sends nothing itself. If you choose to open the draft in your own text, email or phone app, the recipient is a non-working example and you decide whether to send or call. Free accounts, no card; access is by invitation from a member, or from the waitlist as space opens.</p>
+          </section>
           <details id="what-is-a-mix"><summary>What is a Mix?</summary><p>A Mix is a reusable follow-up plan for one kind of conversation, such as an estimate that’s out for a decision. Each Beat inside it is one scheduled message or call step. You choose the Mix, set the timing, and make each message your own.</p></details>
           <details><summary>Will Jump in the Mix be sending messages for me?</summary><p>You review your follow-ups and send them through your own messaging app. Automatic sending is off during the beta. Personal invitations appear in Today for you to review and send through your own text or email app.</p></details>
           <details id="replies"><summary>Does it know when someone replies?</summary><p>No. Jump in the Mix doesn’t read your messages or watch for replies. You decide whether a response changes the plan and whether another message is appropriate, and you record whether each Beat was sent, not sent, or skipped.</p></details>

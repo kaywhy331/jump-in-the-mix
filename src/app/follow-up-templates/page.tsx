@@ -46,7 +46,7 @@ export default function TemplatesPage() {
     <section className="public-article-cta" aria-labelledby="hub-cta-title">
       <h2 id="hub-cta-title"><KeepHyphens>Ready to put one follow-up in the mix?</KeepHyphens></h2>
       <p>Start with a sample conversation. See how a Mix turns “I’ll check back” into a planned next step.</p>
-      <Link className="button primary" href="/#sample">Try the demo</Link>
+      <Link className="button primary" href="/demo">Try the demo</Link>
       <DemoNote />
     </section>
   </PublicArticle>;

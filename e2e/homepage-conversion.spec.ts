@@ -45,7 +45,8 @@ test("sample link, signup paths, FAQ, and public accessibility work in both them
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "You meant to follow up. Then work happened." })).toBeVisible();
-    await page.getByRole("link", { name: "Try the demo", exact: false }).click();
+    await expect(page.getByRole("link", { name: "Try the demo" })).toHaveAttribute("href", "/demo");
+    await page.getByRole("link", { name: "Try a draft" }).click();
     await expect(page.locator("#sample textarea:visible")).toBeFocused();
     await expect(page.locator(".public-faq")).toHaveCount(0);
     expect((await axeInPage(page).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
@@ -140,6 +141,18 @@ test("the public header says Open Today to a signed-in visitor and Sign in to ev
     await page.goto("/");
     await expect(signIn).toHaveText("Open Today");
     await expect(signIn).toHaveAttribute("href", "/jumps");
+
+    // The preview must neither show this owner's private workspace nor replace their session.
+    await page.getByRole("link", { name: "Try the demo", exact: true }).click();
+    await expect(page).toHaveURL(/\/demo$/);
+    await expect(page.getByText("View only", { exact: true })).toBeVisible();
+    await expect(page.getByText(/Header Owner|Header fixture|Settings/)).toHaveCount(0);
+    await page.goto("/jumps?demo=1");
+    await expect(page).toHaveURL(/\/demo$/);
+    await expect(page.getByText(/Hi John, it’s Alex/)).toBeVisible();
+    await page.getByRole("link", { name: "Exit demo" }).click();
+    await expect(signIn).toHaveText("Open Today");
+    expect((await context.cookies()).find(cookie => cookie.name === "jitm_session")?.value === token).toBe(true);
   } finally {
     await prisma.workspace.deleteMany({ where: { ownerId: user.id } });
     await prisma.user.deleteMany({ where: { id: user.id } });

@@ -87,21 +87,6 @@
   transform: rotate(5deg);
   box-shadow: var(--shadow-sm);
 }
-.story-local { width: 100%; background: var(--raised); padding-inline: var(--space-4); }
-.story-local button {
-  display: inline-flex;
-  gap: var(--space-1);
-  align-items: center;
-  min-height: 44px;
-  padding: var(--space-2) 0;
-  border: 0;
-  background: transparent;
-  color: var(--violet-ink);
-  font-size: var(--type-support);
-  font-weight: 600;
-  text-align: start;
-  cursor: pointer;
-}
 .story-scene[data-shot=rush] { background: radial-gradient(circle at 50% 60%, var(--violet-wash), color-mix(in srgb, var(--illustration-peach) 55%, var(--raised))); }
 .story-alerts { position: absolute; inset: 0; }
 .story-alert {
@@ -308,8 +293,7 @@
 .practice-list [aria-pressed] span span { font-size: var(--type-support); color: var(--text-2); }
 .practice-list .mix-preview-portrait { width: 40px; height: 40px; }
 .practice-list svg { width: 18px; height: 18px; color: var(--violet-ink); }
-.practice-local { margin-top: var(--space-5); border-top: 1px solid var(--line); padding-top: var(--space-4); }
-.practice-local p { font-size: var(--type-meta); margin: var(--space-2) 0 0; }
+.practice-list > .button { margin-top: var(--space-4); }
 @media (hover: hover) and (pointer: fine) {
   .story-controls a.text-link:hover { text-decoration: underline; text-underline-offset: 4px; }
   .practice-list [aria-pressed=false]:hover { background: var(--surface); }

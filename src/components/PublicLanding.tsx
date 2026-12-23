@@ -4,7 +4,6 @@ import { DemoNote } from "@/components/DemoNote";
 import { WaitlistForm } from "@/components/WaitlistForm";
 import { ProductDemo } from "@/components/ProductDemo";
 import { FollowUpStory } from "@/components/FollowUpStory";
-import { demoLoginAction } from "@/lib/auth-actions";
 import { MixesFor } from "@/components/MixesFor";
 import { ProfessionMarks } from "@/components/ProfessionMarks";
 import { ProductShots } from "@/components/ProductShots";
@@ -19,8 +18,6 @@ import { WaitlistLink } from "@/components/WaitlistLink";
 
 // One page composition keeps the homepage and profession routes in step.
 export function PublicLanding({ persona }: { persona?: Pick<Persona, "id" | "headline" | "supporting" | "demoCta" | "boundary" | "templates"> }) {
-  const localDemo = process.env.NODE_ENV === "development" && process.env.DEMO_MODE === "true"
-    && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(process.env.APP_URL ?? "");
   return <div className="public-page homepage" key={persona?.id ?? "home"}>
     <a className="public-skip-link" href="#main-content">Skip to content</a>
     <PublicHeader scenarioId={persona?.id} />
@@ -30,21 +27,18 @@ export function PublicLanding({ persona }: { persona?: Pick<Persona, "id" | "hea
           <h1 id="hero-title">{persona ? <KeepHyphens>{persona.headline}</KeepHyphens> : <>You meant to <br />follow up. <em>Then <br />work <span className="hero-underline">happened.<svg aria-hidden="true" viewBox="0 0 323 22" preserveAspectRatio="none"><path d="M4 17Q103 -6 314 7Q333 11 309 13Q133 6 8 22Q0 22 4 17Z" /></svg></span></em></>}</h1>
           <p>{persona?.supporting ?? "A client follow-up app for independent professionals. See who’s due for a check-in, make the draft your own, and send it yourself."}</p>
           <div className="hero-actions">
-            <a className="button primary" href="#sample" data-demo-trigger><AppIcon name="play" />{persona?.demoCta ?? "Try the demo"}</a>
+            {persona
+              ? <a className="button primary" href="#sample" data-demo-trigger><AppIcon name="play" />{persona.demoCta}</a>
+              : <Link className="button primary" href="/demo" prefetch={false}><AppIcon name="play" />Try the demo</Link>}
             <WaitlistLink className="hero-waitlist" scenarioId={persona?.id}>Join the waitlist <AppIcon name="arrowUp" /></WaitlistLink>
           </div>
           <DemoNote showIcon />
           <p className="hero-vocabulary">A <strong>Mix</strong> is a reusable follow-up plan. Each <strong>Beat</strong> is one text, email or call. <strong>Today</strong> lists what’s due.</p>
         </div>
-        {persona ? <ProductDemo scenarioId={persona.id} /> : <FollowUpStory localAccess={localDemo && <form action={demoLoginAction} className="story-local">
-          <button type="submit" className="text-link">Explore the full app with sample data <AppIcon name="chevronRight" /></button>
-        </form>} />}
+        {persona ? <ProductDemo scenarioId={persona.id} /> : <FollowUpStory />}
         <MixesFor current={persona?.id} />
       </section>
-      {!persona && <ProductDemo workspace localAccess={localDemo ? <form action={demoLoginAction} className="practice-local">
-        <button className="button" type="submit">Open the sample app <AppIcon name="external" /></button>
-        <p>Local preview only. Changes in this account stay on this computer.</p>
-      </form> : null} />}
+      {!persona && <ProductDemo workspace />}
       <section id="how-it-works" className="section public-workflow" aria-labelledby="how-it-works-title">
         <div>
           <div className="section-heading"><p className="workflow-intro">How it works</p><h2 id="how-it-works-title"><KeepHyphens>Put client follow-up into a rhythm.</KeepHyphens></h2></div>

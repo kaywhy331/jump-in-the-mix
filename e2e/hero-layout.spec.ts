@@ -94,7 +94,8 @@ for (const theme of ["light", "dark"] as const) {
       await link.focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(/\/faq#demo$/);
-      await expect(page.locator("#demo p")).toHaveText(fullNote);
+      await expect(page.locator("#demo p").first()).toContainText("Alex’s demo account is view only.");
+      await expect(page.locator("#demo p").last()).toHaveText(fullNote);
       await expect(page.locator("#demo")).toBeInViewport();
     }
   });

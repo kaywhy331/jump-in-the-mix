@@ -1,22 +1,16 @@
 "use client";
 
-import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AppIcon } from "@/components/AppIcon";
 import { DEMO_BEATS, QUOTE_MIX, demoContact, demoDrafts, demoSituations } from "@/lib/demo-workspace";
-import { parseDraftSource } from "@/lib/draft-segments";
+import { DemoTemplateText } from "@/components/DemoTemplateText";
 import { MARKETING_SCENARIOS } from "@/lib/marketing-scenarios";
 import { DemoPhoneQr } from "@/components/DemoPhoneQr";
 import { ConversationArt, DemoPortrait } from "@/components/ConversationArt";
 import { DEMO_MARKER, demoActionUrl, demoHandoff, demoQrPayload, isAppleMobile } from "@/lib/product-demo";
 
 type Practice = { drafts: ReturnType<typeof demoDrafts>; beat: number; view: "edit" | "reply" | "returned" | "recorded"; done: number[] };
-
-function TemplateText({ source }: { source: string }) {
-  return parseDraftSource(source, {}).map((part, index) => part.kind === "text"
-    ? part.text
-    : <span className="mix-preview-token" key={index}>{part.token.slice(2, -2)}</span>);
-}
 
 function QuoteTemplate({ beat }: { beat: typeof DEMO_BEATS[number] }) {
   const template = QUOTE_MIX[beat.channel];
@@ -26,8 +20,8 @@ function QuoteTemplate({ beat }: { beat: typeof DEMO_BEATS[number] }) {
       <span>{beat.label} template</span>
     </summary>
     <div>
-      {template.subject && <p><strong>Subject</strong> <TemplateText source={template.subject} /></p>}
-      <p><TemplateText source={template.message} /></p>
+      {template.subject && <p><strong>Subject</strong> <DemoTemplateText source={template.subject} /></p>}
+      <p><DemoTemplateText source={template.message} /></p>
     </div>
   </details>;
 }
@@ -58,8 +52,8 @@ function CopyExample({ message }: { message: string }) {
 // Memory-only practice: no storage, account actions or delivery claims. Like a Beat in the app, the
 // action is an ordinary anchor to the visitor's own app; a click only proves a handoff was requested,
 // so the demo then asks what happened, as the app's return tray does.
-export function ProductDemo({ scenarioId, heading = "Try a 3-step Mix", workspace = false, localAccess }: {
-  scenarioId?: string; heading?: string; workspace?: boolean; localAccess?: ReactNode;
+export function ProductDemo({ scenarioId, heading = "Try a 3-step Mix", workspace = false }: {
+  scenarioId?: string; heading?: string; workspace?: boolean;
 } = {}) {
   const choices = demoSituations(scenarioId);
   const [selected, setSelected] = useState(choices[0].id);
@@ -284,7 +278,7 @@ export function ProductDemo({ scenarioId, heading = "Try a 3-step Mix", workspac
         })}
       </div>
       <p className="practice-reset">Edits stay with each client until you refresh.</p>
-      {localAccess}
+      <Link href="/demo" className="button" prefetch={false}>View demo account <AppIcon name="chevronRight" /></Link>
     </div>
   </section>;
 }
