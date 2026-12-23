@@ -29,7 +29,7 @@ const picker = (page: Page) => page.getByRole("region", { name: "Journey people"
 /** Opens Journey at the width and returns its "Choose a person"; below 1200px it lives in the Details panel. */
 async function chooser(page: Page, width: number) {
   await page.setViewportSize({ width, height: 900 });
-  await page.goto("/journey", { waitUntil: "networkidle" });
+  await page.goto("/journey?tools=progress", { waitUntil: "networkidle" });
   // The account check reveals the page; a press before then lands on inert content.
   await expect(page.locator("[data-browser-scope]")).not.toHaveAttribute("inert", "", { timeout: 30_000 });
   const panes = page.getByRole("navigation", { name: "Journey workspace panels", exact: true });

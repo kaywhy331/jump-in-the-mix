@@ -33,8 +33,8 @@ const START_SAVED = "Start saved. Follow-ups are being prepared using your sendi
 const START_UNDO_MS = 10_000;
 type StartUndo = { instanceId: string; contactId: string; requestId: string };
 
-export function WorkflowJourney({ initial, displayPreferences, initialMixId = "", initialContactId = "", children, showCheckIns = false, initialStartOpen = false, initialWorkLabel = "", initialInstanceId = "", initialMegaMixId = "" }: { children?: ReactNode; showCheckIns?: boolean; initial: WorkflowGraphView; displayPreferences: DisplayFormatPreferences; initialMixId?: string; initialContactId?: string; initialStartOpen?: boolean; initialWorkLabel?: string; initialInstanceId?: string; initialMegaMixId?: string }) {
-  const [data, setData] = useState(initial), [mode, setMode] = useState<"Setup" | "Progress" | "Results">(initialStartOpen ? "Setup" : initial.analytics.summary.total ? "Progress" : "Setup");
+export function WorkflowJourney({ initialMode, initial, displayPreferences, initialMixId = "", initialContactId = "", children, showCheckIns = false, initialStartOpen = false, initialWorkLabel = "", initialInstanceId = "", initialMegaMixId = "" }: { initialMode?: "Setup" | "Results"; children?: ReactNode; showCheckIns?: boolean; initial: WorkflowGraphView; displayPreferences: DisplayFormatPreferences; initialMixId?: string; initialContactId?: string; initialStartOpen?: boolean; initialWorkLabel?: string; initialInstanceId?: string; initialMegaMixId?: string }) {
+  const [data, setData] = useState(initial), [mode, setMode] = useState<"Setup" | "Progress" | "Results">(initialMode ?? (initialStartOpen ? "Setup" : initial.analytics.summary.total ? "Progress" : "Setup"));
   const [selected, setSelected] = useState(initialMixId || "");
   // "" shows every Mix; "none" shows Mixes outside any Mega-Mix; otherwise one named Mega-Mix.
   const [megaMix, setMegaMix] = useState(() => initialMegaMixId === "none" || initial.megaMixes.some(item => item.id === initialMegaMixId) ? initialMegaMixId : initial.megaMixes.find(item => item.mixIds.includes(initialMixId))?.id ?? "");
@@ -341,11 +341,11 @@ export function WorkflowJourney({ initial, displayPreferences, initialMixId = ""
     {/* The middle pane shows the Mixes as a list or a map, so its tab names the Mixes, not one of its views (D95). */}
     <nav className={styles.paneNav} aria-label="Journey workspace panels">
       {/* Keep origin Back in the existing row so the first Mix stays in view on phones (JITM-BACK-02, D75). */}
-      <BackLink href="/more" label="More" phoneOnly returns="origin" />
+      <BackLink href="/journey" label="Journey" phoneOnly />
       {(["people", "map", "details"] as const).map(value => <button type="button" key={value} aria-pressed={pane === value} aria-controls={`journey-${value}-pane`} onClick={() => setPane(value)}><AppIcon name={value === "people" ? "people" : value === "map" ? "journey" : "more"} />{value === "people" ? "People" : value === "map" ? "Mixes" : "Details"}</button>)}
     </nav>
     <aside id="journey-people-pane" ref={directoryRef} className={styles.directory} aria-label="Journey directory">
-      <header className={styles.directoryHeader}><h1>Journey</h1><Sheet trigger={<button className="icon-button" type="button" aria-label="More Journey tools" title="More Journey tools"><AppIcon name="more" /></button>} title="Journey tools">
+      <header className={styles.directoryHeader}><h1><Link href="/journey" className="route-back" title="Journey overview"><AppIcon name="chevronLeft" />Journey</Link></h1><Sheet trigger={<button className="icon-button" type="button" aria-label="More Journey tools" title="More Journey tools"><AppIcon name="more" /></button>} title="Journey tools">
         <nav className="contact-tools-links"><Link href="/templates/journeys"><AppIcon name="journey" />Choose a complete Mega-Mix</Link>{data.canEdit && <Link href="/mixes/new?custom=1"><AppIcon name="edit" />Create a Mix</Link>}<Link href="/settings/journey"><AppIcon name="settings" />Stage settings</Link></nav>
         <details className="workflow-options"><summary>What these words mean</summary><BrandTerms /></details>
       </Sheet></header>

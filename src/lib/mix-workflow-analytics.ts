@@ -7,8 +7,8 @@ import { timezoneForWorkspace } from "@/lib/display-preferences";
 import { summarizeWorkflowPeople, workflowPositions, type WorkflowPerson } from "@/lib/workflow-analytics";
 
 /** Scan bounded database pages, then count distinct people across all matching work. */
-export async function readWorkflowAnalytics(workspaceId: string, options: { now?: Date; timeZone?: string; contactId?: string; node?: string; status?: string; stage?: string; query?: string; offset?: number }) {
-  const observedAt = options.now ?? new Date(), timeZone = options.timeZone ?? await timezoneForWorkspace(workspaceId);
+export async function readWorkflowPeople(workspaceId: string, options: { now?: Date; contactId?: string; onRun?: (mixId: string, startedAt: string) => void }) {
+  const observedAt = options.now ?? new Date();
   const people = new Map<string, WorkflowPerson>();
   const contactWhere = { workspaceId, archivedAt: null, ...(options.contactId ? { id: options.contactId } : {}) };
   let cursor: string | undefined;
@@ -21,7 +21,13 @@ export async function readWorkflowAnalytics(workspaceId: string, options: { now?
   const where = { workspaceId, contact: contactWhere };
   for (;;) {
     const page: Array<{ id: string; contactId: string; status: string; state: Prisma.JsonValue; jumps: Array<{ id: string; workflowVisitId: string | null; scheduledAt: Date; status: string }> }> = await prisma.mixWorkflowInstance.findMany({ where, orderBy: { id: "asc" }, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}), take: 250, select: { id: true, contactId: true, status: true, state: true, jumps: { select: { id: true, workflowVisitId: true, scheduledAt: true, status: true } } } });
-    for (const instance of page) people.get(instance.contactId)?.positions.push(...workflowPositions(instance.id, instance.status, workflowState(instance.state), now, instance.jumps));
+    for (const instance of page) {
+      const state = workflowState(instance.state);
+      people.get(instance.contactId)?.positions.push(...workflowPositions(instance.id, instance.status, state, now, instance.jumps));
+      if (options.onRun) for (const run of state.runs) {
+        if (run.status === "ACTIVE" && instance.status === "ACTIVE") options.onRun(run.mixId, run.startedAt);
+      }
+    }
     if (page.length < 250) break; cursor = page.at(-1)!.id;
   }
   // Existing scheduled follow-ups also belong in Journey, before workflow adoption.
@@ -34,6 +40,12 @@ export async function readWorkflowAnalytics(workspaceId: string, options: { now?
     }
     if (page.length < 250) break; cursor = page.at(-1)!.id;
   }
+  return people;
+}
+
+export async function readWorkflowAnalytics(workspaceId: string, options: { now?: Date; timeZone?: string; contactId?: string; node?: string; status?: string; stage?: string; query?: string; offset?: number }) {
+  const observedAt = options.now ?? new Date(), timeZone = options.timeZone ?? await timezoneForWorkspace(workspaceId);
+  const people = await readWorkflowPeople(workspaceId, { now: observedAt, contactId: options.contactId });
   // The same No Mix definition as Contacts and Today, so the counts agree (JITM-09 §2.77).
   const noMix = new Set(options.contactId ? (await contactMixStatuses(workspaceId, [options.contactId])).get(options.contactId) === "no-mix" ? [options.contactId] : [] : await contactIdsWithMixStatus(workspaceId, "no-mix"));
   for (const person of people.values()) if (noMix.has(person.id)) person.noMix = true;

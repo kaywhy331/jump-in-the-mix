@@ -29,6 +29,30 @@
     & .button { background: transparent; box-shadow: none; border-color: transparent; padding-inline: var(--space-1); font-size: inherit; }
   }
 }
+/* A compact queue and a single reading column keep the draft and controls aligned. */
+.today-page .follow-up-review-sheet {
+  & .review-related { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+  & .review-related a { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; color: var(--text); font-size: var(--type-support); }
+  & .review-related svg { width: 18px; height: 18px; }
+  & .review-dates { padding-inline: 12px; background: var(--surface); border: 0; border-radius: var(--radius-control); }
+  & .review-dates > summary { min-height: 56px; }
+  & .channel-recommended { color: var(--text-2); font-weight: 400; }
+}
+@media (min-width: 1100px) {
+  .today-page {
+    & .today-page-header { row-gap: 0; }
+    & .today-header-tools .filter-trigger:not(.active) { min-width: 44px; }
+    & .jump-task-card:not(.jump-task-complete) { padding: 12px; }
+    & .jump-person-group .jump-skip-earlier { min-height: 44px; font-weight: 500; }
+    & .follow-up-review-sheet:not(:modal) > .sheet-panel { padding-inline: clamp(24px,3.2vw,52px); }
+    & .follow-up-review-sheet:not(:modal) .review-workspace { width: 100%; margin-inline: auto; }
+    & .follow-up-review-sheet:not(:modal) > .sheet-panel > .sheet-header { width: 100%; margin-inline: auto; }
+    & .follow-up-review-sheet .editable-follow-up-actions { margin-top: 16px; }
+    & .follow-up-review-sheet .follow-up-channel-choice .when-chips { width: 100%; max-width: none; }
+    & .follow-up-review-sheet .channel-choice-option { flex: 1; }
+    & .follow-up-review-sheet .channel-choice-option .when-chip { width: 100%; }
+  }
+}
 .app-shell:has(.today-page) .global-quick-add {
   color: var(--text); background: var(--raised); border: 1px solid var(--border); box-shadow: none;
 }

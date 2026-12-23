@@ -34,6 +34,7 @@ type Task = {
   record?: ReactNode;
   reminder?: Reminder;
   contactAction: ReactNode;
+  contextLinks?: ReactNode;
   completedActions?: ReactNode;
   laterChoices: ReactNode;
   moreOptions?: ReactNode;
@@ -42,7 +43,7 @@ type Task = {
 export function TodayTaskCard({
   id, name, channel, directCall, beatName, mixName, stage, phone, email, notes, reason, snippet,
   due, dueLabel, time, dueWhen = "", isPending, isNext, leadsList, initiallyOpen,
-  metadata, related, reviewDetails, rhythm, editor, record, reminder, contactAction, completedActions, laterChoices, moreOptions
+  metadata, related, reviewDetails, rhythm, editor, record, reminder, contactAction, contextLinks, completedActions, laterChoices, moreOptions
 }: Task) {
   const overdue = due === "overdue";
   return (
@@ -73,6 +74,7 @@ export function TodayTaskCard({
               <details><summary>Contact details{notes ? " and notes" : ""}</summary>
                 {stage && (mixName || reason) && <p>{stage}</p>}
                 {phone && <p>{phone}</p>}{email && <p>{email}</p>}{notes && <><h3>Contact notes</h3><p className="conversation-note">{notes}</p></>}
+                {contextLinks}
               </details>{contactAction}
             </aside>
           </div>

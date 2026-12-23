@@ -505,6 +505,10 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           editor={editableAction}
           record={!impersonation && <RecordJumpOutcome jumpId={followUp.id} call={directCall} timeZone={timezone} />}
           reminder={nextBeat && { title: nextChannel, when: formatDateTime(nextBeat.scheduledAt, displayPreferences) }}
+          contextLinks={<div className="review-related">
+            <Link href={`/journey?contactId=${followUp.contactId}&jump=${followUp.id}`}><AppIcon name="journey" />Journey</Link>
+            <Link href={`/calendar?date=${logicalDateKey(logicalDateInTimezone(followUp.scheduledAt, timezone))}&item=${followUp.id}#calendar-day`}><AppIcon name="calendar" />Calendar</Link>
+          </div>}
           contactAction={<Link className="inline-action" href={`/contacts/${followUp.contactId}`}>Open contact<AppIcon name="chevronRight" className="inline-action-icon" /></Link>}
           completedActions={followUp.completionMethod?.startsWith("automatic:")
                 ? <span className="jump-done-note" data-sent-automatically><AppIcon name="check" />Sent automatically</span>

@@ -31,7 +31,7 @@ test.afterAll(async () => { await f?.cleanup(); });
 test.beforeEach(async ({ context }) => { await context.addCookies([{ name: "jitm_session", value: token, url: process.env.APP_URL!, httpOnly: true, sameSite: "Strict" }]); });
 
 test("choosing a person marks starts and work, reveals real paths, and preserves panning on refresh", async ({ page, isMobile }) => {
-  await page.goto("/journey", { waitUntil: "networkidle" }); await pane(page, "People");
+  await page.goto("/journey?tools=progress", { waitUntil: "networkidle" }); await pane(page, "People");
   const choose = page.getByRole("button", { name: "View Pia Fixture's journey", exact: true });
   if (isMobile) await choose.tap(); else { await choose.focus(); await page.keyboard.press("Enter"); }
   await showJourneyAs(page, "Map");
@@ -76,7 +76,7 @@ test("a changed account route is subdued until its matching saved map is shown",
 
 test("person focus stays readable in both themes and the width/text matrix", async ({ page }, testInfo) => {
   test.setTimeout(240_000);
-  await page.goto(`/journey?contactId=${f.contactId}`, { waitUntil: "networkidle" });
+  await page.goto(`/journey?tools=progress&contactId=${f.contactId}`, { waitUntil: "networkidle" });
   const measurements: unknown[] = [];
   for (const theme of ["light", "dark"] as const) for (const width of [320, 390, 768, 1200, 1440]) for (const large of [false, true]) {
     await applyRenderedTheme(page, theme, { width, height: 1000 }); await pane(page, "Mixes");
@@ -116,4 +116,28 @@ test("person focus stays readable in both themes and the width/text matrix", asy
     await textSize.evaluate(el => el.parentNode?.removeChild(el));
   }
   if (process.env.M4S3_SCREENSHOTS) writeFileSync(`${process.env.M4S3_SCREENSHOTS}/${testInfo.project.name}-measurements.json`, JSON.stringify(measurements, null, 2));
+});
+
+test("Journey overview opens a Mix, a Beat, its person and the same follow-up on Calendar", async ({ page }, info) => {
+  await page.goto("/journey", { waitUntil: "networkidle" });
+  await expect(page.locator(".route-node")).toHaveCount(Object.keys(f.mixes).length);
+  const diagram = page.locator(".route-scroll");
+  if (!await diagram.isVisible()) await page.getByRole("link", { name:"Map", exact:true }).click();
+  await expect(diagram).toBeVisible();
+  await expect(page.locator(".route-condition")).toHaveCount(3);
+  await expect(page.locator(".route-position").first()).toBeInViewport();
+  await expect(page.locator(".route-position").first()).toHaveCSS("position", "absolute");
+  await page.screenshot({ path: ".artifacts/flow/diagram-" + info.project.name + ".png" });
+  await page.locator(".route-node").filter({ hasText:"Follow-up only" }).click();
+  await page.locator(".route-beats a").first().click();
+  await expect(page.locator("#in-beat")).toContainText("Pia Fixture");
+  await page.locator("#in-beat .route-row").first().click();
+  await expect(page.locator(".route-person")).toContainText("Follow-up Beat");
+  await page.getByRole("link", { name:"Open in Calendar" }).click();
+  await expect(page.locator(".plan-item[open]")).toContainText("Follow-up Beat");
+  await page.getByRole("link", { name:"Open in Journey" }).click();
+  await expect(page.locator(".route-person")).toContainText("Pia Fixture");
+  await page.goto("/journey?contactId=" + f.foreignContactId);
+  await expect(page.locator(".route-person")).toHaveCount(0);
+  await expect(page.locator("main")).not.toContainText("Foreign person");
 });

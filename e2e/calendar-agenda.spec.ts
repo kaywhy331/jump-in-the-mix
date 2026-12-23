@@ -58,13 +58,16 @@ async function labelsAbove(page: Page) {
   expect(a!.y + a!.height).toBeLessThanOrEqual(b!.y);
 }
 
-test("agenda is the default with events, New event has history, and Cancel and filters return to the agenda", async ({ page }) => {
+test("month is the default with a selected agenda, New event has history, and Cancel and filters return to the agenda", async ({ page }) => {
   for (const width of [1440, 1024, 375]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/calendar?date=2027-10-15"); await ready(page);
     const editor = page.locator(".calendar-editor-panel");
     await expect(editor).not.toBeVisible();
-    await expect(page.getByRole("link", { name: "Existing fixture event", exact: true })).toBeVisible();
+    await expect(page.locator(".plan-month")).toBeVisible();
+    const meeting = page.locator("#calendar-day .plan-item").filter({ hasText: "Existing fixture event" });
+    await meeting.locator("summary").click();
+    await expect(meeting.getByRole("link", { name: "Edit", exact: true })).toHaveAttribute("href", /edit=.+date=2027-10-15/);
     await navigationFits(page);
     const newEvent = page.getByRole("link", { name: "New event", exact: true });
     await newEvent.focus(); await page.keyboard.press("Enter");
@@ -113,6 +116,8 @@ test("Calendar stays centered beside the rail on a very wide screen (JITM-07 §2
 
 test("an empty agenda stays deliberate, and the requested form keeps entries through an availability failure", async ({ page }) => {
   await page.goto("/calendar?date=2027-10-17&edit=missing-event"); await ready(page);
+  await expect(page.locator("#calendar-day")).toContainText("Nothing scheduled.");
+  await page.goto("/calendar?date=2027-12-17"); await ready(page);
   await expect(page.locator(".calendar-editor-panel")).not.toBeVisible();
   await expect(page.getByText("No events or follow-ups in these dates.", { exact: false })).toBeVisible();
   await expect(page).toHaveTitle("Calendar | Jump in the Mix");
@@ -174,7 +179,7 @@ for (const theme of ["light", "dark"] as const) {
       await applyRenderedTheme(page, theme, size);
       await labelsAbove(page);
       // The form has the screen to itself until the agenda fits beside it (JITM-07 §2.21).
-      if (size.width >= 1100) await navigationFits(page);
+      if (size.width >= 1100) await expect(page.locator("#calendar-day")).toBeVisible();
       else await expect(page.locator(".calendar-agenda")).not.toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.locator(".calendar-editor-panel > h2").scrollIntoViewIfNeeded();
@@ -183,7 +188,7 @@ for (const theme of ["light", "dark"] as const) {
     for (const width of [320, 375, 1024, 1440]) {
       await applyRenderedTheme(page, theme, { width, height: 900 });
       const zoom = await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
-      await labelsAbove(page); if (width >= 1100) await navigationFits(page);
+      await labelsAbove(page); if (width >= 1100) await expect(page.locator("#calendar-day")).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.screenshot({ path: `.artifacts/uxa09/${info.project.name}-${theme}-${width}-text200.png` });
       await zoom.evaluate(node => node.parentNode?.removeChild(node));
@@ -191,10 +196,33 @@ for (const theme of ["light", "dark"] as const) {
     // 1209px at 110% zoom gives a fractional CSS width just below the 1100px boundary.
     await applyRenderedTheme(page, theme, { width: 1209, height: 900 });
     const zoom = await page.addStyleTag({ content: "html { zoom: 1.1; }" });
-    await labelsAbove(page); await navigationFits(page);
+    await labelsAbove(page); await expect(page.locator("#calendar-day")).toBeVisible();
     await page.screenshot({ path: `.artifacts/uxa09/${info.project.name}-${theme}-zoom110.png` });
     await zoom.evaluate(node => node.parentNode?.removeChild(node));
     await applyRenderedTheme(page, theme, { width: 1440, height: 900 });
     expect((await axeInPage(page).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
   });
 }
+
+test("Month, Week and Agenda retain the day, remember the mode and expose all events", async ({ page }) => {
+  const extra = ["Morning call","Site visit","Evening call"].map((title,i) => ({
+    workspaceId, title, kind: "MEETING" as const, timezone:"UTC",
+    startsAt: new Date(Date.UTC(2027,9,19,9+i)), endsAt: new Date(Date.UTC(2027,9,19,10+i))
+  }));
+  await prisma.calendarEntry.createMany({ data:extra });
+  await page.goto("/calendar?date=2027-10-15");
+  await ready(page);
+  const day = page.locator(".plan-month a").filter({hasText:"+1 more"});
+  await expect(day.locator(".plan-chip")).toHaveCount(2);
+  await day.click();
+  await expect(page.locator("#calendar-day .plan-item")).toHaveCount(3);
+  for (const view of ["Week","Agenda"]) {
+    await page.getByRole("navigation", {name:"Calendar view"}).getByText(view, {exact:true}).click();
+    await expect(page).toHaveURL(/date=2027-10-19/);
+    await expect(page.locator(".plan-" + view.toLowerCase())).toContainText("Morning call");
+  }
+  await page.goto("/calendar?date=2027-10-19");
+  await expect(page.locator(".plan-agenda")).toBeVisible();
+  await expect(page.locator(".plan-agenda section")).toHaveCount(1);
+  await expect(page.getByRole("link", {name:"New event",exact:true})).toHaveAttribute("href", /date=2027-10-19/);
+});
