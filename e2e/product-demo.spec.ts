@@ -53,7 +53,7 @@ test("a busy Monday leads to John’s draft without losing anyone’s edits", as
   await next.click();
   await expect(story.locator('[data-shot="promise"]').getByText(/I’ll send it tonight/)).toBeVisible();
   await next.click();
-  await expect(story.getByText(/Two days later · Wednesday/)).toBeVisible();
+  await expect(story.getByText("Two days later (Wednesday, 9:10 AM)", { exact: true })).toBeVisible();
   await expect(story.getByText(/went with someone else/)).toBeVisible();
   await next.click();
   await expect(story.getByText(/went with someone else/)).toBeHidden();

@@ -268,7 +268,7 @@ export function ProductDemo({ scenarioId, heading = "Try a 3-step Mix", workspac
   return <section className="practice-workspace" aria-label="Fictional workspace">
     {review}
     <div className="practice-list">
-      <p className="practice-label">Alex’s sample workspace · Today</p>
+      <p className="practice-label">Alex’s sample workspace</p>
       <h2>One Mix, three clients</h2>
       <p>Alex sent three quotes. Switch clients to see how the same template fills in each person’s name.</p>
       <div role="group" aria-label="Fictional contacts">

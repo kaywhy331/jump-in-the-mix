@@ -21,7 +21,7 @@ const sam = {
 } as const;
 
 const monday: Cue[] = [
-  { date: "Monday · 2:15 PM", delay: 0 },
+  { date: "Monday, 2:15 PM", delay: 0 },
   { text: "Thanks for stopping by, Alex. Can you send the kitchen quote?", delay: 0.4 },
   { text: "I’m on another job. I’ll send it tonight.", own: true, delay: 3.9 },
   { text: "Thanks! We’re picking someone tomorrow.", delay: 7 }
@@ -31,7 +31,7 @@ const scenes = [
   { id: "meet", seconds: 5.6, title: "Meet Alex.", caption: "He runs a home repair business. Most days, he’s the whole crew.", pose: "hello" },
   { id: "promise", seconds: 10, title: "Just one more job.", contact: john, clock: "2:15", messages: monday },
   { id: "late", seconds: 8.8, title: "Just one more job.", contact: john, clock: "9:10", history: monday, messages: [
-    { date: "Two days later · Wednesday, 9:10 AM", delay: 0.3 },
+    { date: "Two days later (Wednesday, 9:10 AM)", delay: 0.3 },
     { text: "Hi John, I’ve got your quote ready. Can I email it now?", own: true, delay: 1.8 },
     { text: "Sorry, Alex. We went with someone else yesterday.", delay: 5.2 }
   ] },
@@ -40,7 +40,7 @@ const scenes = [
     { date: "Last Thursday", delay: 0 },
     { text: "Can we talk about the shelves after I move on Friday?", delay: 0.4 },
     { text: "Sure, I’ll check in Monday.", own: true, delay: 3.7 },
-    { date: "Tuesday · 8:30 AM", delay: 5.9 },
+    { date: "Tuesday, 8:30 AM", delay: 5.9 },
     { text: "Hey Alex, I didn’t hear from you yesterday. Are you still available to do my shelves?", delay: 7 },
     { text: "Sorry, I forgot to check in. Yes, I can still do the shelves.", own: true, delay: 11.8 }
   ] },
