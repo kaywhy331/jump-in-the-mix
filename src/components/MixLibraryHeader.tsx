@@ -23,9 +23,9 @@ export function MixLibraryTabs({ current }: { current: (typeof TABS)[number]["ke
  * The top of every Mix library page (JITM-07 §2.18): the name, one main button, and one row of tabs. What else the page
  * can do is in its "More" sheet, and every way to narrow the list is in Filter, so the tabs are the only row of choices.
  */
-export function MixLibraryHeader({ current, add, quiet = false, addExtra, tools = [], children }: { current: (typeof TABS)[number]["key"]; add?: MixLibraryLink[]; /** The page has another main button, such as an empty list's. */ quiet?: boolean; addExtra?: ReactNode; tools?: MixLibraryLink[]; children?: ReactNode }) {
+export function MixLibraryHeader({ current, demo, add, quiet = false, addExtra, tools = [], children }: { current: (typeof TABS)[number]["key"]; demo?: boolean; add?: MixLibraryLink[]; /** The page has another main button, such as an empty list's. */ quiet?: boolean; addExtra?: ReactNode; tools?: MixLibraryLink[]; children?: ReactNode }) {
   return <>
-    <header className="mix-directory-header"><h1>Mixes</h1><div className="mix-directory-actions">
+    <header className="mix-directory-header"><h1>Mixes</h1>{!demo && <div className="mix-directory-actions">
       <Sheet trigger={<button className="icon-button" type="button" aria-label="More Mix tools" title="More Mix tools"><AppIcon name="more" /></button>} title="Mix tools">
         {tools.length > 0 && links(tools)}
         {children}
@@ -35,7 +35,7 @@ export function MixLibraryHeader({ current, add, quiet = false, addExtra, tools 
         {links(add)}
         {addExtra}
       </Sheet>}
-    </div></header>
-    <MixLibraryTabs current={current} />
+    </div>}</header>
+    {!demo && <MixLibraryTabs current={current} />}
   </>;
 }

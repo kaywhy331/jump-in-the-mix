@@ -359,6 +359,10 @@ export function JumpWorkflowCard({
   }, [jumpId, contactName, nextScheduledLabel, displayPreferences]);
 
   if (state === "HIDDEN") return null;
+  return <JumpCardFrame jumpId={jumpId}>{children}</JumpCardFrame>;
+}
+
+export function JumpCardFrame({ jumpId, children }: { jumpId: string; children: React.ReactNode }) {
   return <div className={styles.cardWrapper} data-jump-workflow={jumpId}>{children}</div>;
 }
 

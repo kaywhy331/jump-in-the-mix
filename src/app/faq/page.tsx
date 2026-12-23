@@ -26,7 +26,7 @@ export default function FaqPage() {
         <div className="public-faq">
           <section id="demo" aria-labelledby="demo-title">
             <h2 id="demo-title">What happens when I try the demo?</h2>
-            <p><Link href="/demo">Alex’s demo account</Link> is view only. Explore Today, Contacts and Mixes with fictional clients. You can’t send messages, make calls or change anything in the account.</p>
+            <p>In <Link href="/demo">Alex’s demo account</Link>, try Today, Contacts and Mixes with fictional clients. Edit a draft, mark a follow-up done or move it to tomorrow. Nothing is sent, and refreshing clears your changes.</p>
             <p><Link href="/#sample">Practice with a fictional contact.</Link> The demo sends nothing itself. If you choose to open the draft in your own text, email or phone app, the recipient is a non-working example and you decide whether to send or call. Free accounts, no card; access is by invitation from a member, or from the waitlist as space opens.</p>
           </section>
           <details id="what-is-a-mix"><summary>What is a Mix?</summary><p>A Mix is a reusable follow-up plan for one kind of conversation, such as an estimate that’s out for a decision. Each Beat inside it is one scheduled message or call step. You choose the Mix, set the timing, and make each message your own.</p></details>

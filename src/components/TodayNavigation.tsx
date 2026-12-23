@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { useTodayUpdates } from "@/components/useTodayUpdates";
 import { FollowUpConfirmations } from "@/components/JumpWorkflow";
 import { openSheet } from "@/lib/sheet-layout";
@@ -20,6 +20,18 @@ export function TodayLink({ href, children, className, title, "aria-current": cu
     if (blocked(href)) event.preventDefault();
     else focusNextTodayPage = true;
   }}>{children}</Link>;
+}
+
+export function TodayFrame({ root, viewKey, children, after, ...props }: ComponentProps<"div"> & {
+  root: RefObject<HTMLDivElement | null>;
+  viewKey: string;
+  after?: ReactNode;
+}) {
+  return <div {...props} ref={root} className="page today-page" data-today-view={viewKey}>
+    {children}
+    <div className="today-review-placeholder"><h2>One conversation at a time.</h2><p>Choose a follow-up to review its message and next step.</p></div>
+    {after}
+  </div>;
 }
 
 export function TodayNavigation({ children, viewKey }: { children: ReactNode; viewKey: string }) {
@@ -100,7 +112,15 @@ export function TodayNavigation({ children, viewKey }: { children: ReactNode; vi
 
   // The list can still show the previous view while its replacement commits. Scope the review state to that
   // displayed list, so its open sheet cannot consume the destination's explicit request to open a review.
-  return <TodayReviewPlacement root={root} viewKey={contentViewKey}><DraftGuard.Provider value={blocked}><div ref={root} className="page today-page" data-today-view={viewKey} onSubmitCapture={event => {
+  return <TodayReviewPlacement root={root} viewKey={contentViewKey}><DraftGuard.Provider value={blocked}><TodayFrame root={root} viewKey={viewKey} after={
+    <dialog ref={dialog} className="confirm-dialog" aria-labelledby={titleId} aria-describedby={descriptionId} onClose={() => setDestination(null)}>
+      <div className="confirm-dialog-header"><div><h2 id={titleId}>Keep your message edits?</h2><p id={descriptionId}>Your newest message edits haven’t finished saving. Keep editing, or discard those edits and continue.</p></div><button className="icon-button" type="button" onClick={keepEditing} aria-label="Close and keep editing"><AppIcon name="close" /></button></div>
+      <div className="confirm-dialog-actions">
+        <button type="button" className="button" autoFocus onClick={keepEditing}>Keep editing</button>
+        <button type="button" className="button danger" onClick={discardAndContinue}>Discard edits and continue</button>
+      </div>
+    </dialog>
+  } onSubmitCapture={event => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement) || form.method.toLowerCase() !== "get" || form.target === "_blank") return;
     const target = new URL(form.action, location.href);
@@ -126,13 +146,5 @@ export function TodayNavigation({ children, viewKey }: { children: ReactNode; vi
       {notice === "retry" && <button className="button" type="button" onClick={retry}>Update list</button>}
     </aside>}
     {content}
-    <div className="today-review-placeholder"><h2>One conversation at a time.</h2><p>Choose a follow-up to review its message and next step.</p></div>
-    <dialog ref={dialog} className="confirm-dialog" aria-labelledby={titleId} aria-describedby={descriptionId} onClose={() => setDestination(null)}>
-      <div className="confirm-dialog-header"><div><h2 id={titleId}>Keep your message edits?</h2><p id={descriptionId}>Your newest message edits haven’t finished saving. Keep editing, or discard those edits and continue.</p></div><button className="icon-button" type="button" onClick={keepEditing} aria-label="Close and keep editing"><AppIcon name="close" /></button></div>
-      <div className="confirm-dialog-actions">
-        <button type="button" className="button" autoFocus onClick={keepEditing}>Keep editing</button>
-        <button type="button" className="button danger" onClick={discardAndContinue}>Discard edits and continue</button>
-      </div>
-    </dialog>
-  </div></DraftGuard.Provider></TodayReviewPlacement>;
+  </TodayFrame></DraftGuard.Provider></TodayReviewPlacement>;
 }

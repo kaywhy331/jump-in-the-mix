@@ -145,11 +145,21 @@ test("the public header says Open Today to a signed-in visitor and Sign in to ev
     // The preview must neither show this owner's private workspace nor replace their session.
     await page.getByRole("link", { name: "Try the demo", exact: true }).click();
     await expect(page).toHaveURL(/\/demo$/);
-    await expect(page.getByText("View only", { exact: true })).toBeVisible();
+    await expect(page.locator(".app-shell[data-demo] .today-page")).toBeVisible();
     await expect(page.getByText(/Header Owner|Header fixture|Settings/)).toHaveCount(0);
+    const requests: string[] = [];
+    page.on("request", request => {
+      if (new URL(request.url()).pathname.startsWith("/api/") || request.method() === "POST") requests.push(request.method());
+    });
+    await page.locator(".jump-card-lead [data-review-trigger]").click();
+    const review = page.locator(".follow-up-review-sheet[open]");
+    await review.getByLabel("Your message").fill("An isolated edit");
+    await review.getByRole("button", { name: "Mark sent for John Rivera" }).click();
+    await expect(page.locator("[data-demo-result]")).toContainText("Marked sent");
+    expect(requests).toEqual([]);
     await page.goto("/jumps?demo=1");
     await expect(page).toHaveURL(/\/demo$/);
-    await expect(page.getByText(/Hi John, it’s Alex/)).toBeVisible();
+    await expect(page.locator(".jump-card-lead .jump-snippet")).toContainText("Hi John, it’s Alex");
     await page.getByRole("link", { name: "Exit demo" }).click();
     await expect(signIn).toHaveText("Open Today");
     expect((await context.cookies()).find(cookie => cookie.name === "jitm_session")?.value === token).toBe(true);

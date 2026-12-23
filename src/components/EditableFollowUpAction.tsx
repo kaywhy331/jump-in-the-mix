@@ -89,6 +89,36 @@ function preview(text: string): string {
  * replaces local edits automatically. `data-follow-up-draft` marks unsaved keystrokes only, so
  * the Today guards protect what has not reached the server yet and nothing more.
  */
+export function FollowUpActions({ hint, prompt, children }: {
+  hint: React.ReactNode;
+  prompt?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return <>
+    <p className="review-send-hint">{hint}</p>
+    <div className="review-action-bar">
+      {prompt}
+      <div className="editable-follow-up-actions">{children}</div>
+    </div>
+  </>;
+}
+
+export function FollowUpFields({ channel, subject, content, disabled = false, editSubject, editContent }: {
+  channel: string;
+  subject: string;
+  content: string;
+  disabled?: boolean;
+  editSubject: (value: string) => void;
+  editContent: (value: string) => void;
+}) {
+  return <>
+      {channel === "EMAIL" && <label className="field"><span>Subject</span><input disabled={disabled} value={subject} maxLength={DRAFT_LIMITS.subject} onChange={(event) => editSubject(event.target.value)} /></label>}
+      {(channel === "SMS" || channel === "EMAIL" || channel === "WHATSAPP") ? (
+        <label className="field review-message-field"><span className="sr-only">Your message</span><span className="speech-bubble speech-bubble--compose"><textarea disabled={disabled} value={content} maxLength={DRAFT_LIMITS.body} onChange={(event) => editContent(event.target.value)} rows={4} /></span></label>
+      ) : <div className="prepared-call-notes conversation-note"><small>Call notes</small><p>{content}</p></div>}
+  </>;
+}
+
 export function EditableFollowUpAction({
   jumpId,
   contactId,
@@ -412,10 +442,7 @@ export function EditableFollowUpAction({
       {changedDetails.length > 0 && <div className="notice warning compact" role="status" data-follow-up-changed-details>
         {changedDetails.slice(0, 3).map((change) => <p key={change.token}>You wrote over the {change.label} in this message, and it has since changed from “{change.before || "blank"}” to “{change.after || "blank"}”. Check the wording before you send it.</p>)}
       </div>}
-      {channel === "EMAIL" && <label className="field"><span>Subject</span><input disabled={!ready || busy} value={subject} maxLength={DRAFT_LIMITS.subject} onChange={(event) => editSubject(event.target.value)} /></label>}
-      {(channel === "SMS" || channel === "EMAIL" || channel === "WHATSAPP") ? (
-        <label className="field review-message-field"><span className="sr-only">Your message</span><span className="speech-bubble speech-bubble--compose"><textarea disabled={!ready || busy} value={content} maxLength={DRAFT_LIMITS.body} onChange={(event) => editContent(event.target.value)} rows={4} /></span></label>
-      ) : <div className="prepared-call-notes conversation-note"><small>Call notes</small><p>{content}</p></div>}
+      <FollowUpFields channel={channel} subject={subject} content={content} disabled={!ready || busy} editSubject={editSubject} editContent={editContent} />
       {conflict && <div className="notice warning compact" role="alert" data-follow-up-conflict={conflict.kind}>
         <p>{conflict.theirs
           ? `This message was changed on another device${theirsText ? `: “${preview(theirsText)}”` : ""}. Your wording here is not saved yet.`
@@ -441,10 +468,8 @@ export function EditableFollowUpAction({
                 ? <p className="muted-copy" data-follow-up-held="saving">Saving your edit… it holds automatic sending once saved.</p>
                 : automaticLine)}
       </div>}
-      <p className="review-send-hint">{url ? `To ${channel === "EMAIL" ? email : phone}. ` : ""}Open your app to send, then record what happened.</p>
-      <div className="review-action-bar">
-      {family !== "CALL" && copiedContent === copyContent && <p className="review-copy-question" role="status">Did you send the message to {contactName}?</p>}
-      <div className="editable-follow-up-actions">
+      <FollowUpActions hint={<>{url ? `To ${channel === "EMAIL" ? email : phone}. ` : ""}Open your app to send, then record what happened.</>}
+        prompt={family !== "CALL" && copiedContent === copyContent && <p className="review-copy-question" role="status">Did you send the message to {contactName}?</p>}>
         {url ? <JumpActionLink
           jumpId={jumpId}
           action={actionType(channel)}
@@ -464,8 +489,7 @@ export function EditableFollowUpAction({
         </div>
         {outcomeActions}
         {unsaved && <button type="button" hidden data-discard-follow-up-draft onClick={revertUnsaved} tabIndex={-1} aria-hidden="true">Keep the saved version</button>}
-      </div>
-      </div>
+      </FollowUpActions>
       {(label || (hasDraft && !conflict)) && <div className="review-draft-status">
         {label && <small className={status === "signed-out" ? "draft-status-warning" : "muted-copy"} role="status" data-draft-status={status}>{label}{status === "signed-out" && <> <a className="inline-action" href={`/login?next=${encodeURIComponent(`/jumps?jump=${jumpId}&range=all`)}`} target="_blank" rel="noopener">Sign in in a new tab</a> <button type="button" className="text-button" onClick={() => { setStopped(false); setStatus("idle"); }}>Try saving again</button></>}</small>}
         {hasDraft && !conflict && <button type="button" className="text-button" disabled={busy} onClick={() => { void confirmDiscard(); }}>{status === "discard-failed" ? "Try discarding again" : "Discard edits"}</button>}

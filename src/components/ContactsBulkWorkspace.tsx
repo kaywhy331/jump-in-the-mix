@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppIcon } from "@/components/AppIcon";
+import { ContactDirectoryHeader, ContactRow } from "@/components/ContactDirectory";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { DeviceContactQuickAdd } from "@/components/DeviceContactQuickAdd";
 import { EmptyState } from "@/components/EmptyState";
@@ -43,9 +44,6 @@ function tagDeleteDescription(mixCount: number): string {
   return `${warning}People and completed history will stay in your account.`;
 }
 
-function initials(name: string): string {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("");
-}
 
 function contactIdsInputs(contactIds: string[]) {
   return contactIds.map((contactId) => <input key={contactId} type="hidden" name="contactIds" value={contactId} />);
@@ -202,9 +200,7 @@ export function ContactsBulkWorkspace({
 
   return (
     <>
-      <header className="contacts-page-header">
-        <h1>Contacts</h1>
-        <div className="contacts-page-actions">
+      <ContactDirectoryHeader query={query} filters={filterControl} actions={<>
           {(contacts.length > 0 || query || activeFilterCount > 0) && <Link className="button primary contact-add-action" href="/contacts/new" aria-label="Add contact" onClick={saveContactListState}><AppIcon name="userPlus" />Add</Link>}
           <Sheet trigger={<button className="button mobile-header-action" type="button" aria-label="More contact tools"><AppIcon name="more" /></button>} title="Contact tools">
             <nav className="contact-tools-links">
@@ -239,15 +235,10 @@ export function ContactsBulkWorkspace({
               {inactiveTagCount > 0 && <small className="muted-copy">{inactiveTagCount} hidden tag{inactiveTagCount === 1 ? "" : "s"}.</small>}
             </section>
           </Sheet>
-        </div>
-      </header>
-      <div className="contact-search-row">
-        <form className="contact-header-search live-search-form" action="/contacts" method="get">
-          <AppIcon name="search" /><input name="q" type="search" defaultValue={query} placeholder="Search" aria-label="Search contacts" autoComplete="off" />
+      </>}>
           <input name="sort" type="hidden" value={sort} />{directoryContext}
           {groupFilter && <input name="group" type="hidden" value={groupFilter} />}{priorityFilter && <input name="priority" type="hidden" value={priorityFilter} />}{permissionFilter && <input name="permission" type="hidden" value={permissionFilter} />}{mixFilter && <input name="mix" type="hidden" value={mixFilter} />}
-        </form>{filterControl}
-      </div>
+      </ContactDirectoryHeader>
 
 
       {intent === "important-date" && <div className="notice info" role="status"><strong>Choose a person.</strong> Then add the date you want to remember.</div>}
@@ -266,16 +257,13 @@ export function ContactsBulkWorkspace({
         const primaryPhone = contact.phones.find((item) => item.isPrimary)?.phone ?? contact.phones[0]?.phone;
         // While selecting, a tap anywhere on the row ticks or unticks the person, as its checkbox does (D90); the checkbox itself
         // already toggles through its own label.
-        return <article className={`contact-row contact-select-row ${selectionMode ? "selection-mode" : ""} ${isSelected ? "selected" : ""} ${selectedContactId === contact.id ? "contact-current" : ""} ${contact.doNotContact ? "do-not-contact" : ""}`} key={contact.id} onClick={selectionMode ? event => { if (!(event.target as HTMLElement).closest(".contact-select-control")) toggleContact(contact.id); } : undefined}>
-          <label className="contact-select-control" title={isSelected ? "Deselect contact" : "Select contact"}><input type="checkbox" checked={isSelected} onChange={() => toggleContact(contact.id)} aria-label={`${isSelected ? "Deselect" : "Select"} ${contact.displayName}`} /><span>{isSelected ? <AppIcon name="check" /> : null}</span></label>
-          <div className="contact-main">
-            <div className="avatar">{initials(contact.displayName) || "?"}</div>
-            <div><h3>{selectionMode ? <span className="contact-open">{contact.displayName}</span> : <Link href={`/contacts/${contact.id}`} className="contact-open" aria-current={docked && selectedContactId === contact.id ? "true" : undefined} onClick={event => { saveContactListState(); if (!intent && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && window.matchMedia("(min-width: 1200px)").matches) { event.preventDefault(); const params = new URLSearchParams(searchParams); params.set("person", contact.id); if (contact.id === selectedContactId) document.getElementById("contact-profile-heading")?.focus(); else pendingProfileFocus.current = contact.id; router.push(`/contacts?${params}`, { scroll: false }); } }}>{contact.displayName}</Link>}</h3>
-              <p className="contact-row-summary"><span>{contact.stageName ?? "No stage"}</span><span className="contact-summary-separator" aria-hidden="true"> · </span>{(contact.mixStatus === "no-mix" || contact.mixStatus === "no-mix-needed") && <><span className={contact.mixStatus === "no-mix" ? "contact-no-mix" : "contact-no-mix-needed"}>{CONTACT_MIX_FILTERS[contact.mixStatus]}</span>{(contact.nextJump || (!primaryEmail && !primaryPhone)) && <span className="contact-summary-separator" aria-hidden="true"> · </span>}</>}{!primaryEmail && !primaryPhone && !contact.doNotContact ? (selectionMode ? <span className="contact-missing-method">Add phone or email</span> : <Link className="contact-missing-method" href={`/contacts/${contact.id}/edit`}>Add phone or email</Link>) : contact.doNotContact ? <span>Do not contact</span> : contact.nextJump ? <span className={`contact-row-next${contact.nextJumpOverdue ? " overdue-text" : ""}`}>{contact.nextJump}</span> : contact.mixStatus === "in-mix" ? <span>In a Mix</span> : null}</p>
-            </div>
-          </div>
-          <div className="table-actions">{intent === "important-date" ? <Link className="button small primary" href={`/contacts/${contact.id}#add-date`} onClick={saveContactListState}>Add date</Link> : intent === "log-note" ? <Link className="button small primary" href={`/contacts/${contact.id}#add-note`} onClick={saveContactListState}>Add note</Link> : null}</div>
-        </article>;
+        return <ContactRow key={contact.id} contact={contact} selectionMode={selectionMode} isSelected={isSelected} current={selectedContactId === contact.id}
+          onClick={selectionMode ? event => { if (!(event.target as HTMLElement).closest(".contact-select-control")) toggleContact(contact.id); } : undefined}
+          selection={<label className="contact-select-control" title={isSelected ? "Deselect contact" : "Select contact"}><input type="checkbox" checked={isSelected} onChange={() => toggleContact(contact.id)} aria-label={`${isSelected ? "Deselect" : "Select"} ${contact.displayName}`} /><span>{isSelected ? <AppIcon name="check" /> : null}</span></label>}
+          name={selectionMode ? <span className="contact-open">{contact.displayName}</span> : <Link href={`/contacts/${contact.id}`} className="contact-open" aria-current={docked && selectedContactId === contact.id ? "true" : undefined} onClick={event => { saveContactListState(); if (!intent && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && window.matchMedia("(min-width: 1200px)").matches) { event.preventDefault(); const params = new URLSearchParams(searchParams); params.set("person", contact.id); if (contact.id === selectedContactId) document.getElementById("contact-profile-heading")?.focus(); else pendingProfileFocus.current = contact.id; router.push(`/contacts?${params}`, { scroll: false }); } }}>{contact.displayName}</Link>}
+          missingMethod={!primaryEmail && !primaryPhone && !contact.doNotContact ? (selectionMode ? <span className="contact-missing-method">Add phone or email</span> : <Link className="contact-missing-method" href={`/contacts/${contact.id}/edit`}>Add phone or email</Link>) : null}
+          actions={intent === "important-date" ? <Link className="button small primary" href={`/contacts/${contact.id}#add-date`} onClick={saveContactListState}>Add date</Link> : intent === "log-note" ? <Link className="button small primary" href={`/contacts/${contact.id}#add-note`} onClick={saveContactListState}>Add note</Link> : null}
+        />;
       })}</div> : query || activeFilterCount ? <EmptyState title="No contacts matched" description="Try a different search or filter." actionHref="/contacts" actionLabel="Clear filters" /> : <EmptyState title="Start with one person" description="Make time for your circle. Add a customer, a friend, or someone you would like to know better." actionHref="/contacts/new" actionLabel="Add a person" />}
 
       {barShown && <aside ref={barRef} className="bulk-contact-bar" aria-label="Actions for selected contacts">
