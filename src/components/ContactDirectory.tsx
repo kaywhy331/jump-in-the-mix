@@ -21,6 +21,7 @@ export function ContactDirectoryHeader({ actions, query, filters, children, onSe
     </header>
     <div className="contact-search-row">
       <form className="contact-header-search live-search-form" action={onSearch ? undefined : "/contacts"} method="get"
+        data-live-filter={onSearch ? "false" : undefined}
         onSubmit={onSearch ? event => event.preventDefault() : undefined}>
         <AppIcon name="search" /><input name="q" type="search" defaultValue={query} placeholder="Search" aria-label="Search contacts" autoComplete="off"
           onChange={onSearch ? event => onSearch(event.target.value) : undefined} />
