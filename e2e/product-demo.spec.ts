@@ -78,6 +78,9 @@ test("a busy Monday leads to John’s draft without losing anyone’s edits", as
   await expect(story.locator(".story-confirm p")).toHaveText("Friday sounds good.");
   await next.click();
   await expect(story.getByRole("link", { name: "View Alex’s demo" })).toHaveAttribute("href", "/demo");
+  await expect(story.getByRole("button", { name: "Pause animation" })).toHaveCount(0);
+  await expect(story.locator(".alex-eyes")).toHaveCSS("animation-name", "none");
+  await expect(story.locator(".alex-phone")).toHaveCSS("animation-name", "none");
   await story.getByRole("button", { name: "Replay story" }).click();
   await expect(story.getByRole("heading", { name: "Meet Alex." })).toBeVisible();
   await story.getByRole("link", { name: "Try a draft" }).click();
@@ -190,7 +193,25 @@ test("story playback pauses and finishes on a user-controlled demo link", async 
   }
   await expect(story.getByRole("link", { name: "View Alex’s demo" })).toHaveAttribute("href", "/demo");
   await expect(story).toHaveAttribute("data-playing", "false");
+  await expect(story.locator(".story-progress i")).toHaveCount(0);
+  await expect(story).toHaveAttribute("data-idle", "true");
+  const pause = story.getByRole("button", { name: "Pause animation" });
+  await pause.click();
+  for (const part of [".alex-head", ".alex-eyes", ".alex-phone", ".alex-thumb"]) {
+    const element = shot.locator(part);
+    await expect(element).toHaveCSS("animation-iteration-count", "infinite");
+    await expect(element).toHaveCSS("animation-play-state", "paused");
+  }
+  await story.getByRole("button", { name: "Resume animation" }).click();
+  await expect(shot.locator(".alex-eyes")).toHaveCSS("animation-play-state", "running");
+  await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+  await expect(shot.locator(".alex-phone")).toHaveCSS("animation-play-state", "paused");
+  await story.scrollIntoViewIfNeeded();
+  await expect(shot.locator(".alex-phone")).toHaveCSS("animation-play-state", "running");
+  await expect(story).toHaveAttribute("data-scene", String(count - 1));
   await expect(page).toHaveURL(/\/$/);
+  await story.getByRole("button", { name: "Replay story" }).click();
+  await expect(story).toHaveAttribute("data-playing", "true");
 });
 
 test("Today demo hands off straight to the native app, then asks for the outcome; Not sent and Undo", async ({ page }, testInfo) => {

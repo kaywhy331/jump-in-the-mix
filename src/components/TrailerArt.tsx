@@ -15,13 +15,19 @@ function Street() {
 function Face({ pose }: { pose: Pose }) {
   const smiling = pose === "hello" || pose === "ready";
   return <g className="alex-head">
-    {/* Hair, face and ear. */}
-    <path fill="var(--illustration-ink)" d="M178 155C152 136 150 81 177 57C203 34 268 39 283 79L271 128L229 165Z" />
-    <path d="M187 90Q187 67 232 64Q283 62 283 108Q282 121 288 133Q290 139 281 140Q277 176 250 183Q203 187 186 146L178 131Z" />
-    <path d="M198 159Q212 183 248 183Q276 179 281 143Q266 144 258 151Q235 146 226 154Q204 149 201 123L190 123Z" fill="var(--illustration-ink)" />
+    {/* One continuous silhouette from the temple through the beard. */}
+    <path fill="var(--illustration-ink)" d="M188 158C152 149 148 83 177 57C211 26 282 48 283 106C284 144 277 182 246 183C216 184 202 173 188 158Z" />
+    <path d="M197 86Q226 55 272 72C280 83 281 95 281 109C281 122 280 132 278 141Q266 142 258 150Q235 146 226 154C207 149 200 135 199 117Z" stroke="none" />
     <path fill="var(--illustration-ink)" d="M181 128Q158 121 162 98C136 88 145 57 166 53Q160 23 192 30C205 4 240 18 244 29C261 15 284 29 278 49C301 49 306 80 278 88Q259 91 251 76Q235 97 208 85Q205 103 197 109L196 127Z" />
-    <path d="M194 120C176 98 156 126 182 142L193 144" />
-    <path d="M177 124Q183 122 186 132M251 117L256 133L247 135" fill="none" strokeWidth="3" />
+    {/* The ear covers the lower end of the pencil. */}
+    <g transform="rotate(17 184 118)" strokeWidth="3">
+      <path d="M135 118L147 113H189V123H147Z" fill="var(--illustration-gold)" />
+      <path d="M135 118L147 113V123Z" fill="var(--on-violet)" />
+      <path d="M136 118H139M166 113V123" fill="none" />
+      <path d="M150 116H163" stroke="var(--on-violet)" strokeWidth="1.6" />
+    </g>
+    <path d="M194 119C183 105 165 113 171 129C174 138 183 144 194 144" />
+    <path d="M178 123Q185 121 187 132M251 117L256 133L247 135" fill="none" strokeWidth="3" />
     <path d="M171 65Q168 58 178 54M188 47Q200 48 206 36M219 34Q227 34 231 41" fill="none" stroke="var(--illustration-lilac)" strokeWidth="3" />
     <g fill="var(--illustration-ink)" stroke="none" className="alex-eyes">
       <ellipse cx={pose === "hello" ? 229 : 234} cy={pose === "hello" ? 119 : 123} rx="4.6" ry="7" />
@@ -32,11 +38,6 @@ function Face({ pose }: { pose: Pose }) {
       ? <path d="M225 143Q246 151 270 141Q266 169 249 170Q233 170 225 143Z" fill="var(--on-violet)" strokeWidth="3" />
       : <path d={smiling ? "M235 148Q247 153 263 146Q260 165 247 164Q238 163 235 148Z" : "M239 158Q249 151 260 155"} fill={smiling ? "var(--on-violet)" : "none"} stroke={smiling ? "var(--illustration-ink)" : "var(--illustration-peach)"} strokeWidth="3" />}
     <path d="M213 135L219 131M222 136L227 132" fill="none" strokeWidth="2" />
-    {/* Carpenter's pencil behind the ear. */}
-    <g transform="rotate(-19 166 112)" strokeWidth="3">
-      <path d="M161 125V77L166 65L171 77V125Z" fill="var(--illustration-gold)" />
-      <path d="M161 78H171M161 115H171M166 65V70" fill="none" />
-    </g>
   </g>;
 }
 
@@ -54,15 +55,33 @@ function Wave() {
 
 function InHand() {
   return <g className="alex-phone">
-    <path d="M299 307L315 231Q303 217 308 198L312 174Q320 162 327 190L339 217L365 241L346 304Q334 326 312 318Z" />
-    <g transform="rotate(13 346 198)">
-      <rect x="315" y="139" width="62" height="112" rx="12" fill="var(--illustration-lilac)" />
-      <rect x="321" y="139" width="58" height="112" rx="11" fill="var(--illustration-ink)" />
-      <rect x="327" y="145" width="21" height="29" rx="7" fill="var(--illustration-lilac)" strokeWidth="2" />
-      <circle cx="335" cy="153" r="3" /><circle cx="340" cy="166" r="3" />
-      <path d="M341 198Q353 188 363 198M344 205Q353 198 360 205" fill="none" stroke="var(--illustration-lilac)" strokeWidth="3" />
+    <g transform="translate(6 0) rotate(12 346 198)">
+      {/* The palm and tapping thumb sit on the screen side of the phone. */}
+      <path d="M321 201Q309 211 313 231Q319 245 319 258L313 289C309 321 355 330 364 300L367 258Q367 252 375 245L383 203Z" />
+      <g className="alex-thumb">
+        <path d="M315 231C306 220 300 210 302 195L304 179C305 166 316 166 321 176L326 210" />
+        <path d="M308 191L314 193" fill="none" strokeWidth="2.5" />
+      </g>
+      <rect x="315" y="134" width="61" height="113" rx="12" fill="var(--illustration-lilac)" />
+      <rect x="321" y="134" width="57" height="113" rx="11" fill="var(--illustration-ink)" strokeWidth="3" />
+      <g fill="var(--illustration-lilac)" stroke="none">
+        <rect x="326" y="140" width="20" height="29" rx="7" />
+        <circle cx="341" cy="201" r="2" />
+      </g>
+      <g fill="var(--illustration-ink)" stroke="none">
+        <circle cx="333" cy="148" r="4.5" /><circle cx="338" cy="160" r="4.5" />
+      </g>
+      <circle cx="341" cy="147" r="2" fill="var(--on-violet)" stroke="none" />
+      <path d="M331 191Q341 183 351 191M335 196Q341 191 347 196" fill="none" stroke="var(--illustration-lilac)" strokeWidth="3" />
+      {/* Fingertips curl around the far edge, with the little finger under the corner. */}
+      <g strokeWidth="3.6">
+        <path d="M382 199C390 187 383 178 373 182L357 189C347 194 351 206 361 203L377 198" />
+        <path d="M382 215C391 203 384 193 374 197L354 205C344 209 348 222 359 219L377 213" />
+        <path d="M380 230C388 218 383 210 373 213L356 220C347 224 351 236 361 234L376 228" />
+        <path d="M367 258Q367 252 375 245C383 237 383 225 373 228L361 234C353 238 356 248 364 247" />
+        <path d="M325 255Q335 260 345 259" fill="none" strokeWidth="2.5" />
+      </g>
     </g>
-    <path d="M329 249Q351 261 366 246L383 211C387 198 376 193 369 202L352 218C343 228 355 236 364 227L375 215M351 246Q341 239 352 232L363 226" />
     <path d="M388 176L408 161M391 187L418 186M391 198L409 207" fill="none" stroke="var(--violet-mark)" className="alex-ring" />
   </g>;
 }
@@ -86,7 +105,7 @@ export function TrailerArt({ pose }: { pose: Pose }) {
       <Face pose={pose} />
       {pose === "hello"
         ? <path d="M110 241L80 260Q84 288 107 289Q128 288 143 267ZM309 326L310 272L345 263L360 326" />
-        : <path d="M110 247L87 326H137L153 271ZM309 297L301 265L342 248L352 278" />}
+        : <path d="M110 247L87 326H137L153 271ZM307 262L311 288Q322 306 341 289L348 250Z" />}
       <path d="M109 231L154 257L145 278L97 252ZM306 249L346 230L356 250L313 270Z" fill="var(--illustration-lilac)" />
       {pose === "hello" ? <Wave /> : <InHand />}
     </g>
