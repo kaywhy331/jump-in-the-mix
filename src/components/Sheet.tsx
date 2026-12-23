@@ -130,7 +130,10 @@ export function Sheet({
               <h2 id={titleId} ref={titleRef} tabIndex={-1}>{title}</h2>
               {description && <p id={descriptionId}>{description}</p>}
             </div>
-            <button className="icon-button" type="button" onClick={close} aria-label={`Close ${accessibleTitle ?? title}`}><AppIcon name="close" /></button>
+            <button className="icon-button" type="button" onClick={close} aria-label={`Close ${accessibleTitle ?? title}`}>
+              {docked && <span className="review-back"><AppIcon name="chevronLeft" />Today</span>}
+              <AppIcon name="close" />
+            </button>
           </header>
           {/* Today shows follow-up confirmations here, each with its Undo, while this review is open (D70). */}
           {docked && <div className="sheet-momentum" data-sheet-momentum />}

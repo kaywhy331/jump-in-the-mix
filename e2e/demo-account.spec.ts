@@ -124,6 +124,43 @@ test("the Mix library opens on mobile and a contact leads back to that same draf
   expect(calls).toEqual([]);
 });
 
+test("Today moves from a portrait queue to one task and back without a live write", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto("/demo");
+  const calls = watchRequests(page);
+  const progress = page.getByRole("progressbar", { name: "Follow-ups completed today" });
+  await expect(progress).toHaveAttribute("aria-valuenow", "0");
+  await expect(progress).toHaveAttribute("aria-valuemax", "3");
+  await expect(review(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "Start with John" }).click();
+  const panel = review(page);
+  await expect(panel.locator(".review-back")).toBeVisible();
+  const draft = panel.getByLabel("Your message");
+  await draft.fill("My practice draft");
+  await panel.getByRole("button", { name: "Record outcome" }).click();
+  await panel.getByRole("radio", { name: "Rescheduled" }).check();
+  await expect(panel.locator(".review-reschedule")).toBeVisible();
+  await panel.getByRole("radio", { name: "Sent", exact: true }).check();
+  await expect(panel.locator(".review-reschedule")).toHaveCount(0);
+  await panel.getByLabel(/Outcome note/).fill("Demo visit");
+  await page.setViewportSize({ width: 1216, height: 832 });
+  await expect(panel.locator(".review-back")).toBeHidden();
+  await expect(panel.getByLabel(/Outcome note/)).toHaveValue("Demo visit");
+  await panel.getByRole("button", { name: "Message", exact: true }).click();
+  await expect(draft).toHaveValue("My practice draft");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await panel.getByRole("button", { name: "Record outcome" }).click();
+  await panel.getByRole("button", { name: "Save outcome" }).click();
+  await expect(page.locator("[data-demo-result]")).toContainText("Next reminder");
+  await expect(progress).toHaveAttribute("aria-valuenow", "1");
+  await page.getByRole("button", { name: /Next up · Sam/ }).click();
+  await expect(panel.getByLabel("Subject")).toBeVisible();
+  await panel.getByRole("button", { name: /Close Follow up/ }).click();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(progress).toHaveAttribute("aria-valuenow", "0");
+  expect(calls).toEqual([]);
+});
+
 test("old guided-demo bookmarks open the preview and never grant account access", async ({ page }) => {
   await page.goto("/jumps?demo=1");
   await expect(page).toHaveURL(/\/demo$/);

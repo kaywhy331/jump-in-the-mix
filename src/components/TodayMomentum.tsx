@@ -7,13 +7,14 @@ import { useTodayReviewPlacement } from "@/components/TodayReviewPlacement";
 import { placeTodayGroups, type TodayDueGroup } from "@/lib/today-review-placement";
 import { nextActionEmptyText, withoutSettledActions, type NextActionProjection } from "@/lib/next-action";
 import { todayWorkCategories } from "@/lib/today-work-categories";
+import { AppIcon } from "@/components/AppIcon";
 
 type Section = "overdue" | "today" | "upcoming";
 type Counts = Record<Section | "done", number>;
 type Moved = { section: Section; overdue: boolean; skipped: boolean };
 
-type DueGroup = TodayDueGroup & { content: ReactNode };
-const CountsContext = createContext<{ counts: Counts; overdue: number; zero: string; groups: { overdue: DueGroup[]; today: DueGroup[] }; nextActions?: NextActionProjection; categoryActions?: NextActionProjection } | null>(null);
+type DueGroup = TodayDueGroup & { content: ReactNode; name?: string };
+const CountsContext = createContext<{ counts: Counts; overdue: number; zero: string; groups: { overdue: DueGroup[]; today: DueGroup[] }; next?: { id: string; name?: string }; nextActions?: NextActionProjection; categoryActions?: NextActionProjection } | null>(null);
 const DUE_CARDS = '[data-today-section="overdue"] [data-jump-workflow], [data-today-section="today"] [data-jump-workflow]';
 // The card's own Review button; the review's "open your app" link records a handoff and is never clicked.
 const REVIEW_TRIGGER = ".sheet-trigger > [data-review-trigger]";
@@ -83,7 +84,12 @@ export function TodayLiveCounts({ initial, overdue, readAt, doneCounts, zero, du
       if (item.skipped ? doneCounts.skipped : doneCounts.done) counts.done += 1;
     }
     const settled = new Set(items.keys());
-    return { counts, overdue: overdueLeft, zero, groups, nextActions: nextActions && withoutSettledActions(nextActions, settled), categoryActions: categoryActions && withoutSettledActions(categoryActions, settled) };
+    let next;
+    for (const group of [...groups.overdue, ...groups.today]) {
+      const id = group.jumpIds.find(id => !settled.has(id));
+      if (id) { next = { id, name: group.name }; break; }
+    }
+    return { counts, overdue: overdueLeft, zero, groups, next, nextActions: nextActions && withoutSettledActions(nextActions, settled), categoryActions: categoryActions && withoutSettledActions(categoryActions, settled) };
   }, [initial, overdue, items, doneCounts.done, doneCounts.skipped, zero, groups, nextActions, categoryActions]);
   return <CountsContext.Provider value={value}>{children}</CountsContext.Provider>;
 }
@@ -96,6 +102,35 @@ export function TodayDueSections() {
     <div className={`section-label${name === "overdue" ? " urgent" : ""}`}><h2 id={`${name}-follow-ups`}>{name === "overdue" ? "Overdue" : "Today"}</h2><span><LiveCount name={name} /></span></div>
     <div className="jump-list">{live.groups[name].map(group => <Fragment key={group.contactId}>{group.content}</Fragment>)}</div>
   </LiveSection>)}</>;
+}
+
+/** Only the unfiltered day has comparable completed and remaining counts. */
+export function DailyProgress({ locale, completedToday }: { locale: string; completedToday?: number }) {
+  const live = useContext(CountsContext);
+  if (!live) return null;
+  const { today, overdue } = live.counts;
+  const done = completedToday ?? live.counts.done;
+  const total = done + today + overdue;
+  if (!total) return null;
+  // A long queue gets one continuous meter instead of hundreds of tiny segments.
+  return <div className="today-progress" role="progressbar" aria-label="Follow-ups completed today" aria-valuenow={done} aria-valuemin={0} aria-valuemax={total}>
+    <strong>{done.toLocaleString(locale)} of {total.toLocaleString(locale)} {total === 1 ? "follow-up" : "follow-ups"} complete</strong>
+    <div aria-hidden="true">{total <= 12
+      ? Array.from({ length: total }, (_, index) => <span key={index} data-filled={index < done} />)
+      : <span><i style={{ width: `${100 * done / total}%` }} /></span>}
+    </div>
+  </div>;
+}
+
+/** Reuse the row trigger so starting never sends a message or bypasses review. */
+export function TodayStart() {
+  const live = useContext(CountsContext);
+  const next = live?.next;
+  if (!next) return null;
+  return <div className="today-start"><button type="button" className="button primary"
+    onClick={() => cardOf(next.id)?.querySelector<HTMLElement>(REVIEW_TRIGGER)?.click()}>
+    {next.name ? live.counts.done ? `Next up · ${next.name}` : `Start with ${next.name}` : "Start follow-up"} <AppIcon name="chevronRight" />
+  </button></div>;
 }
 
 /** One of Today's live counts. */
@@ -265,7 +300,7 @@ export function TodayMomentum() {
       }
     });
     const watchBar = () => {
-      const next = document.querySelector<HTMLElement>(".follow-up-review-sheet[open]:modal .review-action-bar");
+      const next = document.querySelector<HTMLElement>(".follow-up-review-sheet[open]:modal .review-draft-pane:not([hidden]) .review-action-bar");
       // The message's bubble is what the owner sees, and it draws the field's focus ring.
       const message = next?.closest(".sheet-panel")?.querySelector<HTMLElement>("textarea") ?? null;
       const nextField = message?.closest<HTMLElement>(".speech-bubble--compose") ?? message;
@@ -291,7 +326,7 @@ export function TodayMomentum() {
       setOpenReviewSlot(slot);
     };
     const changes = new MutationObserver(sync);
-    changes.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["open"] });
+    changes.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["open", "hidden"] });
     const onState = (event: Event) => {
       const detail = (event as CustomEvent<JumpStateDetail>).detail;
       const jumpId = detail?.jumpId;

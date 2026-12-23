@@ -98,7 +98,7 @@ for (const theme of ["light", "dark"] as const) {
 
   for (const [width, height] of viewports) {
     test(`Today ${theme} ${width}x${height} centers its bounded queue and review`, async ({ page }, testInfo) => {
-      const docked = width >= 768 && height >= 481;
+      const docked = (width > 900 || (width >= 768 && width > height)) && height >= 481;
       await page.setViewportSize({ width, height });
       await page.emulateMedia({ colorScheme: theme });
       await page.goto("/jumps");
@@ -131,6 +131,8 @@ for (const theme of ["light", "dark"] as const) {
         expect(opened.review!.width).toBeGreaterThan(0);
       } else {
         expect(await page.locator("dialog").evaluate(node => node.matches(":modal"))).toBe(true);
+        expect(opened.review!.width).toBeCloseTo(width, 0);
+        await expect(page.locator(".review-back")).toBeVisible();
       }
       await testInfo.attach("geometry", { body: JSON.stringify({ theme, width, height, closed, opened }, null, 2), contentType: "application/json" });
       await page.screenshot({ path: testInfo.outputPath(`today-${theme}-${width}x${height}.png`), scale: "css" });

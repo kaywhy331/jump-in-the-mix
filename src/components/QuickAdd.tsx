@@ -171,9 +171,13 @@ export function QuickAddDialog({ timezone, locale = "en-US" }: { timezone: strin
   const empty = !capture.trim();
 
   return <><dialog ref={dialogRef} className="quick-add-dialog" aria-labelledby="quick-add-title" onCancel={e => { e.preventDefault(); void closeDialog(); }}>
-    <div className="quick-add-dialog-header"><h2 id="quick-add-title">Quick Add</h2><button className="icon-button" type="button" disabled={saving} onClick={() => void closeDialog()} aria-label="Close Quick Add"><AppIcon name="close" /></button></div>
+    <div className="quick-add-dialog-header">
+      <h2 id="quick-add-title">Quick Add</h2>
+      {!receipt && <div className="capture-steps" data-review={Boolean(preview)}>Step {preview ? 2 : 1} of 2<span /></div>}
+      <button className="icon-button" type="button" disabled={saving} onClick={() => void closeDialog()} aria-label="Close Quick Add"><AppIcon name="close" /></button>
+    </div>
     <form className="quick-add-composer" hidden={Boolean(preview || receipt)} onSubmit={e => { e.preventDefault(); if (!capture.trim()) return; const result = inferQuickCaptureReview(capture, new Date(), timezone); setPreview(result); setSearch(result.name); setError(""); requestId.current ||= crypto.randomUUID(); }}>
-      <label className="field"><span className="sr-only">What do you want to remember?</span><textarea id="quick-add-capture" ref={inputRef} value={capture} maxLength={2000} onChange={e => setCapture(e.target.value)} placeholder="Coffee with Maria Thursday at 9 am, then call Friday about the estimate" rows={2}/></label>
+      <label className="field"><span>What do you want to remember?</span><textarea id="quick-add-capture" ref={inputRef} value={capture} maxLength={2000} onChange={e => setCapture(e.target.value)} placeholder="Coffee with Maria Thursday at 9 am, then call Friday about the estimate" rows={4}/></label>
       <VoiceNoteButton targetId="quick-add-capture" label="Speak" />{empty && <small id="quick-add-continue-reason" className="muted-copy">Type or speak something to continue.</small>}<button className="button primary quick-add-review" type="submit" disabled={empty} aria-describedby={empty ? "quick-add-continue-reason" : undefined}>Continue</button>
     </form>
     {error && <div ref={errorRef} tabIndex={-1} role="alert" className={`notice ${recoveryReceipt ? "info" : "error"}`}><p>{error}{recoveryReceipt && " Your later edits are still shown below. Open the saved person to continue editing."}</p>{recoveryReceipt && <Link className="button" href={`/contacts/${recoveryReceipt.contactId}`} onClick={leaveTo(`/contacts/${recoveryReceipt.contactId}`)}>Open saved person</Link>}</div>}

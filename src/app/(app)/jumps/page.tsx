@@ -34,6 +34,7 @@ import { Sheet } from "@/components/Sheet";
 import { TodayLink, TodayNavigation } from "@/components/TodayNavigation";
 import { ReviewOutcomes, TodayTaskCard } from "@/components/TodayTaskCard";
 import { TodayQueue, TodayWorkspace } from "@/components/TodayWorkspace";
+import { RecordJumpOutcome } from "@/components/JumpWorkflow";
 import { WhenField } from "@/components/WhenPicker";
 import type { Channel, JumpStatus, Prisma } from "@/generated/prisma/client";
 import { requireWorkspace } from "@/lib/auth";
@@ -468,6 +469,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
 
 
     const nextScheduled = followUp.contact.jumps.find(beat => beat.id !== followUp.id);
+    const nextBeat = reviewBeats[reviewBeats.indexOf(followUp) + 1];
     // What the follow-up is about: its reason, then its Mix. A one-time follow-up's Mix is never named (TDY-02).
     const reason = followUp.reason?.trim() || null;
     const mixShown = followUp.mix.source !== "ONE_TIME" && (!reason || reason.toLowerCase() !== followUp.mix.name.trim().toLowerCase());
@@ -498,6 +500,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           reviewDetails={<><AlsoDueNote className="review-also-due" items={[...others, ...otherPages].map(other => ({ jumpId: other.id, label: alsoDueLabel(other) }))} />{followUp.scheduledAt < endToday && <ContactedToday className="review-also-due" jumpIds={otherIds} at={contactedAt.has(followUp.contactId) ? timeToday(contactedAt.get(followUp.contactId)!) : null} />}</>}
           rhythm={reviewBeats.map(beat => <li key={beat.id} aria-current={beat.id === followUp.id ? "step" : undefined}><TodayLink href={`/jumps?jump=${encodeURIComponent(beat.id)}&range=all`} title={beat.reason}><i aria-hidden="true" /><time dateTime={beat.scheduledAt.toISOString()}>{formatDate(beat.scheduledAt, displayPreferences, { year: undefined })}</time></TodayLink></li>)}
           editor={editableAction}
+          record={!impersonation && <RecordJumpOutcome jumpId={followUp.id} call={directCall} timeZone={timezone} />}
+          reminder={nextBeat && { title: nextBeat.reason || followUp.mix.name, when: formatDateTime(nextBeat.scheduledAt, displayPreferences) }}
           contactAction={<Link className="inline-action" href={`/contacts/${followUp.contactId}`}>Open contact<AppIcon name="chevronRight" className="inline-action-icon" /></Link>}
           completedActions={followUp.completionMethod?.startsWith("automatic:")
                 ? <span className="jump-done-note" data-sent-automatically><AppIcon name="check" />Sent automatically</span>
@@ -531,8 +535,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   // next when earlier work leaves or a follow-up arrives from another page.
   const dueOrder = new Map(needsAttention.map((item, index) => [item.id, index]));
   const dueGroups = [
-    ...overdueGroups.map(group => ({ contactId: group[0].contactId, section: "overdue" as const, jumpIds: group.map(item => item.id), content: renderGroup(group) })),
-    ...todayGroups.map(group => ({ contactId: group[0].contactId, section: "today" as const, jumpIds: group.map(item => item.id), content: renderGroup(group) }))
+    ...overdueGroups.map(group => ({ contactId: group[0].contactId, name: group[0].contact.firstName || group[0].contact.displayName, section: "overdue" as const, jumpIds: group.map(item => item.id), content: renderGroup(group) })),
+    ...todayGroups.map(group => ({ contactId: group[0].contactId, name: group[0].contact.firstName || group[0].contact.displayName, section: "today" as const, jumpIds: group.map(item => item.id), content: renderGroup(group) }))
   ].sort((left, right) => dueOrder.get(left.jumpIds[0])! - dueOrder.get(right.jumpIds[0])!);
 
   const firstFollowUp = plan[0];
@@ -568,6 +572,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   return (
     <TodayNavigation key={workspace.id} viewKey={returnTo}>
       <TodayWorkspace locale={displayPreferences.locale} nextActions={filteredNextActions} categoryActions={plainDueView ? nextActions : filteredNextActions} dueGroups={dueGroups} readAt={now.toISOString()} overdue={overdueCount} doneCounts={doneCounts} zero={zeroLine} initial={{ overdue: overdueCount - movedOverdue, today: attentionCount - overdueCount + movedOverdue, upcoming: (upcomingCount || dueThisWeekCount) + (workflowAttention?.futureTotal ?? 0), done: doneSummaryCount(range, completed.length, completedTodayCount) }}
+      dateLabel={formatDate(now, displayPreferences, { weekday: "long", month: "long", year: undefined })}
+      daily={plainDueView && !planReady && nextActions.state !== "unavailable"}
       notices={<>
       <TodayMomentum />
       <JumpReturnTray />

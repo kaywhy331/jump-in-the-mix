@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { AppIcon } from "@/components/AppIcon";
 import { Sheet } from "@/components/Sheet";
 import { TodayReviewSheet } from "@/components/TodayReviewPlacement";
+import { TodayReviewPanel, type Reminder } from "@/components/TodayReviewPanel";
 import { channelName } from "@/lib/display-labels";
 
 type Task = {
@@ -30,6 +31,8 @@ type Task = {
   reviewDetails?: ReactNode;
   rhythm?: ReactNode;
   editor: ReactNode;
+  record?: ReactNode;
+  reminder?: Reminder;
   contactAction: ReactNode;
   completedActions?: ReactNode;
   laterChoices: ReactNode;
@@ -39,7 +42,7 @@ type Task = {
 export function TodayTaskCard({
   id, name, channel, directCall, beatName, mixName, stage, phone, email, notes, reason, snippet,
   due, dueLabel, time, dueWhen = "", isPending, isNext, leadsList, initiallyOpen,
-  metadata, related, reviewDetails, rhythm, editor, contactAction, completedActions, laterChoices, moreOptions
+  metadata, related, reviewDetails, rhythm, editor, record, reminder, contactAction, completedActions, laterChoices, moreOptions
 }: Task) {
   const overdue = due === "overdue";
   return (
@@ -47,24 +50,29 @@ export function TodayTaskCard({
     <div className="jump-card-main"><span className="person-initials jump-person-avatar" aria-hidden="true">{name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join("")}</span>
       {isNext && <span className="eyebrow">Next up</span>}
       <div className="jump-card-heading"><h3>{name}</h3><span title={dueLabel} className={isPending && overdue ? "due-pill overdue" : "due-pill"}>{time ?? dueLabel}</span><span className="channel-pill">{channelName(channel)}</span></div>
-      <p className="jump-task-line">{channelName(channel)} · {!beatName ? "One-time follow-up" : `Beat: ${beatName}`}</p>
+      <p className="jump-task-line">{channelName(channel)} · {!beatName ? "One-time follow-up" : <><span className="sr-only">Beat: </span>{beatName}</>}</p>
       <div className="jump-meta">{metadata}{reason && <span>{reason}</span>}{mixName && <span>{mixName}</span>}</div>
       <p className="jump-snippet">{snippet}</p>
         {related}
       </div>
       <div className="jump-primary-action">
         {isPending && <TodayReviewSheet className="follow-up-review-sheet" initiallyOpen={initiallyOpen} desktopInitiallyOpen={isNext}
-          trigger={<button className={leadsList ? "button primary jump-channel-action" : "button jump-channel-action jump-open-card"} type="button" data-review-trigger aria-label={`Review ${directCall ? "call" : "message"} for ${name}${dueWhen}`}><AppIcon name={leadsList ? directCall ? "phone" : channel === "EMAIL" ? "email" : "message" : "chevronRight"} /><span>Review</span></button>}
+          trigger={<button className="button jump-channel-action jump-open-card" type="button" data-review-trigger aria-label={`Review ${directCall ? "call" : "message"} for ${name}${dueWhen}`} />}
           title={name} accessibleTitle={`Follow up with ${name}`} description={stage ?? "Follow-up"}
           leading={<span className="review-person-avatar" aria-hidden="true">{name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join("")}</span>}>
           <div className="review-workspace">
             <div className="review-composer">
-              <div className="review-mix-heading"><div><p className="review-mix-name">{mixName ?? reason ?? "Follow-up"}</p>{mixName && reason && <p className="review-reason">{reason}</p>}</div><small className={overdue ? "review-due-late" : "muted-copy"}>{dueLabel}</small></div>
+              <div className="review-mix-heading"><small className={overdue ? "review-due-late" : "muted-copy"}><AppIcon name="clock" />{dueLabel}</small>
+                <div><p className="review-mix-name">{mixName ?? reason ?? "Follow-up"}</p>{mixName && reason && <p className="review-reason">{reason}</p>}</div>
+              </div>
               {reviewDetails}
-              {rhythm && <ol className="review-beat-rhythm" aria-label="Follow-up dates in this Mix">{rhythm}</ol>}
-              {editor}
+              <TodayReviewPanel call={directCall} editor={editor} record={record} rhythm={rhythm} reminder={reminder} />
             </div>
-            <aside className="review-person-context" aria-label={`About ${name}`}><h3>Reach {name}</h3>{phone && <p>{phone}</p>}{email && <p>{email}</p>}{notes && <><h3>Contact notes</h3><p className="conversation-note">{notes}</p></>}{contactAction}</aside>
+            <aside className="review-person-context" aria-label={`About ${name}`}>
+              <details><summary>Contact details{notes ? " and notes" : ""}</summary>
+                {phone && <p>{phone}</p>}{email && <p>{email}</p>}{notes && <><h3>Contact notes</h3><p className="conversation-note">{notes}</p></>}
+              </details>{contactAction}
+            </aside>
           </div>
         </TodayReviewSheet>}
         <div className="jump-completion-actions">

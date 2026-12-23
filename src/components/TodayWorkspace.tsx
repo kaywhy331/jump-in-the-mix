@@ -1,23 +1,32 @@
 import type { ComponentProps, ReactNode } from "react";
-import { LiveAttentionSummary, LiveCount, LiveWorkCategories, TodayDueSections, TodayLiveCounts } from "@/components/TodayMomentum";
+import { DailyProgress, LiveAttentionSummary, LiveCount, LiveWorkCategories, TodayDueSections, TodayLiveCounts, TodayStart } from "@/components/TodayMomentum";
 
 type WorkspaceProps = ComponentProps<typeof TodayLiveCounts> & {
   locale: string;
+  dateLabel?: string;
+  daily?: boolean;
+  completedToday?: number;
   notices?: ReactNode;
   attentionLink?: ReactNode;
   tools?: ReactNode;
 };
 
 /** The Today page takes its data and actions from the current workspace. */
-export function TodayWorkspace({ locale, notices, attentionLink, tools, children, ...counts }: WorkspaceProps) {
+export function TodayWorkspace({ locale, dateLabel, daily, completedToday, notices, attentionLink, tools, children, ...counts }: WorkspaceProps) {
+  const showProgress = daily && counts.initial.overdue + counts.initial.today + (completedToday ?? counts.initial.done) > 0;
   return <TodayLiveCounts {...counts}>
     {notices}
     <header className="page-header today-page-header">
-      <div><h1 tabIndex={-1}>Today</h1><p><LiveAttentionSummary /></p>{attentionLink}</div>
+      <div><h1 tabIndex={-1}>Today</h1>
+        {dateLabel && <span className="today-date">{dateLabel}</span>}
+        <p className={showProgress && !attentionLink ? "sr-only" : undefined}><LiveAttentionSummary /></p>{attentionLink}
+      </div>
       {tools}
     </header>
+    {daily && <DailyProgress locale={locale} completedToday={completedToday} />}
     <LiveWorkCategories locale={locale} />
     {children}
+    {daily && <TodayStart />}
   </TodayLiveCounts>;
 }
 
