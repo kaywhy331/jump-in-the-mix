@@ -57,7 +57,11 @@ test("the pricing page and the FAQ state the plans without offering checkout", a
 test("the homepage explains the mechanism, links the routes and carries accurate structured data", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Put client follow-up into a rhythm." })).toBeVisible();
-  await expect(page.locator("#how-it-works")).toContainText("A Mix is a reusable follow-up plan. Each Beat is one scheduled message or call reminder");
+  const definitions = page.locator(".hero-vocabulary");
+  await expect(definitions).toBeVisible();
+  await expect(definitions).toHaveText("A Mix is a reusable follow-up plan. Each Beat is one text, email or call. Today lists what’s due.");
+  await expect(page.locator("#how-it-works")).toContainText("Due Beats show up on your Today list");
+  await expect(page.locator("#how-it-works")).toContainText("send it from your own text or email app");
   // The reply boundary moved from "How it works" into the own-voice section's product definition.
   await expect(page.getByRole("region", { name: "Keep the rhythm. Keep your own voice.", exact: true })).toContainText("does not read or interpret replies");
   await expect(page.locator(".profession-grid li a[href='/for/contractors']")).toHaveText("Contractors");
