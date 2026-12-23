@@ -1,0 +1,111 @@
+/* Conversation landing pages. Keep the public page grid and the shared header's mobile menu. */
+.homepage > .public-header, .homepage .hero, .homepage .public-workflow {
+  box-shadow: none;
+  clip-path: none;
+  background: transparent;
+}
+.homepage > .public-header { padding: var(--space-5) clamp(var(--space-5), 4vw, var(--space-8)); }
+.homepage .public-header .logo { font-size: var(--type-voice); }
+.homepage .public-site-nav > .public-sign-in { min-width: 44px; }
+.homepage .public-site-nav { gap: clamp(var(--space-4), 2.4vw, var(--space-7)); }
+.homepage .public-site-nav > .button {
+  padding-inline: var(--space-5);
+  border: none;
+  border-radius: 100px;
+  background: var(--text);
+  color: var(--page);
+}
+.homepage .hero {
+  position: relative;
+  isolation: isolate;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr);
+  grid-template-rows: auto 1fr;
+  gap: var(--space-5) clamp(var(--space-6), 7vw, 104px);
+  padding: var(--space-8) clamp(var(--space-5), 4vw, var(--space-8)) var(--space-8);
+}
+.homepage #main-content { overflow: clip; }
+.homepage .hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(50% - 50vw);
+  background:
+    radial-gradient(ellipse 53% 71% at 78% 65%, color-mix(in srgb, var(--violet) 16%, transparent), transparent 94%),
+    linear-gradient(transparent 20%, color-mix(in srgb, var(--violet-wash) 52%, transparent));
+  pointer-events: none;
+}
+.homepage .hero-copy { padding-top: var(--space-2); }
+.homepage .hero h1 {
+  font-size: clamp(2.25rem, 4.65vw, 3.75rem);
+  margin: 0 0 var(--space-6);
+  text-wrap: balance;
+  line-height: 1.06;
+}
+.homepage .hero h1 em { color: var(--violet-text); }
+.hero-underline { position: relative; isolation: isolate; }
+.hero-underline svg { position: absolute; z-index: -1; bottom: -.11em; left: -.015em; width: 101%; height: .29em; fill: var(--illustration-gold); transform: rotate(-1deg); }
+.homepage .hero-copy > p:first-of-type { font-size: var(--type-voice); line-height: 1.55; max-width: 41ch; margin: 0; text-wrap: pretty; }
+.homepage .hero-actions { flex-direction: row; gap: var(--space-3); margin-top: var(--space-6); align-items: center; }
+.homepage .hero-actions .button {
+  min-height: 56px;
+  width: auto;
+  gap: var(--space-3);
+  padding-inline: var(--space-5);
+  border-radius: 100px;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--violet) 20%, transparent);
+}
+.homepage .hero-actions .button svg { fill: currentColor; }
+.homepage .hero-waitlist { gap: var(--space-2); text-decoration: none; }
+.homepage .hero-waitlist svg { transform: rotate(45deg); stroke-width: 2.2; }
+.homepage .hero-copy .hero-note { margin: var(--space-1) 0 0; color: var(--text-2); }
+.homepage .hero-note a { gap: var(--space-1); font-weight: 500; text-decoration: none; }
+.homepage .hero-note svg { width: 16px; height: 16px; }
+.homepage .hero-copy .hero-vocabulary { padding-top: var(--space-4); border-top: 1px solid var(--line); margin: var(--space-2) 0 0; color: var(--text-2); line-height: 1.55; font-size: var(--type-support); }
+.homepage .hero-vocabulary strong { color: var(--text); font-weight: 600; }
+.homepage .hero .mixes-for { flex-direction: column; align-items: start; gap: var(--space-1); }
+.homepage .hero .mixes-for-label { font-weight: 600; color: var(--text); }
+.homepage .hero .mixes-for ul { gap: 0 var(--space-4); }
+.homepage .hero .mixes-for a { padding: 0; border: none; border-radius: 0; background: none; color: var(--text-2); font-weight: 500; }
+.homepage .hero .mixes-for a[aria-current] { color: var(--violet-ink); text-decoration: underline; text-underline-offset: 6px; }
+.homepage .public-workflow { border: 0; padding-block: var(--space-8); }
+.homepage .public-workflow .section-heading { text-align: center; margin: 0 auto var(--space-7); max-width: none; }
+.homepage .public-workflow .section-heading h2 { margin: var(--space-2) auto; max-width: none; }
+.homepage .public-workflow .workflow-intro { margin: 0 auto; color: var(--violet-text); text-transform: uppercase; font-size: var(--type-meta); font-weight: 700; letter-spacing: .12em; }
+.homepage .relationship-steps { margin-bottom: var(--space-7); }
+.homepage .relationship-steps h3 { font-size: var(--type-heading); letter-spacing: -.02em; }
+@media (hover: hover) and (pointer: fine) {
+  .homepage .public-site-nav > .button:hover { background: var(--violet); color: var(--on-violet); }
+  .homepage .hero .mixes-for a:hover, .homepage .hero-waitlist:hover, .homepage .hero-note a:hover { text-decoration: underline; text-underline-offset: 4px; color: var(--violet-ink); }
+}
+@media (1000px < width < 1370px) {
+  .homepage .hero { padding-right: 7.5vw; }
+}
+@media (width <= 1000px) {
+  .homepage .hero { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; padding: var(--space-5) var(--space-5) var(--space-7); }
+  .homepage .hero-copy, .homepage .hero .mixes-for { justify-self: center; width: 100%; max-width: 520px; }
+  .homepage .hero h1 { font-size: clamp(2.25rem, min(9.6vw, max(2.75rem, 4.65vw)), 3.75rem); }
+  .homepage .hero h1 br { display: none; }
+  .homepage .hero::before { background: linear-gradient(transparent, var(--violet-wash)); }
+}
+@media (width <= 600px) {
+  .homepage > .public-header { padding: var(--space-3) var(--space-4); }
+  .homepage .public-header .logo { font-size: var(--type-body); }
+  .homepage .hero { padding: var(--space-4) var(--space-4) var(--space-6); gap: var(--space-4); }
+  /* Keep the demo close to the taller trailer. The links wrap below the label when space is tight. */
+  .homepage .hero:has(.follow-up-story) { padding-bottom: var(--space-3); row-gap: var(--space-3); }
+  .homepage .hero .follow-up-story + .mixes-for { flex-direction: row; align-items: baseline; column-gap: var(--space-3); }
+  .homepage .hero .follow-up-story + .mixes-for ul { flex: 1 1 18em; }
+  .homepage .hero-copy { padding-top: 0; }
+  .homepage .hero h1 { margin-bottom: var(--space-5); }
+  .homepage .hero-copy > p:first-of-type { font-size: var(--type-body); }
+  .homepage .hero-actions { gap: var(--space-2); margin-top: var(--space-4); }
+  .homepage .hero-actions .button { min-height: 48px; gap: var(--space-2); padding-inline: var(--space-4); }
+  .homepage .hero-actions a { font-size: var(--type-support); }
+  .homepage .hero-waitlist { padding-inline: var(--space-1); }
+  .homepage .hero-copy .hero-vocabulary { border: none; margin-top: var(--space-1); padding: 0 var(--space-7) 0 0; }
+}
+@media (width < 370px) {
+  .homepage .public-header .logo { font-size: var(--type-support); }
+  .homepage .hero-actions .button { padding-inline: var(--space-3); }
+  .homepage .hero-waitlist { gap: var(--space-1); }
+}

@@ -65,13 +65,20 @@ test("all Mixes for pages share the homepage composition and keep the selected s
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/");
-  const composition = await page.locator("#main-content > section").evaluateAll(sections => sections.map(section => section.className));
+  // Only the homepage places an interactive workspace directly after the trailer.
+  // Profession pages keep the interactive demo inside the hero.
+  const [hero, workspace, ...rest] = await page.locator("#main-content > section").evaluateAll(sections => sections.map(section => section.className));
+  expect(workspace).toBe("practice-workspace");
+  await expect(page.locator(".hero > .follow-up-story")).toBeVisible();
+  await expect(page.locator(".practice-workspace > #sample")).toBeVisible();
+  const composition = [hero, ...rest];
   expect(composition).toHaveLength(5);
   const bands = await page.locator(".hero, .public-definition, #waitlist").evaluateAll(sections => sections.map(section => getComputedStyle(section).backgroundColor));
   for (const persona of PERSONAS) {
     await page.getByRole("navigation", { name: "Mixes for", exact: true }).getByRole("link", { name: persona.navLabel, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/for/${persona.slug}$`));
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(persona.headline);
+    await expect(page.locator(".hero > #sample")).toBeVisible();
     expect(await page.locator("#main-content > section").evaluateAll(sections => sections.map(section => section.className))).toEqual(composition);
     expect(await page.locator(".hero, .public-definition, #waitlist").evaluateAll(sections => sections.map(section => getComputedStyle(section).backgroundColor))).toEqual(bands);
     await expect(page.locator(".public-definition")).toContainText(persona.boundary);

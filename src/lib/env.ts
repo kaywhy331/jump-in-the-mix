@@ -105,9 +105,7 @@ export const env = {
   iphoneContactsShortcutUrl: iphoneContactsShortcutUrl(process.env.IPHONE_CONTACTS_SHORTCUT_URL),
   pilotMode: enabled(process.env.PILOT_MODE),
   privateTestMode: privateTestEnabled(),
-  demoMode: enabled(process.env.DEMO_MODE),
-  demoEmail: process.env.DEMO_USER_EMAIL ?? "",
-  demoPassword: process.env.DEMO_USER_PASSWORD ?? ""
+  demoMode: enabled(process.env.DEMO_MODE)
 };
 
 export function productionConfigurationIssues(source: NodeJS.ProcessEnv = process.env): string[] {

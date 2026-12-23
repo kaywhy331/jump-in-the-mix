@@ -13,8 +13,8 @@ vi.mock("@/lib/request-context", () => ({ getRequestMetadata: async () => ({ ipA
 vi.mock("@/lib/referral-access", () => ({ AccessInviteError: class AccessInviteError extends Error {}, validAccessToken: () => false }));
 vi.mock("@/lib/transactional-email", () => ({ transactionalEmailConfigured: () => true, withEmailAttempts: (_attempts: number, send: () => Promise<unknown>) => send() }));
 vi.mock("@/lib/access-lock", () => ({ lockAccess: vi.fn() }));
-import { changePasswordAction, demoLoginAction, revokeSessionAction } from "../src/lib/auth-actions";
-import { verifiedErrorMessage, viewerErrorMessage } from "../src/lib/form-errors";
+import { changePasswordAction, revokeSessionAction } from "../src/lib/auth-actions";
+import { viewerErrorMessage } from "../src/lib/form-errors";
 
 const owner = { id: "user-owner", email: "owner@example.test", name: "Owner", passwordHash: null };
 const session = { id: "session-current", authUser: { id: "user-owner" } };
@@ -45,10 +45,5 @@ describe("errors on /account are signed for the person who caused them", () => {
     mocks.consume.mockResolvedValue({ allowed: false, remaining: 0, retryAfterSeconds: 1800 });
     const limited = await redirectOf(changePasswordAction(form({ password: "x", confirmPassword: "x" })));
     expect(viewerErrorMessage(params(limited), session)).toMatch(/^Too many attempts\. Try again in about /);
-  });
-
-  it("signs the demo sign-in refusal for the public sign-in page", async () => {
-    const location = await redirectOf(demoLoginAction());
-    expect(verifiedErrorMessage(params(location))).toBe("The demo workspace is disabled in this environment.");
   });
 });

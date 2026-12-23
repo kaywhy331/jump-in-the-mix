@@ -8,7 +8,7 @@ import { redirect } from "next/navigation";
 import { AuthCard } from "@/components/AuthCard";
 import { Notice } from "@/components/Notice";
 import { SocialSignInOptions } from "@/components/SocialSignInOptions";
-import { demoLoginAction, loginFormAction, requestMagicLinkFormAction } from "@/lib/auth-actions";
+import { loginFormAction, requestMagicLinkFormAction } from "@/lib/auth-actions";
 import { AUTH_EMAILS_PER_RECIPIENT_PER_DAY } from "@/lib/email-budget";
 import { env } from "@/lib/env";
 import { verifiedErrorMessage } from "@/lib/form-errors";
@@ -53,22 +53,15 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         {error && <Notice type="error">{error}</Notice>}
         {env.demoMode && (
           <>
-            <form action={demoLoginAction}>
-              <button className="button primary full-width" type="submit">Open the guided demo</button>
-            </form>
-            <div className="auth-divider"><span>or sign in manually</span></div>
-            <div className="demo-credentials">
-              <strong>Local demo credentials</strong>
-              <code>{env.demoEmail}</code>
-              <code>{env.demoPassword}</code>
-            </div>
+            <Link href="/demo" className="button primary full-width">View demo account</Link>
+            <div className="auth-divider"><span>or sign in to your account</span></div>
           </>
         )}
         <SocialSignInOptions returnTo={params.next} google={googleSignInConfigured()} apple={appleSignInConfigured()} note={env.pilotMode ? undefined : "Google and Apple sign-in are for existing accounts. To create an account, open the invitation link someone shared with you."} />
         <ActionForm action={loginFormAction} className="form-stack">
           <input type="hidden" name="next" value={params.next ?? ""} />
-          <div className="field"><label htmlFor="email">Email</label><input id="email" name="email" type="email" autoComplete="email" inputMode="email" required defaultValue={env.demoMode ? env.demoEmail : ""} /></div>
-          <div className="field"><label htmlFor="password">Password</label><PasswordInput id="password" name="password"  autoComplete="current-password" required defaultValue={env.demoMode ? env.demoPassword : ""} /></div>
+          <div className="field"><label htmlFor="email">Email</label><input id="email" name="email" type="email" autoComplete="email" inputMode="email" required /></div>
+          <div className="field"><label htmlFor="password">Password</label><PasswordInput id="password" name="password" autoComplete="current-password" required /></div>
           <div className="auth-inline-actions"><Link href="/forgot-password">Forgot password?</Link></div>
           <FormSubmitButton label="Sign in" pendingLabel="Please wait…" />
         </ActionForm>

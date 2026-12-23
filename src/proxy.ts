@@ -156,6 +156,11 @@ export async function proxy(request: NextRequest) {
     return applySecurityHeaders(response, nonce);
   }
 
+  // Old guided-demo bookmarks must never open the signed-in visitor’s real Today list.
+  if (SAFE_METHODS.has(request.method) && request.nextUrl.pathname === "/jumps" && request.nextUrl.searchParams.get("demo") === "1") {
+    return applySecurityHeaders(NextResponse.redirect(new URL("/demo", request.url)), nonce);
+  }
+
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-jitm-request-id", randomUUID());
   requestHeaders.set("x-jitm-support-path", request.nextUrl.pathname);

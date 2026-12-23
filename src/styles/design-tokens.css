@@ -24,6 +24,17 @@
   --toast: #1A1830;
   --toast-text: #FFFFFF;
   --on-violet: #FFFFFF;
+  /* Illustration inks stay the same on light and dark paper. */
+  --illustration-ink: #211C43;
+  --illustration-gold: #FFCF57;
+  --illustration-peach: #FFB68F;
+  --illustration-lilac: #C7BEFF;
+  --illustration-mint: #8EE0CD;
+  --illustration-umber: #B96D48;
+  --illustration-caramel: #DF9263;
+  --illustration-copper: #AE4B30;
+  --illustration-phone: #0D0D10;
+  --illustration-message: #0968D8;
   /* Contrasting band (homepage waitlist): the dark palette on the light page, per Landing.html; dark mode uses its own surface, per DarkLanding.html. */
   --band: #1A1830;
   --band-text: #EEEDF6;

@@ -11,7 +11,7 @@ vi.mock("@/lib/env", () => ({ env: { authRateLimitSecret: "invitation-pages-test
 vi.mock("@/lib/prisma", () => ({ prisma: { referralAccessInvite: { findFirst: mocks.invite } } }));
 vi.mock("@/lib/auth", () => ({ getCurrentSession: async () => null }));
 vi.mock("@/lib/account-home", () => ({ accountHome: async (_userId: string, path: string) => path }));
-vi.mock("@/lib/auth-actions", () => ({ demoLoginAction: vi.fn(), loginFormAction: vi.fn(), requestMagicLinkFormAction: vi.fn(), registerFormAction: vi.fn(), resendVerificationFormAction: vi.fn(), changeUnverifiedEmailFormAction: vi.fn() }));
+vi.mock("@/lib/auth-actions", () => ({ loginFormAction: vi.fn(), requestMagicLinkFormAction: vi.fn(), registerFormAction: vi.fn(), resendVerificationFormAction: vi.fn(), changeUnverifiedEmailFormAction: vi.fn() }));
 vi.mock("@/lib/pilot-registration", () => ({ pilotRegistrationOpen: async () => true }));
 // Dummy provider configuration: production has none today, so the buttons appear only when both are set.
 vi.mock("@/lib/social-auth", () => ({ googleSignInConfigured: mocks.google, appleSignInConfigured: mocks.apple }));
@@ -22,6 +22,7 @@ vi.mock("@/components/Logo", () => ({ Logo: () => null }));
 vi.mock("@/components/PublicTrustLinks", () => ({ PublicTrustLinks: () => null }));
 import RegisterPage from "../src/app/register/page";
 import LoginPage from "../src/app/login/page";
+import { env } from "../src/lib/env";
 import VerifyEmailPendingPage from "../src/app/verify-email/pending/page";
 
 const INVITE = "v".repeat(43);
@@ -68,6 +69,18 @@ describe("an invitation offers the configured providers", () => {
     mocks.invite.mockResolvedValue({ id: "invite", recipientEmail: "invited@example.test", recipientPhone: null, marketingScenario: null, marketingScenarioVersion: null });
     mocks.policy.mockResolvedValue({ redemptionPaused: true, collectionPaused: false });
     expect(await register()).not.toContain("/api/auth/oauth/");
+  });
+
+  it("links to a read-only demo without exposing or prefilling a workspace login", async () => {
+    const originalMode = env.demoMode;
+    env.demoMode = true;
+    try {
+      const page = await html(LoginPage({ searchParams: Promise.resolve({}) }));
+      expect(page).toContain('href="/demo"');
+      expect(page).not.toMatch(/Local demo credentials|Open the guided demo|name="(?:email|password)"[^>]+value="[^"]+"/);
+    } finally {
+      env.demoMode = originalMode;
+    }
   });
 
   it("says on sign-in that Google and Apple are for existing accounts, and states the daily sign-in link limit", async () => {

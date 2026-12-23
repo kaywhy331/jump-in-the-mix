@@ -155,8 +155,6 @@ img, svg { max-width: 100%; }
 .auth-footer a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
 /* The card's one main action is a full-width row, wherever the page puts it. */
 .auth-card :is(.button, .text-button):is(.auth-card > *, form > *) { width: 100%; min-height: 48px; }
-.demo-credentials { margin: 18px 0; padding: 14px; background: var(--brand-soft); border: 1px solid var(--line); border-radius: var(--radius-control); font-size: var(--type-support); }
-.demo-credentials code { display: block; color: var(--ink); margin-top: 4px; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
 .form-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .field { display: grid; gap: var(--space-2); min-width: 0; }

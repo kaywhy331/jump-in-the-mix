@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { DEMO_BEATS, demoSituations } from "../src/lib/demo-workspace";
+import { DEMO_BEATS, demoDrafts, demoSituations } from "../src/lib/demo-workspace";
 import { MARKETING_SCENARIOS } from "../src/lib/marketing-scenarios";
 
 type NativeClick = { href: string; prevented: boolean };
@@ -36,6 +36,163 @@ async function handOff(page: Page, channel: string, action: string) {
 const linkFormats = (testInfo: { project: { name: string } }) => test.skip(testInfo.project.name === "desktop-chromium", "This computer shows a scan code; link formats are checked on the phone profile and the Mac test.");
 const nativeClicks = (page: Page) => page.evaluate(() => (window as unknown as { __demoNative: NativeClick[] }).__demoNative);
 
+test("a busy Monday leads to John’s draft without losing anyone’s edits", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const story = page.getByRole("region", { name: "Meet Alex, a fictional story" });
+  const demo = page.locator("#sample");
+  await expect(demo).toHaveAttribute("aria-busy", "false");
+  await expect(story.getByRole("button", { name: "Pause story" })).toHaveCount(0);
+  await expect(story.getByRole("heading", { name: "Meet Alex." })).toBeVisible();
+  const john = demo.getByRole("textbox", { name: "Message to John Rivera" });
+  await john.fill("Hey John! Can we go over the kitchen quote?");
+  await page.getByRole("button", { name: /Sam Taylor/ }).click();
+  const sam = demo.getByRole("textbox", { name: "Message to Sam Taylor" });
+  await sam.fill("How was the move?");
+  const next = story.getByRole("button", { name: "Next scene" });
+  await next.click();
+  await expect(story.locator('[data-shot="promise"]').getByText(/I’ll send it tonight/)).toBeVisible();
+  await next.click();
+  await expect(story.getByText("Two days later (Wednesday, 9:10 AM)", { exact: true })).toBeVisible();
+  await expect(story.getByText(/went with someone else/)).toBeVisible();
+  await next.click();
+  await expect(story.getByText(/went with someone else/)).toBeHidden();
+  await expect(story.locator('[data-pose="missed"]')).toBeVisible();
+  await next.click();
+  await expect(story.getByText(/Hey Alex, I didn’t hear from you yesterday. Are you still available to do my shelves\?/)).toBeVisible();
+  await expect(story.getByText(/Sorry, I forgot to check in. Yes, I can still do the shelves/)).toBeVisible();
+  const samPortrait = await story.locator('[data-shot="timing"] .story-recipient .mix-preview-portrait').innerHTML();
+  expect(await demo.locator(".mix-preview-person .mix-preview-portrait").innerHTML()).toBe(samPortrait);
+  await next.click();
+  await expect(story.locator(".story-alert")).toHaveCount(8);
+  await next.click();
+  await expect(story.getByRole("heading", { name: "Time to jump in the mix." })).toBeVisible();
+  await next.click();
+  await expect(story.getByRole("group", { name: "Alex’s Messages" })).toBeVisible();
+  await expect(story.getByText(/Let’s get started tomorrow/)).toBeVisible();
+  await next.click();
+  await expect(story.getByRole("group", { name: "Alex’s Mail" })).toBeVisible();
+  expect(await story.locator(".story-answer .mix-preview-portrait").innerHTML()).toBe(samPortrait);
+  await expect(story.locator(".story-answer")).toContainText("Can you come Friday?");
+  await expect(story.locator(".story-confirm strong")).toContainText("Alex");
+  await expect(story.locator(".story-confirm p")).toHaveText("Friday sounds good.");
+  await next.click();
+  await expect(story.getByRole("link", { name: "View Alex’s demo" })).toHaveAttribute("href", "/demo");
+  await story.getByRole("button", { name: "Replay story" }).click();
+  await expect(story.getByRole("heading", { name: "Meet Alex." })).toBeVisible();
+  await story.getByRole("link", { name: "Try a draft" }).click();
+  await expect(john).toBeFocused();
+  await expect(john).toHaveValue("Hey John! Can we go over the kitchen quote?");
+  await page.getByRole("button", { name: /Sam Taylor/ }).click();
+  await expect(sam).toHaveValue("How was the move?");
+  await page.reload();
+  await expect(john).not.toHaveValue("Hey John! Can we go over the kitchen quote?");
+});
+
+test("story playback pauses and finishes on a user-controlled demo link", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const story = page.getByRole("region", { name: "Meet Alex, a fictional story" });
+  await story.scrollIntoViewIfNeeded();
+  await expect(story).toHaveAttribute("data-playing", "true");
+  await story.getByRole("button", { name: "Pause story" }).click();
+  await expect(story.locator(".story-progress i")).toHaveCSS("animation-play-state", "paused");
+  await expect(story.locator(".alex-forearm")).toHaveCSS("animation-play-state", "paused");
+  await story.getByRole("button", { name: "Resume story" }).click();
+  const count = await story.locator(".story-progress > span").count();
+  const shot = story.locator('.story-scene[aria-hidden="false"]');
+  // Seek only the current shot. Leave the story clock independent so we can
+  // verify transitions without relying on real-time sleeps in CI.
+  const seek = (ms: number) => shot.evaluate((node, time) => {
+    for (const animation of node.getAnimations({ subtree: true })) {
+      animation.pause();
+      animation.currentTime = time;
+    }
+  }, ms);
+  const promiseY = () => shot.getByText(/I’ll send it tonight/).evaluate(el => el.getBoundingClientRect().top);
+  let mondayY = 0;
+  let phone;
+  for (let i = 1; i < count; i++) {
+    await story.locator(".story-progress i").evaluate(node => node.getAnimations()[0].finish());
+    await expect(story).toHaveAttribute("data-scene", String(i));
+    if ([1, 2, 4, 7, 8].includes(i)) {
+      await seek(1200);
+      const box = await shot.locator(".story-phone").boundingBox();
+      if (i === 1) {
+        expect(box).not.toBeNull();
+        expect(box!.height / box!.width).toBeCloseTo(2, 1);
+        phone = box;
+      } else expect(box).toEqual(phone);
+      if (i !== 8) await expect(shot.locator(".story-idle")).toHaveText("Message");
+      await expect(shot.locator(".story-status svg")).toBeVisible();
+      await expect(shot.locator(".story-home-bar")).toBeVisible();
+    }
+    if (i === 1) {
+      await seek(9700);
+      mondayY = await promiseY();
+    }
+    if (i === 2) {
+      await seek(0);
+      expect(Math.abs(await promiseY() - mondayY)).toBeLessThan(1);
+      await seek(1200);
+      const afterDate = await promiseY();
+      expect(afterDate).toBeLessThan(mondayY - 10);
+      await seek(3000);
+      expect(await promiseY()).toBeLessThan(afterDate - 30);
+    }
+    if (i === 4) {
+      const apology = shot.getByText(/I forgot to check in/);
+      await seek(10000);
+      await expect(shot.getByText(/I didn’t hear from you yesterday/)).toBeVisible();
+      await expect(apology).toBeHidden();
+      await seek(13000);
+      await expect(apology).toBeVisible();
+    }
+    if (i === 5) {
+      const arrivals = await story.locator(".story-alert").evaluateAll(elements =>
+        elements.map(node => node.getAnimations()[0].effect!.getTiming().delay as number));
+      for (let t = 2; t < arrivals.length; t++) {
+        expect(arrivals[t] - arrivals[t-1]).toBeLessThan(arrivals[t-1] - arrivals[t-2]);
+      }
+      await seek(5800);
+      await expect(shot.locator(".story-reveal img")).toHaveCSS("opacity", "0");
+      await seek(7300);
+      await expect(shot.locator(".story-reveal img")).toHaveCSS("opacity", "1");
+    }
+    if (i === 7 || i === 8) {
+      await seek(3500);
+      await expect(shot.getByText(i === 7 ? "Open text" : "Open email")).toBeVisible();
+      await seek(5900);
+      await expect(shot.locator(".story-send")).toBeVisible();
+      const receipt = shot.getByText(i === 7 ? "Delivered" : "Message Sent", { exact: true });
+      await expect(receipt).toBeHidden();
+      await seek(7800);
+      await expect(shot.locator(".story-send")).toBeHidden();
+      await expect(receipt).toBeVisible();
+      if (i === 7) {
+        const thanks = shot.getByText(/Let’s get started tomorrow/);
+        await expect(thanks).toBeHidden();
+        await seek(9700);
+        await expect(thanks).toBeVisible();
+      } else {
+        await expect(shot.locator(".story-inbox").getByText("Inbox")).toBeVisible();
+        await expect(shot.locator(".story-unread")).toBeHidden();
+        await seek(10000);
+        await expect(receipt).toBeHidden();
+        await expect(shot.locator(".story-unread")).toBeVisible();
+        await seek(12200);
+        await expect(shot.locator(".story-answer")).toBeVisible();
+        await expect(shot.locator(".story-confirm")).toBeHidden();
+        await seek(14700);
+        await expect(shot.getByText("Friday sounds good.")).toBeVisible();
+      }
+    }
+  }
+  await expect(story.getByRole("link", { name: "View Alex’s demo" })).toHaveAttribute("href", "/demo");
+  await expect(story).toHaveAttribute("data-playing", "false");
+  await expect(page).toHaveURL(/\/$/);
+});
+
 test("Today demo hands off straight to the native app, then asks for the outcome; Not sent and Undo", async ({ page }, testInfo) => {
   const mutations: string[] = [];
   const errors: string[] = [];
@@ -43,33 +200,33 @@ test("Today demo hands off straight to the native app, then asks for the outcome
   page.on("pageerror", error => errors.push(error.message));
   await guardNativeLinks(page);
   await page.goto("/");
-  await page.getByRole("link", { name: "Try the demo", exact: true }).click();
+  await page.getByRole("link", { name: "Try a draft", exact: true }).click();
   const demo = page.locator("#sample");
-  const message = demo.getByRole("textbox", { name: "Message to Alex Morgan" });
+  const message = demo.getByRole("textbox", { name: "Message to John Rivera" });
   await expect(message).toBeFocused();
   const schedule = demo.getByRole("list", { name: "Mix schedule" });
   await expect(schedule.getByRole("button")).toHaveText(["TextToday", "EmailTomorrow", "CallIn 1 week"]);
   await message.fill(" ");
   await expect(demo.getByRole("button", { name: "Open text" })).toBeDisabled();
-  await message.fill("Hi Alex, would next week work for a quick check-in?");
+  await message.fill("Hi John, would next week work for a quick check-in?");
   await page.keyboard.press("Tab");
   // On a phone the action is the native link itself: no in-page preview step or extra buttons.
   const desktop = testInfo.project.name === "desktop-chromium";
   await expect(demo.getByRole(desktop ? "button" : "link", { name: "Open text" })).toBeFocused();
   await page.keyboard.press("Enter");
   if (desktop) await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
-  await expect(demo.getByRole("heading", { name: "How did the text with Alex go?" })).toBeFocused();
+  await expect(demo.getByRole("heading", { name: "How did the text with John go?" })).toBeFocused();
   await expect(demo.locator("[data-demo-preview]")).toHaveCount(0);
   await expect(schedule).not.toContainText("Done in demo");
   await demo.getByRole("button", { name: "Not sent", exact: true }).click();
-  await expect(message).toHaveValue("Hi Alex, would next week work for a quick check-in?");
+  await expect(message).toHaveValue("Hi John, would next week work for a quick check-in?");
   await handOff(page, "text", "Open text");
   await demo.getByRole("button", { name: "Sent", exact: true }).click();
   await expect(demo.getByRole("status")).toContainText("Nothing was sent");
   await expect(demo.getByText("Today’s Beat done", { exact: true })).toBeVisible();
   await demo.getByRole("button", { name: "Undo recorded outcome" }).click();
   await expect(schedule).not.toContainText("Done in demo");
-  await expect(message).toHaveValue("Hi Alex, would next week work for a quick check-in?");
+  await expect(message).toHaveValue("Hi John, would next week work for a quick check-in?");
   for (const beat of DEMO_BEATS) {
     await demo.locator(`[data-demo-beat="${beat.channel}"]`).click();
     await handOff(page, beat.channel, beat.action);
@@ -83,6 +240,79 @@ test("Today demo hands off straight to the native app, then asks for the outcome
 });
 
 const MARKER = "[DEMO — preview]";
+test("one quote Mix shows the same template and a filled draft for each client", async ({ page }) => {
+  await page.goto("/");
+  const demo = page.locator("#sample");
+  const contacts = page.getByRole("group", { name: "Fictional contacts" });
+  const template = demo.locator(".mix-preview-template:visible");
+  const sources = new Map<string, string>();
+  for (const client of demoSituations()) {
+    await contacts.getByRole("button", { name: new RegExp(client.person) }).click();
+    const drafts = demoDrafts(client);
+    for (const [index, beat] of DEMO_BEATS.entries()) {
+      await demo.locator(`[data-demo-beat="${beat.channel}"]`).click();
+      await expect(template).toContainText("Quote follow-up Mix");
+      await expect(template).toContainText(`${beat.label} template`);
+      if (beat.channel !== "text") await template.locator("summary").press("Enter");
+      await expect(template.getByText("First Name", { exact: true })).toBeVisible();
+      if (!sources.has(beat.channel)) sources.set(beat.channel, await template.innerText());
+      expect(await template.innerText()).toBe(sources.get(beat.channel));
+      await expect(demo.getByRole("textbox", { name: new RegExp(client.person) })).toHaveValue(drafts[index].message);
+      if (beat.channel === "email") {
+        await expect(demo.getByRole("textbox", { name: "Subject" })).toHaveValue(drafts[index].subject);
+        const link = new URL((await demo.locator('[data-demo-native="email"]').getAttribute("href"))!);
+        expect(link.searchParams.get("body")?.replaceAll("\r", "")).toBe(`${MARKER}\n\n${drafts[index].message}`);
+      }
+    }
+  }
+});
+
+test("the sample conversation previews edits locally and keeps each draft separate", async ({ page }) => {
+  await guardNativeLinks(page, { blockStorage: true });
+  const mutations: string[] = [];
+  page.on("request", request => { if (!["GET", "HEAD"].includes(request.method())) mutations.push(request.url()); });
+  await page.goto("/");
+  const demo = page.locator("#sample");
+  await expect(demo).toHaveAttribute("aria-busy", "false");
+  const draft = demo.getByRole("textbox", { name: "Message to John Rivera" });
+  const preview = demo.getByRole("button", { name: "Preview reply" });
+  const original = await draft.inputValue();
+  await draft.fill("  ");
+  await expect(preview).toBeDisabled();
+  const edit = "Hi John, would you like to see a few tile samples?";
+  await draft.fill(edit);
+  await expect(demo.locator(".mix-preview-template:visible")).toContainText("Did my quote come through?");
+  await expect(demo.locator(".mix-preview-template:visible")).not.toContainText(edit);
+  await preview.press("Enter");
+  await expect(demo.getByRole("heading", { name: "A sample reply from John" })).toBeFocused();
+  await expect(demo.getByRole("paragraph").filter({ hasText: edit })).toHaveText(edit);
+  await expect(demo.getByText(/Let’s get started tomorrow/)).toBeVisible();
+  await expect(demo.getByText(/Nothing was sent/)).toBeVisible();
+  await demo.getByRole("button", { name: "Back to draft" }).click();
+  await expect(draft).toHaveValue(edit);
+  const contacts = page.getByRole("group", { name: "Fictional contacts" });
+  const portraits = new Set<string>();
+  for (const name of ["John Rivera", "Sam Taylor", "Jordan Lee"]) {
+    await expect(demo.getByRole("textbox", { name: `Message to ${name}` })).toBeVisible();
+    const portrait = contacts.getByRole("button", { name: new RegExp(name) }).locator(".mix-preview-portrait");
+    await expect(portrait).toBeVisible();
+    const artwork = await portrait.innerHTML();
+    portraits.add(artwork);
+    expect(await demo.locator(".mix-preview-person .mix-preview-portrait").innerHTML()).toBe(artwork);
+    if (name === "Jordan Lee") await expect(demo.getByRole("textbox")).toHaveValue(/^Hi Jordan, it’s Alex\. Did my quote come through/);
+    await preview.click();
+    if (name === "Jordan Lee") await expect(demo.getByText(/fix the front door on Friday/)).toBeVisible();
+    await demo.getByRole("button", { name: "Next conversation" }).click();
+  }
+  expect(portraits.size).toBe(3);
+  await expect(draft).toHaveValue(edit);
+  await expect(demo.getByRole("list", { name: "Mix schedule" })).not.toContainText("Done in demo");
+  await demo.getByRole("button", { name: "Reset example" }).click();
+  await expect(draft).toHaveValue(original);
+  expect(await nativeClicks(page)).toEqual([]);
+  expect(mutations).toEqual([]);
+});
+
 test("practice distinguishes handoff, QR and waitlist requests on every profession page", async ({ page }) => {
   test.setTimeout(120_000);
   await guardNativeLinks(page, { blockClipboard: true });
@@ -138,9 +368,9 @@ test("each Beat hands the exact edited text to its native link; repeats only req
   await guardNativeLinks(page);
   await page.goto("/");
   const demo = page.locator("#sample");
-  await demo.getByRole("textbox", { name: "Message to Alex Morgan" }).fill("Hi Alex & co, 100% ready?\nSecond line");
+  await demo.getByRole("textbox", { name: "Message to John Rivera" }).fill("Hi John & co, 100% ready?\nSecond line");
   const sms = demo.getByRole("link", { name: "Open text", exact: true });
-  await expect(sms).toHaveAttribute("href", `sms:+12025550142?body=${encodeURIComponent(`${MARKER}\n\nHi Alex & co, 100% ready?\nSecond line`)}`);
+  await expect(sms).toHaveAttribute("href", `sms:+12025550142?body=${encodeURIComponent(`${MARKER}\n\nHi John & co, 100% ready?\nSecond line`)}`);
   const href = await sms.getAttribute("href");
   // Repeat before the outcome prompt: separate awaited clicks can wait through mobile smooth scrolling.
   await sms.dblclick();
@@ -158,9 +388,9 @@ test("email and call links carry the marker, edited subject, CRLF body and numbe
   await page.goto("/");
   let demo = await open(page, "email");
   await demo.getByRole("textbox", { name: "Subject", exact: true }).fill("Plan & more  ?");
-  await demo.getByRole("textbox", { name: "Message to Alex Morgan" }).fill("Line one\nLine two");
+  await demo.getByRole("textbox", { name: "Message to John Rivera" }).fill("Line one\nLine two");
   const mail = demo.locator('a[data-demo-native="email"]');
-  await expect(mail).toHaveAttribute("href", `mailto:alex.morgan@example.invalid?subject=${encodeURIComponent("[DEMO] Plan & more ?")}&body=${encodeURIComponent(`${MARKER}\r\n\r\nLine one\r\nLine two`)}`);
+  await expect(mail).toHaveAttribute("href", `mailto:john.rivera@example.invalid?subject=${encodeURIComponent("[DEMO] Plan & more ?")}&body=${encodeURIComponent(`${MARKER}\r\n\r\nLine one\r\nLine two`)}`);
   await mail.click();
   await demo.getByRole("button", { name: "Not sent", exact: true }).click();
   demo = await open(page, "phone");
@@ -170,18 +400,18 @@ test("email and call links carry the marker, edited subject, CRLF body and numbe
   await expect(demo.getByRole("button")).toContainText(["Connected", "Left voicemail", "No answer", "Did not call"]);
   const hrefs = (await nativeClicks(page)).map(click => click.href);
   expect(hrefs).toHaveLength(2);
-  expect(hrefs[0]).toMatch(/^mailto:alex\.morgan@example\.invalid\?subject=%5BDEMO%5D%20Plan%20%26%20more%20%3F&body=/);
+  expect(hrefs[0]).toMatch(/^mailto:john\.rivera@example\.invalid\?subject=%5BDEMO%5D%20Plan%20%26%20more%20%3F&body=/);
   expect(hrefs[1]).toBe("tel:+12025550142");
 });
 
 test("focus and visibility changes never prove a handoff; edited email Beat survives Not sent, Undo; Reset restores default", async ({ page }) => {
-  const SUBJECT = "Unique subject Q7 for Alex";
+  const SUBJECT = "Unique subject Q7 for John";
   const BODY = "Unique body Z9 line one\nUnique body Z9 line two";
   await guardNativeLinks(page, { blockStorage: true });
   await page.goto("/");
   const demo = await open(page, "email");
   await demo.getByRole("textbox", { name: "Subject", exact: true }).fill(SUBJECT);
-  await demo.getByRole("textbox", { name: "Message to Alex Morgan" }).fill(BODY);
+  await demo.getByRole("textbox", { name: "Message to John Rivera" }).fill(BODY);
   await demo.locator('a[data-demo-native="email"]').click();
   await page.evaluate(() => { window.dispatchEvent(new Event("blur")); document.dispatchEvent(new Event("visibilitychange")); window.dispatchEvent(new Event("focus")); });
   await expect(demo.getByText("Opening an app does not send it.")).toBeVisible();
@@ -189,17 +419,17 @@ test("focus and visibility changes never prove a handoff; edited email Beat surv
   await demo.getByRole("button", { name: "Not sent", exact: true }).click();
   await expect(demo.getByRole("heading", { level: 3 })).toBeFocused();
   await expect(demo.getByRole("textbox", { name: "Subject", exact: true })).toHaveValue(SUBJECT);
-  await expect(demo.getByRole("textbox", { name: "Message to Alex Morgan" })).toHaveValue(BODY);
+  await expect(demo.getByRole("textbox", { name: "Message to John Rivera" })).toHaveValue(BODY);
   await demo.locator('a[data-demo-native="email"]').click();
   await demo.getByRole("button", { name: "Sent", exact: true }).click();
   await demo.getByRole("button", { name: "Undo recorded outcome" }).click();
   await expect(demo.locator('[data-demo-beat="email"]')).toBeVisible();
   await expect(demo.getByRole("textbox", { name: "Subject", exact: true })).toHaveValue(SUBJECT);
-  await expect(demo.getByRole("textbox", { name: "Message to Alex Morgan" })).toHaveValue(BODY);
+  await expect(demo.getByRole("textbox", { name: "Message to John Rivera" })).toHaveValue(BODY);
   expect((await nativeClicks(page)).map(click => click.href.split(":")[0])).toEqual(["mailto", "mailto"]);
   await demo.getByRole("button", { name: "Reset example" }).click();
-  await expect(demo.getByRole("textbox", { name: "Message to Alex Morgan" })).toBeFocused();
-  await expect(demo.getByRole("textbox", { name: "Message to Alex Morgan" })).not.toHaveValue(BODY);
+  await expect(demo.getByRole("textbox", { name: "Message to John Rivera" })).toBeFocused();
+  await expect(demo.getByRole("textbox", { name: "Message to John Rivera" })).not.toHaveValue(BODY);
   await expect(demo.getByRole("textbox", { name: "Subject", exact: true })).toHaveCount(0);
 });
 
@@ -225,11 +455,11 @@ test("situations retain separate drafts, subjects and progress; reset affects on
   await demo.getByRole("textbox").fill("Keep this client wording");
   await demo.locator('[data-demo-beat="email"]').click();
   await demo.getByRole("textbox", { name: "Subject", exact: true }).fill("Keep my subject");
-  await demo.getByRole("textbox", { name: "Message to Alex Morgan" }).fill("Keep my email body");
+  await demo.getByRole("textbox", { name: "Message to John Rivera" }).fill("Keep my email body");
   await demo.getByRole("combobox", { name: "Situation" }).selectOption("personal");
   await demo.getByRole("textbox").fill("Keep this personal wording");
   await demo.getByRole("combobox", { name: "Situation" }).selectOption("client");
-  await expect(demo.getByRole("textbox", { name: "Message to Alex Morgan" })).toHaveValue("Keep my email body");
+  await expect(demo.getByRole("textbox", { name: "Message to John Rivera" })).toHaveValue("Keep my email body");
   await expect(demo.getByRole("textbox", { name: "Subject", exact: true })).toHaveValue("Keep my subject");
   await demo.locator('[data-demo-beat="text"]').click();
   await expect(demo.getByRole("textbox")).toHaveValue("Keep this client wording");
@@ -338,9 +568,9 @@ test("on a computer without a texting app, text and call show a short scan pop-o
     await page.emulateMedia({ colorScheme });
     await page.goto("/");
     const demo = page.locator("#sample");
-    await demo.getByRole("textbox", { name: "Message to Alex Morgan" }).fill("Hi Alex, is Tuesday good?");
+    await demo.getByRole("textbox", { name: "Message to John Rivera" }).fill("Hi John, is Tuesday good?");
     await demo.getByRole("button", { name: "Open text", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Scan to text Alex" });
+    const dialog = page.getByRole("dialog", { name: "Scan to text John" });
     await expect(dialog).toHaveAccessibleDescription("Opens your phone’s messages app with this draft.");
     await expect(dialog.locator('[data-demo-qr="text"] path')).toHaveAttribute("d", /^M/);
     await expect(dialog.locator("a")).toHaveCount(0);
@@ -355,10 +585,10 @@ test("on a computer without a texting app, text and call show a short scan pop-o
     await expect(demo.getByText("Done in demo")).toHaveCount(0);
     await demo.getByRole("button", { name: "Open text", exact: true }).click();
     await dialog.getByRole("button", { name: "Done" }).click();
-    await expect(demo.getByRole("heading", { name: "How did the text with Alex go?" })).toBeFocused();
+    await expect(demo.getByRole("heading", { name: "How did the text with John go?" })).toBeFocused();
     await demo.locator('[data-demo-beat="phone"]').click();
     await demo.getByRole("button", { name: "Call", exact: true }).click();
-    const call = page.getByRole("dialog", { name: "Scan to call Alex" });
+    const call = page.getByRole("dialog", { name: "Scan to call John" });
     await expect(call).toHaveAccessibleDescription("Opens your phone’s calling app, ready to dial.");
     await page.screenshot({ path: `.artifacts/demo-handoff/captures/desktop-${colorScheme}-scan-call.png` });
     await call.getByRole("button", { name: "Close" }).click();
@@ -378,7 +608,7 @@ test("a Mac opens Messages and FaceTime directly, with Apple's message format", 
   await expect(sms).toHaveAttribute("href", /^sms:\+12025550142&body=/);
   await sms.click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(demo.getByRole("heading", { name: "How did the text with Alex go?" })).toBeVisible();
+  await expect(demo.getByRole("heading", { name: "How did the text with John go?" })).toBeVisible();
   await demo.locator('[data-demo-beat="phone"]').click();
   await expect(demo.getByRole("link", { name: "Call", exact: true })).toHaveAttribute("href", "tel:+12025550142");
   await context.close();

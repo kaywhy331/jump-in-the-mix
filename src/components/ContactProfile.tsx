@@ -2,7 +2,7 @@ import { ContactAnchorReveal } from "@/components/ContactAnchorReveal";
 import { recordedStageChanges, sameContactSequence } from "@/lib/contact-profile-view";
 import { NextActionSummary } from "@/components/NextAction";
 import { readNextActions } from "@/lib/next-action-reader";
-import { ClampedText } from "@/components/ClampedText";
+import { ContactDetails, ContactNotes, ContactProfileHeader } from "@/components/ContactDirectory";
 import { ClosesOnSubmit } from "@/components/ClosesOnSubmit";
 import { ContactMixes, type ContactMixesRow } from "@/components/ContactMixes";
 import { getJumpDateOccurrences, logicalDateInTimezone, logicalDateKey, zonedDateTimeToUtc } from "@/lib/jump-schedule";
@@ -208,15 +208,9 @@ export async function ContactProfile({ contactId, query = {}, embedded = false, 
       {query.dncOff && <Notice type="success">Do not contact is off. Follow-ups can be prepared for them again.</Notice>}
       {state.doNotContact && !query.dncOn && <Notice type="info">Do not contact is on.</Notice>}
 
-      <header className="contact-profile-header">
-        <div className="contact-detail-header-actions">
-          <ContactsBackLink className="contact-inline-action" ariaLabel="Back to contacts"><AppIcon name="chevronLeft" />Contacts</ContactsBackLink>
-        </div>
-        <span className="person-initials profile-avatar" aria-hidden="true">{initials}</span>
-        <div className="profile-identity">{heading}
-          <div className="contact-identity-chips"><Sheet key={contact.journey?.version ?? 0} trigger={<button type="button" className="contact-stage-chip" aria-label={`Change stage: ${contact.journey?.stage.name ?? "No stage"}`}>{contact.journey?.stage.name ?? "No stage"}<AppIcon name="chevronDown" /></button>} title={`Stage for ${contact.displayName}`}><ContactJourneyPanel workspaceId={workspace.id} contactId={contact.id} expanded returnToDirectory={embedded} /></Sheet>
-          {mixChip}</div>
-        </div>
+      <ContactProfileHeader initials={initials} heading={heading}
+        back={<ContactsBackLink className="contact-inline-action" ariaLabel="Back to contacts"><AppIcon name="chevronLeft" />Contacts</ContactsBackLink>}
+        chips={<><Sheet key={contact.journey?.version ?? 0} trigger={<button type="button" className="contact-stage-chip" aria-label={`Change stage: ${contact.journey?.stage.name ?? "No stage"}`}>{contact.journey?.stage.name ?? "No stage"}<AppIcon name="chevronDown" /></button>} title={`Stage for ${contact.displayName}`}><ContactJourneyPanel workspaceId={workspace.id} contactId={contact.id} expanded returnToDirectory={embedded} /></Sheet>{mixChip}</>}>
         {/* The profile's ••• menu (D77): the person-level actions that aren't about reaching them. */}
         <div className="contact-profile-menu"><Sheet trigger={<button type="button" className="icon-button" aria-label={`More options for ${contact.displayName}`}><AppIcon name="more" /></button>} title={contact.displayName}>
           <ClosesOnSubmit><div className="contact-tools-links contact-menu-list">
@@ -235,7 +229,7 @@ export async function ContactProfile({ contactId, query = {}, embedded = false, 
           <a className="button" href="#add-note"><AppIcon name="edit" />Note</a>
         </nav>
         {(state.doNotContact || !primaryPhone || !primaryEmail) && <p className="contact-quick-action-hint">{state.doNotContact ? "Do not contact is on, so Text, Email and Call are off." : !primaryPhone && !primaryEmail ? "Add a phone number or email in Details to reach them." : !primaryPhone ? "Add a phone number in Details to text or call." : "Add an email address in Details to email."}</p>}
-      </header>
+      </ContactProfileHeader>
 
       {/* What saving just did, and the one next step it leaves open (JITM-08 §2.51). */}
       {query.created && <ResultCard id="contact-created" title={`${contact.firstName || contact.displayName} is saved`} items={[
@@ -244,11 +238,7 @@ export async function ContactProfile({ contactId, query = {}, embedded = false, 
       ]}>{!nextFollowUp && preparation.state === "ready" && !state.doNotContact && <Link className="button primary" href={planHref}>Plan a follow-up</Link>}</ResultCard>}
 
         {/* Lasting context stays beside the work, with three lines visible before expansion. */}
-        <section className="contact-notes" aria-labelledby="contact-notes-heading">
-          <div className="contact-section-heading"><h2 id="contact-notes-heading">Notes to remember</h2><Link className="contact-inline-action" href={`/contacts/${contact.id}/edit#contact-notes`} aria-label={contact.publicNotes || contact.privateNotes ? "Edit notes to remember" : "Add notes to remember"}><AppIcon name="edit" />{contact.publicNotes || contact.privateNotes ? "Edit" : "Add"}</Link></div>
-          {contact.publicNotes ? <ClampedText className="note-copy" text={contact.publicNotes} what="notes" /> : !contact.privateNotes && <p className="contact-empty-copy">No notes yet.</p>}
-          {contact.privateNotes && <div className="private-note"><strong>Private</strong><ClampedText className="note-copy" text={contact.privateNotes} what="private notes" /></div>}
-        </section>
+        <ContactNotes publicNotes={contact.publicNotes} privateNotes={contact.privateNotes} edit={<Link className="contact-inline-action" href={`/contacts/${contact.id}/edit#contact-notes`} aria-label={contact.publicNotes || contact.privateNotes ? "Edit notes to remember" : "Add notes to remember"}><AppIcon name="edit" />{contact.publicNotes || contact.privateNotes ? "Edit" : "Add"}</Link>} />
 
       {/* Right after saving, the card above already says nothing is planned; anything else waiting still shows here. */}
       {!(query.created && !nextFollowUp && nextActions.state === "ready" && !nextActions.items.length) && <NextActionSummary projection={nextActions} displayPreferences={displayPreferences} restricted={state.doNotContact} retryHref={`/contacts/${contact.id}`} sequenceJumpId={nextFollowUp?.id}>
@@ -297,18 +287,16 @@ export async function ContactProfile({ contactId, query = {}, embedded = false, 
       </details>
       </section>
       <section className="contact-timeline-card" id="contact-history"><ContactTimeline key={contact.id} contactId={contact.id} displayPreferences={displayPreferences} /></section>
-      <aside className="contact-profile-details">
-        <div className="contact-section-heading"><h2>Details</h2><Link className="contact-details-edit contact-inline-action" href={`/contacts/${contact.id}/edit`}><AppIcon name="edit" />Edit</Link></div>
-        <div className="contact-details-rows">
+      <ContactDetails edit={<Link className="contact-details-edit contact-inline-action" href={`/contacts/${contact.id}/edit`}><AppIcon name="edit" />Edit</Link>} rows={<>
           {contact.company && <div className="contact-detail-row"><AppIcon name="business" /><span>{contact.company}</span><small>company</small></div>}
           {contact.phones.map(item => <div className="contact-detail-row" key={item.id}><AppIcon name="phone" />{state.doNotContact ? <span>{phoneDisplay(item.phone, phoneRegion)}</span> : <a href={`tel:${item.phone}`}>{phoneDisplay(item.phone, phoneRegion)}</a>}<small>{item.label || "phone"}</small></div>)}
           {contact.emails.map(item => <div className="contact-detail-row" key={item.id}><AppIcon name="email" />{state.doNotContact ? <span>{item.email}</span> : <a href={`mailto:${item.email}`}>{item.email}</a>}<small>{item.label || "email"}</small></div>)}
           {contact.addresses.map(item => <div className="contact-detail-row" key={item.id}><AppIcon name="mapPin" />{addressText(item) ? <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressText(item))}`} target="_blank" rel="noopener noreferrer">{addressText(item)}</a> : <span>Address incomplete</span>}<small>{item.label || "address"}</small></div>)}
           {importantDates.filter(date => /birthday/i.test(date.type)).slice(0, 1).map(date => <div className="contact-detail-row contact-birthday" key={date.id}><AppIcon name="calendar" /><span>{shortDate(date.date)}</span><small>birthday</small></div>)}
-        </div>
+      </>}>
         <Link className="contact-add-details contact-inline-action" href={`/contacts/${contact.id}/edit`}><AppIcon name="add" />Add company, phone or email</Link>
         {upcoming.length > 0 && <section className="contact-coming-up"><div className="contact-section-heading"><h2>Coming up</h2></div>{upcoming.length ? <ol>{upcoming.map(item => <li key={item.id}><time dateTime={item.date.toISOString()}>{shortDate(item.date)}</time><Link href={item.href}>{item.title}</Link></li>)}</ol> : null}</section>}
-      </aside>
+      </ContactDetails>
     </div>
   );
 }

@@ -14,7 +14,7 @@ test("phone public navigation and two-column directory follow the supplied layou
   const first = (await items.nth(0).boundingBox())!, second = (await items.nth(1).boundingBox())!;
   expect(Math.abs(first.y - second.y)).toBeLessThan(2);
   expect(second.x).toBeGreaterThan(first.x + first.width);
-  const demo = (await page.locator(".hero > .product-demo").boundingBox())!;
+  const demo = (await page.locator(".hero > .follow-up-story").boundingBox())!;
   const situations = (await page.locator(".hero > .mixes-for").boundingBox())!;
   expect(situations.y).toBeGreaterThan(demo.y + demo.height);
   await page.setViewportSize({ width: 320, height: 844 });

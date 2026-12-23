@@ -2,7 +2,6 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { AppIcon } from "@/components/AppIcon";
-import styles from "./ProductDemo.module.css";
 
 type Props = { channel: "text" | "phone"; person: string; phone: string; code: string; onDone: () => void; onClose: () => void };
 
@@ -34,23 +33,23 @@ export function DemoPhoneQr({ channel, person, phone, code, onDone, onClose }: P
   }, []);
   const close = (done: boolean) => { finished.current = done; dialogRef.current?.close(); };
 
-  return <dialog ref={dialogRef} className={`confirm-dialog ${styles.qrDialog}`} aria-labelledby={titleId} aria-describedby={descriptionId}
+  return <dialog ref={dialogRef} className="confirm-dialog mix-preview-qr-dialog" aria-labelledby={titleId} aria-describedby={descriptionId}
     onCancel={event => event.stopPropagation()} onClose={event => { event.stopPropagation(); if (finished.current) onDone(); else onClose(); }}>
-    <div className={styles.qrHeader}>
+    <div className="mix-preview-qr-header">
       <h2 id={titleId}>Scan to {text ? "text" : "call"} {firstName}</h2>
       <button className="icon-button" type="button" onClick={() => close(false)} aria-label="Close"><AppIcon name="close" /></button>
     </div>
-    <p id={descriptionId} className={styles.qrLede}>{text ? "Opens your phone’s messages app with this draft." : "Opens your phone’s calling app, ready to dial."}</p>
-    <div className={styles.phoneFrame} aria-hidden="true">
-      <div className={styles.phoneScreen}>
-        <span className={styles.island} />
-        <span className={styles.phoneApp}><AppIcon name={text ? "message" : "phone"} />{text ? "Messages" : "Phone"}</span>
-        {qr ? <svg className={styles.qr} viewBox={`-2 -2 ${qr.size + 4} ${qr.size + 4}`} shapeRendering="crispEdges" data-demo-qr={channel}><rect x="-2" y="-2" width={qr.size + 4} height={qr.size + 4} fill="#fff" /><path d={qr.path} fill="#000" /></svg>
-          : <span className={styles.qrPending}>{failed ? "No code" : "Drawing the code…"}</span>}
-        <span className={styles.phoneCaption}>{text ? `Text ${firstName}` : `Call ${firstName}`}<small>{phone}</small></span>
+    <p id={descriptionId} className="mix-preview-qr-lede">{text ? "Opens your phone’s messages app with this draft." : "Opens your phone’s calling app, ready to dial."}</p>
+    <div className="mix-preview-phone-frame" aria-hidden="true">
+      <div className="mix-preview-phone-screen">
+        <span className="mix-preview-island" />
+        <span className="mix-preview-phone-app"><AppIcon name={text ? "message" : "phone"} />{text ? "Messages" : "Phone"}</span>
+        {qr ? <svg className="mix-preview-qr" viewBox={`-2 -2 ${qr.size + 4} ${qr.size + 4}`} shapeRendering="crispEdges" data-demo-qr={channel}><rect x="-2" y="-2" width={qr.size + 4} height={qr.size + 4} fill="#fff" /><path d={qr.path} fill="#000" /></svg>
+          : <span className="mix-preview-qr-pending">{failed ? "No code" : "Drawing the code…"}</span>}
+        <span className="mix-preview-phone-caption">{text ? `Text ${firstName}` : `Call ${firstName}`}<small>{phone}</small></span>
       </div>
     </div>
-    {failed && <p className={styles.hint} role="alert">The code could not be drawn. Close this and try again.</p>}
-    <button className={`button primary ${styles.qrDone}`} type="button" autoFocus onClick={() => close(true)}>Done</button>
+    {failed && <p className="mix-preview-hint" role="alert">The code could not be drawn. Close this and try again.</p>}
+    <button className="button primary mix-preview-qr-done" type="button" autoFocus onClick={() => close(true)}>Done</button>
   </dialog>;
 }
