@@ -202,8 +202,8 @@ test("one person's follow-ups due today share one card under Today, led by the e
     "Skip this text for Gwen Group", "Review message for Gwen Group: Text, 1 day overdue", "More options for Gwen Group: Text, 1 day overdue",
     "Review call for Gwen Group: Call at 12:02 AM", "More options for Gwen Group: Call at 12:02 AM"
   ]);
-  // The second row is short: its chevron and its options stay side by side, and neither touches the first row's button.
-  const boxes = await Promise.all([lead.getByRole("button", { name: /^Review message/ }).locator("svg"), also.locator(".jump-open-card svg"), also.getByRole("button", { name: /^More options/ })].map(part => part.boundingBox()));
+  // Measure the row targets themselves. Each review and options button needs its own hit area.
+  const boxes = await Promise.all([lead.getByRole("button", { name: /^Review message/ }), lead.getByRole("button", { name: /^More options/ }), also.getByRole("button", { name: /^Review call/ }), also.getByRole("button", { name: /^More options/ })].map(part => part.boundingBox()));
   const overlap = boxes.some((a, i) => boxes.slice(i + 1).some(b => a!.x < b!.x + b!.width && b!.x < a!.x + a!.width && a!.y < b!.y + b!.height && b!.y < a!.y + a!.height));
   expect(overlap, JSON.stringify(boxes)).toBe(false);
   // Sections count what they show; the header counts every overdue follow-up, Gwen's text included.

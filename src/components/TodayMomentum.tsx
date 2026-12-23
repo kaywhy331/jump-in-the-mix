@@ -223,8 +223,7 @@ export function TodayMomentum() {
     // whose choices are open, so opened choices are brought into view once.
     const restingHeights = new WeakMap<HTMLElement, number>();
     const choicesOpen = new WeakSet<HTMLElement>();
-    // The highest point a scroll may bring a control to: the bottom of the sheet's header while it sticks, or the sheet's
-    // top where the header scrolls with the review, on screens 480px high or less (A11Y-07).
+    // A scrolling header leaves the whole panel available to the active field (A11Y-07).
     const stuckHeader = (sheet: HTMLElement) => {
       const header = sheet.querySelector<HTMLElement>(".sheet-header");
       return header && getComputedStyle(header).position === "sticky" ? header : null;
@@ -268,7 +267,9 @@ export function TodayMomentum() {
       if (choices) choicesOpen.add(bar);
       const resting = restingHeights.get(bar) ?? height;
       const confirmed = confirmations?.getBoundingClientRect().height ?? 0;
-      const flows = header + resting > panel.clientHeight / 2 || panel.clientHeight - header - height - confirmed < (field?.getBoundingClientRect().height ?? 0) + 24;
+      // Count the whole heading for initial fit. Only a sticky heading permanently takes up space while editing.
+      const fixedHeight = resting + (stuckHeader(panel) ? header : 0);
+      const flows = fixedHeight > panel.clientHeight / 2 || panel.clientHeight - header - height - confirmed < (field?.getBoundingClientRect().height ?? 0) + 24;
       const started = flows && !panel.hasAttribute("data-review-bar-flows");
       panel.toggleAttribute("data-review-bar-flows", flows);
       const sheet = panel;

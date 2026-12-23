@@ -155,7 +155,10 @@
     & .review-mode { margin-block: var(--space-3) var(--space-4); }
     & .review-mode button { padding-inline: var(--space-1); }
     & .review-mode button svg { display: none; }
-    & .today-choices { display: grid; padding: 0; gap: 0; background: none; border: 1px solid var(--border); }
+    & .sheet-momentum [data-follow-up-undo] > div { padding: var(--space-2) var(--space-3); gap: var(--space-2); }
+    & .sheet-momentum [data-follow-up-undo] strong { font-size: var(--type-support); }
+    & .sheet-momentum [data-follow-up-undo] .button { padding-inline: var(--space-2); }
+    & .today-choices { display: grid; padding: 0; gap: 0; overflow: hidden; background: none; border: 1px solid var(--border); }
     & .today-choices label { justify-content: start; border: 0; border-radius: 0; padding-inline: var(--space-4); min-height: 50px; }
     & .today-choices label + label { border-top: 1px solid var(--line); }
     & .today-record .review-outcome-fields > .button.primary { width: 100%; min-height: 52px; min-width: 0; }
