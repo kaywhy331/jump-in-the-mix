@@ -13,15 +13,15 @@ import { PublicConversionEvents } from "@/components/PublicConversionEvents";
 import { env } from "@/lib/env";
 import "@/styles/index.css";
 
-// Preload the UI weights that stabilize the first heading and controls.
-// All weights share one family; regular and medium load when used.
+// Keep a connection free for the last render-blocking stylesheet on phones.
+// Preload the heading weight and fetch the other weights when used.
 const uiFont = localFont({ src: [
   { path: "./fonts/instrument-sans.woff2", weight: "400" },
-  { path: "./fonts/instrument-sans-1.woff2", weight: "500" }
+  { path: "./fonts/instrument-sans-1.woff2", weight: "500" },
+  { path: "./fonts/instrument-sans-2.woff2", weight: "600" }
 ], variable: "--font-instrument", display: "swap", preload: false,
 declarations: [{ prop: "font-family", value: "uiFont" }] });
 const uiEmphasisFont = localFont({ src: [
-  { path: "./fonts/instrument-sans-2.woff2", weight: "600" },
   { path: "./fonts/instrument-sans-3.woff2", weight: "700" }
 ], variable: "--font-instrument-emphasis", display: "swap", adjustFontFallback: false,
 declarations: [{ prop: "font-family", value: "uiFont" }] });
