@@ -48,8 +48,7 @@
 @media (max-width: 360px) {
   .demo-controls a > span { display: none; }
 }
-.app-shell[data-demo] button.nav-link { width: 100%; border: 0; background: transparent; font-family: inherit; cursor: pointer; }
-.app-shell[data-demo] .sidebar button.nav-link:is(:hover, .active) { background: var(--violet-wash); }
+:where(.app-shell[data-demo]) button:where(.nav-link) { width: 100%; border: 0; background: transparent; font-family: inherit; cursor: pointer; }
 .app-shell[data-demo] .mobile-nav .app-nav { --phone-nav-slot: calc(100% / 3); grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .app-shell[data-demo] .contact-open { background: none; border: 0; color: inherit; font: inherit; padding: 0; text-align: start; cursor: pointer; }
 .app-shell[data-demo] .contact-select-row { grid-template-columns: minmax(0, 1fr) auto; }
