@@ -84,7 +84,12 @@ test("review an email, move a Beat, skip a call and restore the starting list", 
 });
 
 test("the contact directory and Mix preview use one template across people", async ({ page }) => {
+  await page.clock.install();
   const calls = watchRequests(page);
+  const searchRequests: string[] = [];
+  page.on("request", request => {
+    if (new URL(request.url()).searchParams.has("q")) searchRequests.push(request.url());
+  });
   await page.goto("/demo");
   await navigation(page).getByText("Contacts").click();
   await page.getByRole("searchbox", { name: "Search contacts" }).fill("Sam");
@@ -102,6 +107,10 @@ test("the contact directory and Mix preview use one template across people", asy
   await page.getByLabel("Person for preview").selectOption("");
   await expect(beats.getByText("First Name", { exact: true }).first()).toBeVisible();
   await isolated(page);
+  // Let the shared live search's debounce expire even on a fast local run.
+  await page.clock.runFor(500);
+  expect(searchRequests).toEqual([]);
+  await expect(page).toHaveURL(/\/demo$/);
   expect(calls).toEqual([]);
   await page.getByRole("link", { name: "Exit demo" }).click();
   await expect(page).toHaveURL(/\/$/);
