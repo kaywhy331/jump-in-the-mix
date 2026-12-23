@@ -8,4 +8,6 @@ The proposed layouts in JITM-07 and JITM-09 are for review. The PDFs illustrate 
 - Journey puts progress first. Detailed progress, configuration and reports remain available. Start times for ordinary prepared follow-ups cannot establish how long a customer has occupied a Mix.
 - Calendar uses the account timezone. A Beat with no explicit time, no snooze and no automated delivery appears under Anytime with the actual reminder time available on expansion.
 
+Kevin’s Calendar follow-up on December 23 prioritized time slots for appointments and blocks. He asked to “filter followups vs appointments/blocks,” said “Blocks are more priority” and requested a “roll up with a count” for high volumes. The proposal keeps bookings on the time grid, shows pending follow-ups as daily totals and opens a day’s reminders in pages of 20. The filter applies to Month, Week and Agenda. The event editor still shows reserved time when a filter would hide it.
+
 No changes to the scheduling engine, delivery permissions, demo data or customer messages are part of this proposal.

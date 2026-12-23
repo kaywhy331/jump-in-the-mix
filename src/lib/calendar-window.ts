@@ -31,8 +31,54 @@ export function calendarWindow(date: string, view: CalendarMode) {
   return { start, count, previous: move(-1), next: move(1) };
 }
 
+export const calendarFilters = {
+  all: "All activity",
+  events: "Appointments & blocks",
+  appointments: "Appointments",
+  blocks: "Blocks",
+  followups: "Follow-ups"
+} as const;
+export type CalendarFilter = keyof typeof calendarFilters;
+export function calendarFilter(value?: string): CalendarFilter {
+  return value && Object.hasOwn(calendarFilters, value) ? value as CalendarFilter : "all";
+}
+
+export function followUpLabel(n: number, locale: string) {
+  return n.toLocaleString(locale) + (n === 1 ? " follow-up" : " follow-ups");
+}
+
 export type CalendarItem = {
-  id: string; kind: "event" | "follow-up"; title: string; detail: string;
-  time: string; hour: number | null; endHour?: number;
+  id: string; kind: "appointment" | "block"; title: string; detail: string;
+  time: string; startLabel: string; startMinute: number; endMinute: number;
 };
-export type CalendarDay = { key: string; items: CalendarItem[] };
+export type CalendarDay = { key: string; items: CalendarItem[]; followUps: number };
+export const fullDay = (item: CalendarItem) => item.startMinute === 0 && item.endMinute === 1440;
+
+export function monthPreview(items: CalendarItem[]) {
+  // Reserve space for busy time before filling the remaining places with appointments.
+  return [...items].sort((a,b) => Number(b.kind === "block") - Number(a.kind === "block"))
+    .slice(0,2).sort((a,b) => a.startMinute - b.startMinute);
+}
+
+type Placement = { item: CalendarItem; column: number; columns: number };
+
+/** Share width within each group of colliding appointments. End times are exclusive. */
+export function positionAppointments(items: CalendarItem[]): Placement[] {
+  const placed: Placement[] = [];
+  let ends: number[] = [];
+  let group = 0;
+  const finish = () => {
+    for (let i = group; i < placed.length; i++) placed[i].columns = ends.length;
+    group = placed.length;
+    ends = [];
+  };
+  for (const item of items.filter(item => !fullDay(item)).sort((a,b) => a.startMinute - b.startMinute || b.endMinute - a.endMinute)) {
+    if (ends.every(end => end <= item.startMinute)) finish();
+    const available = ends.findIndex(end => end <= item.startMinute);
+    const column = available === -1 ? ends.length : available;
+    ends[column] = item.endMinute;
+    placed.push({ item, column, columns: 1 });
+  }
+  finish();
+  return placed;
+}

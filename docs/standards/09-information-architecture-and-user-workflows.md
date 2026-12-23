@@ -2,7 +2,7 @@
 id: JITM-09
 title: Information architecture and user workflows
 status: active
-version: 12.0.0
+version: 13.0.0
 owner: Kevin
 last_reviewed: 2026-12-23
 applies_to: [routes, navigation, today, quick-add, contacts, mixes, mega-mixes, marketplace, journey, calendar, onboarding, invitations, waitlist, support, account, public-pages]
@@ -260,7 +260,7 @@ Detailed counts MUST cover the whole account: each person counts once per status
 
 ### Calendar, support, account and staff
 
-**2.62** Calendar (`/calendar`) offers Month, Week and Agenda with a shared selected date. The selected day lists appointments, blocks and pending follow-ups. A follow-up opens its Mix and Beat, with links to Journey and Today. The same record supplies its date after a snooze or reschedule. Manage connections in Calendar settings. [PROPOSED] An intended overlap needs a checkbox, and saving MUST NOT send an invitation. Other calendars connect only by iCalendar import, subscription and export. A missing-visit repair keeps the person and work through Calendar and back. Download calendar is in Calendar connections and sharing. [OWNER 2026-12-13 D132] [SOURCE docs/CUSTOMER_JOURNEY_AND_CONNECTIONS.md:21,27-30] [SOURCE docs/CONTRACTOR_UX_IMPLEMENTATION_2026-09-22.md:13]
+**2.62** Calendar (`/calendar`) offers Month, Week and Agenda with a shared selected date. Show appointments and blocks before the daily count of pending follow-ups. Owners can filter out follow-ups or view only follow-ups. [OWNER 2026-12-23 docs/PLANNING_VIEWS_2026-12-23.md] Also offer appointments alone or blocks alone, including imported busy time with blocks. Remember the filter for that account on this browser. Opening a count lists 20 at a time. Direct links to reminders open the matching page even after a filter was saved. A follow-up opens its Mix and Beat, with links to Journey and Today. The same record supplies its date after a snooze or reschedule. Manage connections in Calendar settings. [PROPOSED] An intended overlap needs a checkbox, and saving MUST NOT send an invitation. Other calendars connect only by iCalendar import, subscription and export. A missing-visit repair keeps the person and work through Calendar and back. Download calendar is in Calendar connections and sharing. [OWNER 2026-12-13 D132] [SOURCE docs/CUSTOMER_JOURNEY_AND_CONNECTIONS.md:21,27-30] [SOURCE docs/CONTRACTOR_UX_IMPLEMENTATION_2026-09-22.md:13]
 
 **2.63** Help (`/help`) holds plain-language answers and, on hosted accounts, private support conversations (`/account/tickets`). New tickets, replies and reopenings MUST alert the support inbox without the message. Help and Today link back to unfinished setup. [SOURCE docs/SUPPORT.md:3] [SOURCE docs/BETA_BLOCKERS_RELEASE_2026-09-26.md:27] [SOURCE docs/CONTRACTOR_UX_IMPLEMENTATION_2026-09-22.md:22]
 
@@ -414,3 +414,4 @@ Known deviations:
 - 11.0.0 — 2026-12-13 — Base cd168aaf. §2.6: More leads with Journey and Calendar, then groups. §2.7: My business and Personal preferences are lists of short screens. §2.9: one invitation, said once. §2.20: setup is three steps, Today opens on the plan, and the Mega-Mix offer waits for the first sends. §2.22: the receipt names what was saved. §2.26: only the versions a person can receive. §2.52: Journey's title and main action. §2.62: where Download calendar is (D132). Major because the setup route and the review's channels change meaning.
 - 11.1.0 — 2026-12-22 — Base 17fa30e4. §2.67 adds practice in the shared dashboard with isolated fictional data alongside the draft exercise.
 - 12.0.0 — 2026-12-23 — Base d924fbf0. Proposed overview, distinct counts and Calendar views in §2.52, §2.58, §2.60 and §2.62. See docs/PLANNING_VIEWS_2026-12-23.md.
+- 13.0.0 — 2026-12-23 — Base 79db7cf9. §2.62 replaces individual reminders on the overview with a filtered daily count and a list on demand. See docs/PLANNING_VIEWS_2026-12-23.md.

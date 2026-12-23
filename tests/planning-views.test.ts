@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { calendarWindow, shiftDay, calendarMode } from "@/lib/calendar-window";
+import {
+  calendarWindow, shiftDay, calendarMode, calendarFilter, followUpLabel, monthPreview, positionAppointments,
+  type CalendarItem
+} from "@/lib/calendar-window";
 import { journeyProgress } from "@/lib/journey-progress";
 import type { WorkflowPerson, WorkflowPosition } from "@/lib/workflow-analytics";
 
@@ -10,6 +13,36 @@ describe("calendar navigation", () => {
     expect(calendarWindow("2026-03-08","week")).toMatchObject({ start:"2026-03-08", count:7, next:"2026-03-15" });
     expect(shiftDay("2026-12-31",1)).toBe("2027-01-01");
     expect(calendarWindow("2026-12-31","agenda")).toMatchObject({ start:"2026-12-31", count:28, next:"2027-01-28" });
+  });
+});
+
+describe("calendar workload", () => {
+  const item = (id: string, startMinute: number, endMinute: number, kind: CalendarItem["kind"] = "appointment"): CalendarItem =>
+    ({ id, kind, startMinute, endMinute, title: id, time: "", startLabel: "", detail: "" });
+
+  it("uses a safe filter and localizes daily counts", () => {
+    expect(calendarFilter("events")).toBe("events");
+    expect(calendarFilter("constructor")).toBe("all");
+    expect(calendarFilter()).toBe("all");
+    expect(followUpLabel(1, "en-US")).toBe("1 follow-up");
+    expect(followUpLabel(1000, "en-US")).toBe("1,000 follow-ups");
+    expect(followUpLabel(1000, "de-DE")).toBe("1.000 follow-ups");
+  });
+
+  it("reserves a month preview for blocked time while keeping the selected pair chronological", () => {
+    const items = [item("Visit", 510, 570), item("Call", 630, 675), item("Travel", 780, 900, "block")];
+    expect(monthPreview(items).map(i => i.title)).toEqual(["Visit", "Travel"]);
+    expect(items[1].title).toBe("Call");
+  });
+
+  it("separates conflicts, reuses a free lane and restores full width when a group ends", () => {
+    const items = [
+      item("All day", 0, 1440, "block"), item("Later", 660, 720), item("Visit", 540, 640),
+      item("Call", 570, 600), item("Travel", 600, 660, "block"), item("Meeting", 620, 630)
+    ];
+    expect(positionAppointments(items).map(p => [p.item.title, p.column, p.columns])).toEqual([
+      ["Visit", 0, 3], ["Call", 1, 3], ["Travel", 1, 3], ["Meeting", 2, 3], ["Later", 0, 1]
+    ]);
   });
 });
 

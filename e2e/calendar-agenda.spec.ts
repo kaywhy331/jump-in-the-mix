@@ -17,6 +17,7 @@ test.beforeAll(async () => {
   contactId = (await prisma.contact.create({ data: { workspaceId, displayName: "Calendar agenda fixture person", relationshipState: { create: { workspaceId, priority: "NORMAL" } } } })).id;
   await prisma.calendarEntry.create({ data: { workspaceId, contactId, title: "Existing fixture event", kind: "MEETING", startsAt: new Date("2027-10-15T10:00:00Z"), endsAt: new Date("2027-10-15T10:30:00Z"), timezone: "UTC" } });
 });
+
 test.beforeEach(async ({ context }) => {
   await context.addCookies([{ name: process.env.AUTH_COOKIE_NAME ?? "jitm_session", value: token, url: process.env.APP_URL!, httpOnly: true, secure: true, sameSite: "Strict" }]);
 });
@@ -225,4 +226,112 @@ test("Month, Week and Agenda retain the day, remember the mode and expose all ev
   await expect(page.locator(".plan-agenda")).toBeVisible();
   await expect(page.locator(".plan-agenda section")).toHaveCount(1);
   await expect(page.getByRole("link", {name:"New event",exact:true})).toHaveAttribute("href", /date=2027-10-19/);
+});
+
+test("busy days keep the time grid available and paginate reminders", async ({ page }, info) => {
+  test.setTimeout(90000);
+  const day = "2028-01-12";
+  const at = (time: string) => new Date(day + "T" + time + ":00Z");
+  const mix = await prisma.mix.create({ data: { workspaceId, name: "Estimate follow-up", status: "ACTIVE", triggerMode: "MANUAL_START" } });
+  const template = await prisma.stepTemplate.create({ data: {
+    workspaceId, name: "Check in", channel: "PHONE_CALL", versions: { create: { version: 1 } }
+  }, include: { versions: true } });
+  const stepVersionId = template.versions[0].id;
+  const step = await prisma.mixStep.create({ data: { mixId: mix.id, stepVersionId, dayOffset: 0, sortOrder: 0, sendTimeMinutes: 540 } });
+  const reminder = { workspaceId, contactId, mixId: mix.id, mixStepId: step.id, stepVersionId, reason: "Estimate", templateSnapshot: {}, renderedSnapshot: {} };
+  const last = randomUUID();
+  await prisma.jump.createMany({ data: [
+    ...Array.from({ length: 999 }, () => ({ ...reminder, scheduledAt: at("09:00"), uniquenessKey: randomUUID() })),
+    { ...reminder, scheduledAt: at("16:20"), id: last, uniquenessKey: randomUUID(), reason: "Special reminder" },
+    { ...reminder, scheduledAt: at("09:00"), status: "DONE", uniquenessKey: randomUUID() },
+    { ...reminder, scheduledAt: new Date("2028-01-13T00:00:00Z"), uniquenessKey: randomUUID() }
+  ] });
+  await prisma.calendarEntry.createMany({ data: [
+    { title:"Site visit", kind:"MEETING", startsAt: at("09:15"), endsAt: at("10:45") },
+    { title:"Call Sam", kind:"MEETING", startsAt: at("10:00"), endsAt: at("10:30") },
+    { title:"Workshop", kind:"BLOCK", startsAt: at("13:00"), endsAt: at("15:00") },
+    { title:"Travel", kind:"BUSY", startsAt: new Date("2028-01-10T16:00:00Z"), endsAt: new Date("2028-01-10T17:30:00Z") },
+    { title:"Install cabinets", kind:"MEETING", startsAt: new Date("2028-01-11T10:30:00Z"), endsAt: new Date("2028-01-11T12:00:00Z") },
+    { title:"Estimate", kind:"MEETING", startsAt: new Date("2028-01-14T14:30:00Z"), endsAt: new Date("2028-01-14T16:00:00Z") }
+  ].map(event => ({ ...event, workspaceId, timezone: "UTC" })) });
+  await page.goto("/calendar?date=" + day);
+  await ready(page);
+  const cell = page.locator(".plan-month [aria-current=date]");
+  await expect(cell.locator(".plan-chip")).toHaveCount(2);
+  await expect(cell.locator("[data-kind=block]")).toContainText("Workshop");
+  await expect(cell.locator(".plan-tally > span")).toHaveText("1,000 follow-ups");
+  await expect(page.locator(".plan-month .plan-tally > span")).toHaveText(["1,000 follow-ups","1 follow-up"]);
+  await expect(page.locator(".plan-reminders details")).toHaveCount(0);
+  const shot = async (view:string) => page.screenshot({ path: ".artifacts/flow/busy-" + view + "-" + info.project.name + ".png", scale:"css" });
+  await shot("month");
+  const modes = page.getByRole("navigation",{ name:"Calendar view" });
+  await modes.getByText("Week",{exact:true}).click();
+  const visit = page.locator(".plan-slot").filter({ hasText:"Site visit" });
+  await expect(visit).toHaveCount(1);
+  await expect(visit).toHaveAccessibleName("Site visit · 9:15 AM – 10:45 AM");
+  await expect(page.locator(".plan-timeline [data-kind=follow-up]")).toHaveCount(0);
+  await expect(page.locator(".plan-counts a").first()).toHaveText("1,000");
+  const size = await visit.evaluate(node => {
+    const box = node.getBoundingClientRect(), col = node.parentElement!.getBoundingClientRect();
+    const hour = document.querySelector(".plan-times span")!.getBoundingClientRect().height;
+    return { top: (box.top - col.top) / hour, height: box.height / hour, width: box.width / (col.width - parseFloat(getComputedStyle(node.parentElement!).borderRightWidth)) };
+  });
+  expect(size.top).toBeCloseTo(1.25);
+  expect(size.height).toBeCloseTo(1.5);
+  expect(size.width).toBeCloseTo(.5);
+  await expect(visit).toBeInViewport({ ratio: 0.95 });
+  await shot("week");
+  if (!info.project.use.isMobile) {
+    await page.setViewportSize({ width: 1500, height: 1060 });
+    await shot("schedule");
+    expect((await axeInPage(page).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
+  }
+  await page.locator(".plan-counts a").first().click();
+  await expect(page.locator(".plan-reminders details")).toHaveCount(20);
+  await page.locator(".plan-reminders .plan-rollup").click();
+  await expect(page.locator(".plan-reminders details")).toHaveCount(0);
+  const select = page.getByLabel("Show on calendar");
+  await select.selectOption("blocks");
+  await expect(page.locator(".plan-slot")).toHaveCount(2);
+  await expect(page.locator(".plan-counts")).toHaveCount(0);
+  await select.selectOption("appointments");
+  await expect(page.locator(".plan-slot")).toHaveCount(4);
+  await select.selectOption("events");
+  await expect(page.locator(".plan-slot")).toHaveCount(6);
+  await expect(page.locator(".plan-reminders")).toHaveCount(0);
+  await modes.getByText("Agenda",{exact:true}).click();
+  await expect(page.locator(".plan-agenda")).toBeVisible();
+  await expect(page.locator(".plan-agenda .plan-rollup")).toHaveCount(0);
+  await select.selectOption("all");
+  const rollup = page.locator(".plan-agenda .plan-rollup").first();
+  await expect(rollup).toHaveText("1,000 follow-ups");
+  await shot("agenda");
+  await rollup.click();
+  await expect(page.locator(".plan-reminders details")).toHaveCount(20);
+  await page.locator(".plan-reminders nav").getByText("Next").click();
+  await expect(page.locator(".plan-reminders nav span")).toHaveText("2 of 50");
+  await select.selectOption("followups");
+  await expect(page.locator(".plan-reminders nav span")).toHaveText("1 of 50");
+  await expect(page.locator(".plan-agenda [data-kind=appointment]")).toHaveCount(0);
+  await page.goto("/calendar?date=" + day + "&view=month");
+  await expect(select).toHaveValue("followups");
+  await expect(page.locator(".plan-chip")).toHaveCount(0);
+  await select.selectOption("blocks");
+  await expect(page.locator(".plan-month .plan-chip")).toHaveCount(2);
+  await page.goto("/calendar?date=" + day + "&view=month&item=" + last);
+  await expect(select).toHaveValue("all");
+  await expect(page.locator(".plan-reminders nav span")).toHaveText("50 of 50");
+  await expect(page.locator(".plan-reminders details[open]")).toContainText("4:20 PM");
+  await page.goto("/calendar?date=" + day + "&view=month&filter=all&eventq=Special");
+  await expect(page.locator(".plan-rollup")).toHaveText("1 follow-up");
+
+  await prisma.calendarEntry.createMany({ data: [
+    { workspaceId, title: "Overnight", kind: "BLOCK", timezone: "UTC", startsAt: new Date("2028-02-14T23:30:00Z"), endsAt: new Date("2028-02-15T00:30:00Z") },
+    { workspaceId, title: "Closed", kind: "BLOCK", timezone: "UTC", startsAt: new Date("2028-02-16T00:00:00Z"), endsAt: new Date("2028-02-17T00:00:00Z") }
+  ] });
+  await page.goto("/calendar?date=2028-02-14&view=week&filter=blocks");
+  await expect(page.locator(".plan-all-day a")).toHaveText("Closed");
+  await expect(page.locator(".plan-slot")).toHaveCount(2);
+  await expect(page.locator(".plan-slot").first()).toHaveAccessibleName("Overnight · 11:30 PM – 12:00 AM");
+  await expect(page.locator(".plan-slot").last()).toHaveAccessibleName("Overnight · 12:00 AM – 12:30 AM");
 });
