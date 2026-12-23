@@ -1,8 +1,28 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_CONTACT_DEFAULTS, DEMO_MARKER, DEMO_SCENARIOS, demoActionUrl, demoHandoff, demoQrPayload, isAppleMobile, personalizeDemoText, resolveDemoContact } from "../src/lib/product-demo";
-import { HOME_DEMO_SITUATIONS, demoContact } from "../src/lib/demo-workspace";
+import { HOME_DEMO_SITUATIONS, QUOTE_MIX, demoContact, demoDrafts } from "../src/lib/demo-workspace";
 
 describe("personalized homepage demo", () => {
+  it("fills one quote Mix for every client without putting job details into the drafts", () => {
+    expect(QUOTE_MIX.text.message).toContain("{{First Name}}");
+    expect(QUOTE_MIX.text.message).toContain("{{My First Name}}");
+    expect(QUOTE_MIX.email.message).toContain("{{Email Signature}}");
+    const templates = HOME_DEMO_SITUATIONS.map(contact => {
+      const first = contact.person.split(" ")[0];
+      const drafts = demoDrafts({ ...contact, context: "Private job notes" });
+      const [text, email, call] = drafts;
+      expect(text.message).toContain(`Hi ${first}, it’s Alex.`);
+      expect(email.subject).toContain("Alex");
+      expect(email.message).toMatch(/\nAlex$/);
+      expect(call.message).toContain(first);
+      expect(JSON.stringify(drafts)).not.toMatch(/{{|}}|Private job notes|kitchen|shelves|front door|\$850/i);
+      return drafts.map(({ message, subject }) => ({ message: message.replaceAll(first, "CLIENT"), subject }));
+    });
+    expect(templates).toHaveLength(3);
+    for (const template of templates) expect(template).toEqual(templates[0]);
+    expect(HOME_DEMO_SITUATIONS.find(contact => contact.person === "Jordan Lee")?.context).toContain("front door");
+  });
+
   it("falls back per field without overwriting other contact details", () => {
     const values = { name: "  Taylor Rivera  ", phone: " ", email: "", notes: "\n", senderName: "  Casey  " };
     expect(resolveDemoContact(values)).toEqual({ ...DEMO_CONTACT_DEFAULTS, name: "Taylor Rivera", senderName: "Casey" });
@@ -49,7 +69,7 @@ describe("personalized homepage demo", () => {
   it("builds all three native URLs from the visible fictional contact only", () => {
     const contact = demoContact(HOME_DEMO_SITUATIONS[0]);
     expect(demoActionUrl("phone", "", "notes stay on the page", false, contact)).toBe("tel:+12025550142");
-    expect(demoActionUrl("email", "Hello", "Hi", false, contact)).toMatch(/^mailto:alex\.morgan@example\.invalid\?subject=/);
+    expect(demoActionUrl("email", "Hello", "Hi", false, contact)).toMatch(/^mailto:john\.rivera@example\.invalid\?subject=/);
     expect(demoActionUrl("text", "", "Hi", false, contact)).toMatch(/^sms:\+12025550142\?body=/);
   });
 

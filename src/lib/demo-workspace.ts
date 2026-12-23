@@ -1,3 +1,4 @@
+import { projectDraftSource } from "./draft-segments";
 import { MARKETING_SCENARIOS, type MarketingScenarioId } from "./marketing-scenarios";
 
 // Browser-only illustration; these dates do not change real starter Mix schedules.
@@ -6,12 +7,48 @@ export const DEMO_BEATS = [
   { channel: "email", label: "Email", icon: "email", day: 1, due: "Tomorrow", action: "Open email" },
   { channel: "phone", label: "Call", icon: "phone", day: 7, due: "In 1 week", action: "Call" }
 ] as const;
-export type DemoSituation = { id: string; label: string; person: string; context: string; topic: string; text: string };
+type DemoDraft = { subject: string; message: string };
+export const QUOTE_MIX: Record<typeof DEMO_BEATS[number]["channel"], DemoDraft> = {
+  text: {
+    subject: "",
+    message: "Hi {{First Name}}, it’s {{My First Name}}. Did my quote come through? I’m happy to go over it with you."
+  },
+  email: {
+    subject: "Your quote from {{My First Name}}",
+    message: "Hi {{First Name}},\nAny questions about the price or timing? I can give you a call this week.\n{{Email Signature}}"
+  },
+  phone: {
+    subject: "",
+    message: "• Ask {{First Name}} if now is a good time.\n• Answer questions about the quote.\n• If they’re ready, pick a start date."
+  }
+};
+
+export type DemoPerson = "John Rivera" | "Sam Taylor" | "Jordan Lee" | typeof MARKETING_SCENARIOS[number]["person"];
+export type DemoSituation = {
+  id: string;
+  label: string;
+  person: DemoPerson;
+  context: string;
+} & ({ mix: "quote"; reply: string } | { mix: "profession"; topic: string });
+
 export const HOME_DEMO_SITUATIONS: readonly DemoSituation[] = [
-  { id: "client", label: "A client check-in", person: "Alex Morgan", context: "Alex asked you to check back this week.", topic: "our next check-in", text: "Hi Alex, you asked me to check back this week. Is now a good time to pick up our conversation?" },
-  { id: "personal", label: "A personal hello", person: "Sam Taylor", context: "It has been a while since you caught up.", topic: "finding a time to catch up", text: "Hi Sam, you crossed my mind today. How have you been? It would be lovely to catch up when you have a moment." },
-  { id: "networking", label: "After meeting someone", person: "Jordan Lee", context: "You met Jordan at an event yesterday.", topic: "meeting for coffee", text: "Hi Jordan, it was great meeting you yesterday. I enjoyed hearing about your work. Would you like to grab a coffee next week?" }
+  {
+    mix: "quote", id: "client", label: "Kitchen repair", person: "John Rivera",
+    context: "John asked for a quote to fix his kitchen cabinets.",
+    reply: "Got it, thanks, Alex! Let’s get started tomorrow."
+  },
+  {
+    mix: "quote", id: "personal", label: "New shelves", person: "Sam Taylor",
+    context: "Sam wants shelves in the new house.",
+    reply: "Got it! Does that include painting the shelves?"
+  },
+  {
+    mix: "quote", id: "door-repair", label: "Front door repair", person: "Jordan Lee",
+    context: "Jordan’s front door sticks every morning.",
+    reply: "Yes, thanks! Could you fix the front door on Friday?"
+  }
 ];
+
 // IDs preserve the existing allowlisted waitlist preference.
 const professionSituations: Record<MarketingScenarioId, readonly [string, string, string, string][]> = {
   "real-estate": [
@@ -45,18 +82,29 @@ export function demoSituations(scenarioId?: string): readonly DemoSituation[] {
   const persona = MARKETING_SCENARIOS.find(item => item.id === scenarioId);
   if (!persona) return HOME_DEMO_SITUATIONS;
   return professionSituations[persona.id].map(([id, label, context, topic]) => ({
-    id, label, person: persona.person, context, topic,
-    text: `Hi ${persona.person.split(" ")[0]}, I wanted to follow up on ${topic}. Is now a good time to pick up our conversation?`
+    mix: "profession", id, label, person: persona.person, context, topic
   }));
 }
-export function demoDrafts(situation: DemoSituation) {
+
+export function demoDrafts(situation: DemoSituation): DemoDraft[] {
   const firstName = situation.person.split(" ")[0];
+  if (situation.mix === "quote") {
+    const values = { "{{First Name}}": firstName, "{{My First Name}}": "Alex", "{{Email Signature}}": "Alex" };
+    return DEMO_BEATS.map(({ channel }) => {
+      const template = QUOTE_MIX[channel];
+      return {
+        subject: projectDraftSource(template.subject, values) ?? "",
+        message: projectDraftSource(template.message, values) ?? ""
+      };
+    });
+  }
+  const { topic } = situation;
   return [
-    { message: situation.text, subject: "" },
-    { subject: `Following up on ${situation.topic}`, message: `Hi ${firstName},\n\nFollowing up on ${situation.topic}. Let me know if there is anything I can clarify, or if another time would work better for you.\n\nHappy to talk it through.\nJamie` },
-    { subject: "", message: `• Ask ${firstName} if this is a good time to talk.\n• Catch up on ${situation.topic}.\n• Listen, answer questions, and agree on the next step.` }
+    { subject: "", message: `Hi ${firstName}, I wanted to follow up on ${topic}. Is now a good time to pick up our conversation?` },
+    { subject: `Following up on ${topic}`, message: `Hi ${firstName},\nI wanted to check in about ${topic}. Would a quick call this week work for you?\nJamie` },
+    { subject: "", message: `• Ask ${firstName} if this is a good time to talk.\n• Catch up on ${topic}.\n• Listen, answer questions, and agree on the next step.` }
   ];
 }
 export function demoContact(situation: DemoSituation) {
-  return { initials: situation.person.split(" ").map(part => part[0]).join(""), phone: "(202) 555-0142", email: `${situation.person.toLowerCase().replaceAll(" ", ".")}@example.invalid` };
+  return { phone: "(202) 555-0142", email: `${situation.person.toLowerCase().replaceAll(" ", ".")}@example.invalid` };
 }

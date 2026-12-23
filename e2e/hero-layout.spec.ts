@@ -14,7 +14,7 @@ async function geometry(page: Page) {
       return { x: r.x + scrollX, y: r.y + scrollY, width: r.width, height: r.height, bottom: r.bottom + scrollY };
     };
     return {
-      demo: box("#sample"), chips: box(".mixes-for"), copy: box(".hero-copy"), actions: box(".hero-actions"),
+      demo: box("#sample"), preview: box(".hero > .mix-preview"), chips: box(".mixes-for"), copy: box(".hero-copy"), actions: box(".hero-actions"),
       next: box("#how-it-works"), header: box(".public-header"), footer: box(".public-footer"),
       headingSize: parseFloat(getComputedStyle(document.querySelector("h1")!).fontSize),
       overflow: document.documentElement.scrollWidth > innerWidth,
@@ -30,7 +30,7 @@ async function noShift(page: Page) {
     await page.keyboard.press("Enter");
     await expect(button).toHaveAttribute("aria-current", "step");
     const after = await geometry(page);
-    for (const key of ["chips", "copy", "actions", "next", "header", "footer", "demo"] as const) {
+    for (const key of ["chips", "copy", "actions", "next", "header", "footer", "demo", "preview"] as const) {
       expect(after[key], `${channel}: ${key} must not move or resize`).toEqual(before[key]);
     }
     await expect(page.locator("#sample textarea:visible")).toHaveCount(1);
@@ -58,7 +58,7 @@ for (const theme of ["light", "dark"] as const) {
         expect(measured.headingSize).toBeLessThanOrEqual(60);
         await expect(page.locator(".hero-note a")).toHaveText(shortNote);
         await expect(page.locator(".hero-note a")).toHaveAttribute("href", "/faq#demo");
-        if (width === 375) expect(measured.demo.y, "demo peeks into the first screen").toBeLessThan(667);
+        if (width === 375) expect(measured.preview.y, "the story or profession demo peeks into the first screen").toBeLessThan(667);
         if (width === 1440) {
           expect(measured.chips.y - measured.copy.bottom, "chips sit directly under the copy").toBeLessThanOrEqual(32);
           expect(measured.chips.y - measured.actions.bottom, "no dead band below buttons").toBeLessThan(160);

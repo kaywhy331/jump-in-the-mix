@@ -31,55 +31,7 @@
 .public-page .section-heading h2 { font-size: clamp(1.875rem, 3.3vw, 2.625rem); line-height: 1.12; max-width: 23ch; }
 .public-page .section-heading > p { line-height: 1.65; }
 
-/* The first message is immediate; editors and the full plan are disclosures. */
-.public-page .product-demo { --demo-shadow-offset: 6px; padding: 22px 24px; border-radius: 22px; width: 100%; max-width: 760px; scroll-margin-top: 20px; transition: box-shadow 240ms ease; }
-.public-page .product-demo.demo-highlighted { box-shadow: var(--demo-shadow-offset) var(--demo-shadow-offset) 0 var(--conversation-shadow), 0 0 0 5px color-mix(in srgb, var(--brand) 25%, transparent), 0 0 38px color-mix(in srgb, var(--brand) 48%, transparent); }
-.public-page .product-demo-heading { gap: 12px; margin-bottom: 16px; }
-.public-page .product-demo-heading h2 { font-size: 1.375rem; margin: 0; line-height: 1.25; }
-.public-page .demo-contact { margin-bottom: 16px; padding-bottom: 14px; }
-.public-page .demo-person strong { display: block; font-size: 1rem; }
-.public-page .demo-contact-details { margin-top: 8px; font-size: .8125rem; gap: 4px 14px; }
-.demo-person strong { overflow-wrap: anywhere; }
-.demo-contact-editor > summary { width: fit-content; min-width: 44px; min-height: 44px; padding-block: 10px; color: var(--brand-dark); font-size: .875rem; font-weight: 600; cursor: pointer; }
-.demo-contact-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.demo-contact-fields .field { min-width: 0; }
-.demo-contact-notes { grid-column: 1 / -1; }
-.demo-contact-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-.demo-contact-editor-actions .button { min-height: 44px; flex: 1 1 auto; font-size: .875rem; padding-inline: 10px; }
-.demo-contact-help, .demo-draft-help { margin: 0 0 12px; color: var(--muted); font-size: .8125rem; line-height: 1.5; }
-.demo-contact-editor-actions + .demo-contact-help { margin: 12px 0 0; }
-.demo-reset-draft { margin-top: 10px; min-height: 44px; font-size: .875rem; }
-.demo-notes-editor .demo-draft-help { margin-top: 12px; }
-.demo-contact-note-preview > summary { min-height: 44px; padding-block: 10px; font-size: .875rem; color: var(--brand-dark); cursor: pointer; }
-.demo-contact-note-preview > p { margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .875rem; color: var(--muted); }
-.demo-actions a[aria-disabled="true"] { opacity: .65; cursor: default; }
-.public-page .demo-scenarios { margin-bottom: 16px; }
-.public-page .demo-scenarios legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.public-page .demo-scenarios span { font-weight: 600; }
-.public-page .demo-draft { gap: 10px; }
-.public-page .demo-step-heading h3 { margin: 6px 0 0; font-size: 1rem; line-height: 1.4; }
-.demo-message-preview { padding: 14px 16px; border: 1px solid var(--line); background: var(--surface-soft); border-radius: 12px; font-size: 1rem; line-height: 1.55; overflow-wrap: anywhere; }
-.demo-message-preview p { margin: 0; white-space: pre-wrap; }
-.demo-message-preview .demo-subject { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--line); font-size: .875rem; }
-.public-page .demo-notes-editor summary { padding-block: 10px; font-size: .875rem; color: var(--brand-dark); }
-.public-page .demo-notes-editor .field { margin-top: 10px; }
-/* One line: the channel action stretches, everything else keeps its size. The channel action
-   never shrinks below a 44px target. */
-.public-page .demo-actions { display: flex; flex-wrap: nowrap; align-items: stretch; gap: 6px; }
-.public-page .demo-actions .button.primary { flex: 1 1 auto; min-width: 44px; justify-content: center; }
-.public-page .demo-actions .button.primary > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.public-page .demo-actions .button:not(.primary) { flex: 0 0 auto; }
-.public-page .demo-actions .button { min-width: 0; padding-inline: 8px; font-size: .875rem; }
-.public-page .demo-actions .demo-check { min-width: 48px; }
-.public-page .demo-actions svg { width: 18px; height: 18px; }
-.public-page .demo-help { margin-top: 12px; font-size: .8125rem; line-height: 1.5; }
-.public-page .demo-plan-overview { margin-top: 12px; }
-.public-page .demo-plan-overview summary { font-size: .875rem; }
-.public-page .demo-plan-overview[open] { padding-bottom: 12px; }
-.public-page .demo-plan-overview ol { padding-bottom: 0; }
-.public-page .product-demo > small { margin-top: 10px; font-size: .75rem; text-align: left; }
-.demo-start { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; margin-top: 8px; color: var(--brand-dark); font-size: .9375rem; font-weight: 700; }
-@media (hover: hover) and (pointer: fine) { .demo-start:hover { text-decoration: underline; text-underline-offset: 4px; } }
+.public-page .product-demo { scroll-margin-top: 20px; }
 
 .public-audiences { border-top: 1px solid var(--line); }
 .relationship-use-cases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
