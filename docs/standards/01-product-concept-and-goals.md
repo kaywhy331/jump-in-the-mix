@@ -2,9 +2,9 @@
 id: JITM-01
 title: Product concept, goals and non-goals
 status: active
-version: 3.0.8
+version: 3.0.9
 owner: Kevin
-last_reviewed: 2026-12-03
+last_reviewed: 2026-12-23
 applies_to: [product, features, onboarding, access, marketing, agents]
 supersedes: [docs/CANONICAL_PRODUCT_DECISIONS.md]
 sources:
@@ -132,7 +132,8 @@ New work SHOULD name the goal it serves. [SOURCE docs/CANONICAL_PRODUCT_DECISION
 
 | Feature | Status | Basis |
 |---|---|---|
-| Public fictional demo: edited SMS/email draft and call handoff, manual outcomes | Shipped at `edaf12f` (physical handlers NOT RUN) | D31; `docs/DEMO_NATIVE_HANDOFF_RELEASE_2026-10-04.md` |
+| Alex’s homepage story and demo account with shared Today, Contacts and Mixes, fictional contacts, in-memory drafts and outcomes, and no account settings or external sends | Shipped at `27f9724` | `docs/DEMO_ACCOUNT_2026-12-22.md` and `docs/ALEX_DEMO_RELEASE_2026-12-23.md` |
+| Separate Try a draft exercise with marked SMS, email and call handoffs and manual outcomes | Shipped at `edaf12f` (physical handlers NOT RUN) | D31 and `docs/DEMO_NATIVE_HANDOFF_RELEASE_2026-10-04.md` |
 | Today: due and overdue follow-ups, outcomes, snooze, skip, undo, Needs your input, quiet-day check-ins | Shipped | `src/app/(app)/jumps/page.tsx:459-464` |
 | Contacts: search, notes, history, tags, saved dates, archive, duplicates, CSV/VCF import, device contact picker | Shipped | `README.md:10,12`; `docs/QUICK_ADD.md:12` |
 | Mixes: editor, start rules, text/email/call versions of every Beat, appointment timing | Shipped | `docs/CHANNEL_VERSIONS_FOR_EVERY_BEAT_2026-09-23.md:7` |
@@ -257,3 +258,5 @@ Known deviations at 9439fd6:
 - 3.0.7 — 2026-12-02 — Base bc6c382. §2.22: restore the tester-report preview release evidence from PR #112, citing the reconstructed October 3 record; current feature-map entries and product rules are preserved.
 
 - 3.0.8 — 2026-12-03 — Base 3f80c5d. §2.22: restore the public fictional demo release evidence from draft #115; preserve the tester-feedback entry from #203. Actual handler success and delivery remain NOT RUN.
+
+- 3.0.9 — 2026-12-23 — Base 27f9724. §2.22 records the shipped demo account and distinguishes it from the earlier draft exercise (`docs/ALEX_DEMO_RELEASE_2026-12-23.md`).
