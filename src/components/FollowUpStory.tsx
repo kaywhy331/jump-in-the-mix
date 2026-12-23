@@ -95,7 +95,7 @@ function Shot({ scene, active }: { scene: Scene; active: boolean }) {
 }
 
 // Timed shots share a CSS playback state. A manual step shows the entire shot, even
-// with reduced motion. The final frame waits for the visitor to choose a demo.
+// with reduced motion. On the final frame only Alex moves, with no scene clock.
 export function FollowUpStory() {
   const frame = useRef<HTMLElement>(null);
   const [index, setIndex] = useState(0);
@@ -104,7 +104,8 @@ export function FollowUpStory() {
   const [reduced, setReduced] = useState(false);
   const [visible, setVisible] = useState(false);
   const last = index === scenes.length - 1;
-  const playing = visible && !paused && !reduced && !last;
+  const moving = visible && !paused && !reduced;
+  const playing = moving && !last;
 
   useEffect(() => {
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -129,12 +130,12 @@ export function FollowUpStory() {
 
   function go(to: number, manual = false) {
     setIndex(to);
-    setPaused(manual);
+    setPaused(manual && to !== scenes.length - 1);
     setStepped(manual);
   }
 
   return <section className="mix-preview follow-up-story" ref={frame} aria-label="Meet Alex, a fictional story"
-    data-playing={playing} data-stepped={stepped || last} data-scene={index}>
+    data-playing={playing} data-idle={last && moving} data-stepped={stepped || last} data-scene={index}>
     <ConversationArt />
     <div className="story-stage" aria-live={playing ? "off" : "polite"} aria-atomic="true">
       {scenes.map((scene, i) => <Shot key={scene.id} scene={scene} active={i === index} />)}
@@ -152,7 +153,11 @@ export function FollowUpStory() {
           onClick={() => last ? go(0) : stepped ? go(index) : setPaused(!paused)}>
           <AppIcon name={last ? "refresh" : paused ? "play" : "pause"} />
         </button>}
-        <button type="button" className="mix-preview-tool" aria-label="Next scene" disabled={last} onClick={() => go(index + 1, true)}><AppIcon name="chevronRight" /></button>
+        {last
+          ? !reduced && <button type="button" className="mix-preview-tool" aria-label={paused ? "Resume animation" : "Pause animation"} onClick={() => setPaused(!paused)}>
+            <AppIcon name={paused ? "play" : "pause"} />
+          </button>
+          : <button type="button" className="mix-preview-tool" aria-label="Next scene" onClick={() => go(index + 1, true)}><AppIcon name="chevronRight" /></button>}
       </div>
       {last
         ? <Link className="button primary" href="/demo" prefetch={false}>View Alex’s demo <AppIcon name="chevronRight" /></Link>
