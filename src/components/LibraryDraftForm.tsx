@@ -14,7 +14,7 @@ export function LibraryDraftForm({ id, revision, content, returnTo = "/admin/tem
   const [confirm, confirmDialog] = useConfirmDialog();
   const draft = useAdminDraft(`library:${id ?? sourceKey}`, { content, revision, reason: "" });
   const { content: current, reason } = draft.value;
-  const [expanded, setExpanded] = useState<number | null>(0);
+  const [expanded, setExpanded] = useState<number | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const navigated = useRef<string | undefined>(undefined);
   useEffect(() => { if (state.redirectTo && navigated.current !== state.redirectTo) { navigated.current = state.redirectTo; draft.clear(); router.push(state.redirectTo); } }, [state.redirectTo, draft, router]);
@@ -35,10 +35,11 @@ export function LibraryDraftForm({ id, revision, content, returnTo = "/admin/tem
   function goToProblem(problem: typeof problems[number]) {
     const target = form.current?.querySelectorAll<HTMLElement>(`[name="${problem.name}"]`)[problem.index ?? 0];
     if (!target) return;
-    const panel = target.closest("details"); if (panel) { panel.open = true; if (problem.index !== undefined) setExpanded(problem.index); }
+    for (let panel = target.closest("details"); panel; panel = panel.parentElement?.closest("details") ?? null) panel.open = true;
+    if (problem.index !== undefined) setExpanded(problem.index);
     requestAnimationFrame(() => { target.focus(); target.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" }); });
   }
-  return <form ref={form} action={action} className="admin-template-editor-form" onInvalid={event => { const panel = (event.target as HTMLElement).closest("details"); if (panel) { panel.open = true; const first = form.current?.querySelector(":invalid"); if (first === event.target) setExpanded(Number(panel.dataset.beat)); } }}>
+  return <form ref={form} action={action} className="admin-template-editor-form" onInvalid={event => { const panel = (event.target as HTMLElement).closest("details"); if (panel) { panel.open = true; const first = form.current?.querySelector(":invalid"); if (first === event.target && panel.dataset.beat) setExpanded(Number(panel.dataset.beat)); } }}>
     <input type="hidden" name="sharedMixId" value={id ?? ""} /><input type="hidden" name="sourceMixId" value={sourceKey === "new" ? "" : sourceKey} /><input type="hidden" name="revision" value={draft.value.revision} /><input type="hidden" name="returnTo" value={returnTo} />
     <div className="admin-draft-readiness"><strong role="status">{problems.length ? `${problems.length} item(s) need review` : "Ready to save for review"} · {current.steps.length} {current.steps.length === 1 ? "Beat" : "Beats"}</strong>{problems.length > 0 && <details><summary>Find incomplete fields</summary><ul>{problems.map((problem, index) => <li key={index}><button className="button small" type="button" onClick={() => goToProblem(problem)}>{problem.text}</button></li>)}</ul></details>}<small>Saving creates a private draft; publish the saved preview separately.</small></div>
     <p className="admin-result-summary" role="status">{draft.dirty ? "Unsaved · kept in this tab for 30 minutes. Save before reloading." : "Draft · publishing is a separate step."}</p>
@@ -50,11 +51,12 @@ export function LibraryDraftForm({ id, revision, content, returnTo = "/admin/tem
       <div className="form-grid">
         <label className="field"><span>Category</span><select name="category" value={current.category} onChange={e => update({ category: e.target.value })}>{MIX_TEMPLATE_CATEGORIES.map(item => <option key={item}>{item}</option>)}</select></label>
         <label className="field"><span>Industry</span><select name="industry" value={current.industry} onChange={e => update({ industry: e.target.value })}>{MIX_TEMPLATE_INDUSTRIES.map(item => <option key={item}>{item}</option>)}</select></label>
+      </div>
+      <details><summary>Label, start and visibility</summary><div className="form-stack">
         <label className="field"><span>Short label</span><input name="framework" value={current.framework ?? ""} onChange={e => update({ framework: e.target.value })} maxLength={160} /></label>
         <label className="field"><span>Starts</span><select name="triggerMode" value={current.triggerMode} onChange={e => update({ triggerMode: e.target.value as LibraryContent["triggerMode"] })}><option value="MANUAL_START">When chosen for someone</option><option value="DATE_TRIGGERED">From a saved date</option><option value="BROADCAST">On one fixed date</option></select></label>
-      </div>
       {current.triggerMode === "DATE_TRIGGERED" ? <><label className="field"><span>Saved date type name</span><input name="dateTypeName" value={current.dateTypeName ?? ""} onChange={e => update({ dateTypeName: e.target.value })} maxLength={120} required /></label><details><summary>Saved date key ({current.dateTypeSlug || libraryDateKey(current.dateTypeName || "") || "generated from name"})</summary><label className="field"><span>Saved date key</span><input name="dateTypeSlug" value={current.dateTypeSlug ?? ""} onChange={e => update({ dateTypeSlug: e.target.value })} placeholder={libraryDateKey(current.dateTypeName || "")} maxLength={120} /><small>Leave blank to generate it from the name. An existing key links Mixes to the matching saved date type.</small></label></details></> : <><input type="hidden" name="dateTypeName" value="" /><input type="hidden" name="dateTypeSlug" value="" /></>}
-      <label><input type="checkbox" name="featured" checked={current.featured} onChange={e => update({ featured: e.target.checked })} />Feature this Mix when published</label>
+      <label><input type="checkbox" name="featured" checked={current.featured} onChange={e => update({ featured: e.target.checked })} />Feature this Mix when published</label></div></details>
     </section>
     <section className="card form-stack"><h2>Prepared Beats ({current.steps.length})</h2>
       {current.steps.map((step, index) => {

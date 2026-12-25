@@ -40,7 +40,7 @@ const CARDS: Array<[string, string]> = [
   ["/waitlist/leave", "Leave the waitlist"],
   ["/auth/magic", "Open your sign-in link again"],
   ["/verify-email/pending", "Verify your email"],
-  ["/register", "An invitation from someone you know"],
+  ["/register", "Join by invitation"],
   ["/register?invite=invalid", "This invitation isn’t available"],
   ["/login", "Welcome back"],
   ["/forgot-password", "Reset your password"],

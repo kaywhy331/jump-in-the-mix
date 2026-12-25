@@ -88,3 +88,10 @@
 
 /* A short screen keeps its height for the form, so the buttons scroll with it (JITM-07 §2.26). */
 @media (max-height: 480px) { .import-stage-actions { position: static; } }
+/* Keep date choices and skipped values visible while reviewing them. */
+@media (max-width: 900px) {
+  .import-wizard :is(.import-date-check,.import-date-review) .import-stage-actions { position: static; box-shadow: none; }
+}
+@media (max-width: 480px) {
+  .import-date-check .import-stage-actions { grid-template-columns: minmax(0, 1fr); padding-inline: 0; }
+}

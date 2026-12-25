@@ -32,9 +32,9 @@ test("relationship Mixes can be previewed, remixed, fine-tuned, and started with
     await expect(page.locator('aside[aria-label="Ready-made Mix details"]')).toContainText("When you start it for someone.");
     await preview.getByRole("link", { name: "Use this Mix", exact: true }).click();
     await page.getByLabel("Mix name", { exact: true }).fill(name);
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page.getByRole("button", { name: "Choose people", exact: true }).click();
     await page.getByLabel("Everyone", { exact: false }).check();
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page.getByRole("button", { name: "Review Mix", exact: true }).click();
     await page.getByRole("button", { name: "Save draft", exact: true }).click();
     // Setup ends on the new Mix itself (JITM-09); its wording is one press away.
     await page.waitForURL(/\/mixes\?mix=[^&]+&imported=1/);
@@ -61,7 +61,7 @@ test("relationship Mixes can be previewed, remixed, fine-tuned, and started with
     expect(saved.steps[0].stepVersion.body).toContain("I’d love to catch up");
     expect((await prisma.sharedMix.findUniqueOrThrow({ where: { id: original.id } })).steps).toEqual(original.steps);
     // A saved Mix keeps its name and start choices folded under "Name and start".
-    const startSettings = editor.locator("details.mix-start-settings");
+    const startSettings = editor.locator('details[data-mix-panel="start"]');
     if (!await startSettings.evaluate(element => (element as HTMLDetailsElement).open)) await startSettings.locator(":scope > summary").click();
     await editor.getByRole("combobox", { name: "After saving", exact: true }).selectOption("ACTIVE");
     await editor.getByRole("button", { name: "Review and start", exact: true }).click();

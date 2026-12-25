@@ -38,6 +38,8 @@ test.afterEach(async () => {
 /** Calendar, once the browser session check has let go of the page (it is inert until then). */
 async function gotoCalendar(page: Page, colorScheme: "light" | "dark", size: { width: number; height: number }) {
   await page.goto("/calendar");
+  await page.getByRole("link", { name: "Calendar settings", exact: true }).click();
+  await expect(page.locator("#calendar-connections")).toBeVisible();
   await expect(page.locator("[data-browser-scope]")).not.toHaveAttribute("inert", "");
   await applyRenderedTheme(page, colorScheme, size);
 }
@@ -46,7 +48,7 @@ async function gotoCalendar(page: Page, colorScheme: "light" | "dark", size: { w
 async function openForm(page: Page, subPanel: typeof CONNECT | typeof IMPORT, colorScheme: "light" | "dark", size: { width: number; height: number }) {
   await gotoCalendar(page, colorScheme, size);
   const panel = page.locator("#calendar-connections");
-  await panel.locator(":scope > summary").click();
+  await expect(panel).toHaveAttribute("open", "");
   const sub = panel.locator("details").filter({ has: page.locator("summary", { hasText: subPanel }) });
   await sub.locator(":scope > summary").click();
   await expect(sub).toHaveAttribute("open", "");

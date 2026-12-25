@@ -60,8 +60,8 @@ export default async function VerifyEmailPendingPage({ searchParams }: { searchP
           <FormSubmitButton className={sent ? "text-button" : "button primary"} label="Send another verification link" pendingLabel="Please wait…" />
         </ActionForm>
         <details className="verify-email-change">
-          <summary>Typed the wrong email?</summary>
-          <p>If a text invitation brought you here and you mistyped your email, correct it and we’ll send the link to the new address. Enter the email and password you signed up with.</p>
+          <summary>Change email address</summary>
+          <p>If you joined by text invitation, enter your original email and password. We’ll send a verification link to the new address.</p>
           <ActionForm action={changeUnverifiedEmailFormAction} className="form-stack">
             <div className="field"><label htmlFor="currentEmail">Email you signed up with</label><input id="currentEmail" name="email" type="email" inputMode="email" autoComplete="off" maxLength={254} defaultValue={email} required /><FieldError name="currentEmail" messages={{ valueMissing: "Enter the email you signed up with.", typeMismatch: EMAIL_TYPE_MESSAGE }} /></div>
             <div className="field"><label htmlFor="currentPassword">Password</label><PasswordInput id="currentPassword" name="password" autoComplete="current-password" maxLength={72} required /><FieldError name="currentPassword" messages={{ valueMissing: "Enter the password you signed up with." }} /></div>

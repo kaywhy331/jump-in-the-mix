@@ -20,7 +20,7 @@ describe("opening setup again", () => {
   it("shows that a finished setup is complete, with Today and the Marketplace, instead of the form", async () => {
     mocks.workspace.mockResolvedValue(workspace({ onboardingStep: 5, onboardingDone: true }));
     const page = await render({ verified: "1" });
-    expect(page).toContain("<h1>Setup is complete</h1>");
+    expect(page).toContain("<h1>Your follow-ups are in Today</h1>");
     expect(page).toContain('href="/jumps"');
     expect(page).toContain('href="/marketplace"');
     expect(page).toContain('href="/onboarding?again=1"');
@@ -32,7 +32,7 @@ describe("opening setup again", () => {
     mocks.workspace.mockResolvedValue(workspace({ onboardingStep: 5, onboardingDone: true }));
     const page = await render({ again: "1" });
     expect(page).toContain("data-onboarding-form");
-    expect(page).not.toContain("Setup is complete");
+    expect(page).not.toContain("Your follow-ups are in Today");
   });
 
   it.each([
@@ -43,6 +43,6 @@ describe("opening setup again", () => {
     mocks.workspace.mockResolvedValue(value);
     const page = await render();
     expect(page).toContain("data-onboarding-form");
-    expect(page).not.toContain("Setup is complete");
+    expect(page).not.toContain("Your follow-ups are in Today");
   });
 });

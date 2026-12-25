@@ -8,6 +8,7 @@ import {
   parseContactFile,
   parseCsvText,
   parseImportDate,
+  importDateQuestions,
   parseVcfText,
   summarizeImportResults,
   textSimilarity
@@ -112,7 +113,7 @@ describe("Contact import validation helpers", () => {
     const parsed = parseCsvText("Name,Email,Phone\nValid Person,valid@example.com,+16265550199\nBad Person,not-an-email,123");
     const rows = buildImportRows(parsed, guessImportMappings(parsed.headers, dateTypes, customFields));
     expect(rows[0].errors).toEqual([]);
-    expect(rows[1].errors).toEqual(expect.arrayContaining(["Invalid email address: not-an-email", "Invalid phone number: 123"]));
+    expect(rows[1].errors).toEqual(expect.arrayContaining([expect.stringContaining("Check the email “not-an-email”"), expect.stringContaining("Check the phone number “123”")]));
   });
 
   it("creates summaries and a downloadable error CSV", () => {
@@ -129,5 +130,30 @@ describe("Contact import validation helpers", () => {
     expect(textSimilarity("Jaro Winkler", "Jaro Winkler")).toBe(1);
     expect(textSimilarity("Jaro Winkler", "Jaro Winkle")).toBeGreaterThan(0.9);
     expect(textSimilarity("Jaro Winkler", "Completely Different")).toBeLessThan(0.3);
+  });
+});
+
+describe("import preview", () => {
+  it("keeps a malformed phone out of matching even alongside a valid digit-only equivalent", () => {
+    const table = parseCsvText("Name,Phone\nAvery,abc4155550100 ::: 4155550100");
+    expect(buildImportRows(table, { Name: "field:firstName", Phone: "field:phone" })[0].errors.join(" ")).toContain("abc4155550100");
+  });
+  it("accepts whole dates and valid timestamps without moving the local day", () => {
+    for (const raw of ["2026-12-233", "2026-12-23abc", "2026-12-23T25:00Z", "Feb 29, 2026", "2026-02-29"]) {
+      expect(parseImportDate(raw)).toBeNull();
+    }
+    for (const raw of ["2026-12-23T23:30:00-08:00", "23/12/2026", "12.23.2026", "Dec 23, 2026", "2026/12/23"]) {
+      expect(parseImportDate(raw)?.dateValue).toBe("2026-12-23");
+    }
+  });
+
+  it("asks once per ambiguous column and leaves unreadable dates out with a warning", () => {
+    const table = parseCsvText("Name,Birthday,Anniversary\nAnn,03/04/26,03/04/26\nBob,04/05/26,2026-12-233");
+    const mapping = { Name: "field:firstName", Birthday: "date-id:birthday:YEARLY", Anniversary: "date-id:anniversary:YEARLY" };
+    expect(importDateQuestions(table, mapping).map(q => q.header)).toEqual(["Birthday", "Anniversary"]);
+    const rows = buildImportRows(table, mapping, [], new Map([["Birthday", "DMY"], ["Anniversary", "MDY"]]));
+    expect(rows[0].record.jumpDates.map(d => d.dateValue)).toEqual(["2026-04-03", "2026-03-04"]);
+    expect(rows[1].record.jumpDates).toHaveLength(1);
+    expect(rows[1].warnings.join(" ")).toContain("unreadable date");
   });
 });

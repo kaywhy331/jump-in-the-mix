@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { prisma } from "../src/lib/prisma";
+import { openMixSection } from "./mix-editor";
 
 const userEmail = process.env.E2E_USER_EMAIL ?? "demo@jumpinthemix.local";
 const userPassword = process.env.E2E_USER_PASSWORD ?? "JumpInTheMix123!";
@@ -27,6 +28,7 @@ test("a plan can be written inline without creating a prerequisite message templ
     await page.goto("/mixes/new?custom=1");
     await page.getByLabel("Mix name").fill(name);
     await page.getByRole("combobox", { name: "When should it start?", exact: true }).selectOption("MANUAL_START");
+    await openMixSection(page, "beats");
     const dayOffset = page.getByRole("spinbutton", { name: "Days after start", exact: true });
     await expect(dayOffset).toHaveAttribute("min", "0");
     await dayOffset.fill("0");
@@ -73,9 +75,9 @@ test("an approved template uses one setup screen and explicit audience", async (
     await page.goto(`/templates/${sharedId}/use`);
     await expect(page.getByRole("heading", { name: "Set up your Mix" })).toBeVisible();
     await page.getByLabel("Mix name").fill(mixName);
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page.getByRole("button", { name: "Choose people", exact: true }).click();
     await page.getByLabel("Everyone").check();
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page.getByRole("button", { name: "Review Mix", exact: true }).click();
     await page.getByRole("button", { name: "Save draft" }).click();
     await page.waitForURL(/\/mixes\?mix=[^&]+&imported=1/);
     const mix = await prisma.mix.findFirstOrThrow({ where: { workspaceId: "demo_workspace", name: mixName } });

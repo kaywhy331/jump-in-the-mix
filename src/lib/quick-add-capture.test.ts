@@ -85,4 +85,14 @@ describe("combined capture suggestions", () => {
     const result = inferQuickCaptureReview("Text Maria Friday at 3 pm about the estimate", now, "UTC");
     expect(result.followUp).toMatchObject({ channel: "SMS", time: "15:00", wording: "" });
   });
+  it("suggests the person after a past visit or talk, and leaves the date out of the reason", () => {
+    const result = inferQuickCaptureReview("Visited Teddy Rose today. Include the living room only. Remind me to prepare the estimate tomorrow at 9 AM.", now, "America/Los_Angeles");
+    expect(result.name).toBe("Teddy Rose"); expect(result.event.enabled).toBe(false);
+    expect(result.followUp).toMatchObject({ enabled: true, date: "2026-09-21", time: "09:00", reason: "prepare the estimate" });
+    expect(inferQuickCaptureReview("Spoke with Ana O'Neil Monday about tile", now, "UTC").name).toBe("Ana O'Neil");
+  });
+  it("suggests no person for a place, and never replaces a name it already found", () => {
+    expect(inferQuickCaptureReview("Visited the site today", now, "UTC").name).toBe("");
+    expect(inferQuickCaptureReview("Saw Bob Lane. Call Jordan Friday", now, "UTC").name).toBe("Jordan");
+  });
 });

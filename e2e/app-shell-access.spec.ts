@@ -8,6 +8,7 @@ import { axeInPage } from "./axe-in-page";
 import { applyRenderedTheme } from "./theme-fixture";
 import { openMixes } from "./journey-panes";
 import { addSheet } from "./mix-panes";
+import { openMixSection } from "./mix-editor";
 
 // JITM-UXB-03 (design audit E-08, E-09, E-17, A-13, A-20): the signed-in app works by keyboard, screen reader and touch
 // as the public site does. Skip link and focus after a page change: JITM-10 §2.9 and §2.23. A disabled action's visible
@@ -195,7 +196,7 @@ test("Quick Add's Continue says why it waits, in visible text tied to the button
   await page.getByRole("button", { name: "Quick Add", exact: true }).filter({ visible: true }).first().click();
   const dialog = page.getByRole("dialog", { name: "Quick Add", exact: true });
   const capture = dialog.getByRole("textbox", { name: "What do you want to remember?" });
-  const proceed = dialog.getByRole("button", { name: "Continue", exact: true });
+  const proceed = dialog.getByRole("button", { name: "Review updates", exact: true });
   const reason = dialog.getByText(REASON, { exact: true });
   await expect(proceed).toBeDisabled();
   await expect(reason).toBeVisible();
@@ -284,11 +285,12 @@ test("the built app's stylesheets gate hover and keep press states, and a hoveri
   // The two touch cases (D-09) still answer a mouse: Beat options at 390 and Journey's Zoom in at 768.
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, "/mixes/new?custom=1");
+  await openMixSection(page, "beats");
   const restingOptions = await lookOf(page, BEAT_OPTIONS);
   await holdHover(page, BEAT_OPTIONS);
   expect(await lookOf(page, BEAT_OPTIONS), "Beat options hovered by a mouse").not.toBe(restingOptions);
   await page.setViewportSize({ width: 768, height: 1024 });
-  await open(page, "/journey");
+  await open(page, "/journey?tools=progress");
   await openMixes(page);
   await page.mouse.move(0, 0);
   const resting = await lookOf(page, ZOOM_IN);
@@ -307,6 +309,7 @@ test("on a touch screen a tap leaves no hover look, and the N badge is hidden at
   const phone = await touchScreen(browser, baseURL, { width: 390, height: 844 });
   try {
     await open(phone.page, "/mixes/new?custom=1");
+    await openMixSection(phone.page, "beats");
     const options = phone.page.getByRole("group", { name: "Beat 1" }).getByLabel("Options for Beat 1", { exact: true });
     const resting = await lookOf(phone.page, BEAT_OPTIONS);
     await options.tap();
@@ -320,7 +323,7 @@ test("on a touch screen a tap leaves no hover look, and the N badge is hidden at
   // Journey's Zoom in at 768 (D-09).
   const tablet = await touchScreen(browser, baseURL, { width: 768, height: 1024 });
   try {
-    await open(tablet.page, "/journey");
+    await open(tablet.page, "/journey?tools=progress");
     await openMixes(tablet.page);
     const resting = await lookOf(tablet.page, ZOOM_IN);
     await tablet.page.getByRole("button", { name: "Zoom in", exact: true }).tap();
@@ -463,7 +466,11 @@ test("the focus move after a page change changes nothing the page shows or does:
     const review = `Follow up with ${person.displayName}`;
     await open(page, "/calendar");
     mark = await markDocument(page);
-    await page.getByRole("link", { name: new RegExp(review) }).first().click();
+    // The day folds its follow-ups under one count; each opens to its details and the way to Today.
+    await page.locator("#calendar-followups .plan-rollup").click();
+    const reminder = page.locator("#calendar-followups .plan-item").filter({ hasText: person.displayName });
+    await reminder.locator("summary").click();
+    await reminder.getByRole("link", { name: "Review in Today", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/jumps\\?jump=${jumpId}`));
     await expect(page.getByRole("dialog", { name: review, exact: true })).toBeVisible();
     await expect.poll(() => focusInside(page, review), "the review holds focus").toBe(true);

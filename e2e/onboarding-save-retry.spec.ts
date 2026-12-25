@@ -110,7 +110,7 @@ test("Run setup again opens a fresh form that can intentionally prepare another 
   await prepare(page).click();
   await expect(page).toHaveURL(/\/jumps\?.*welcome=1/);
   await page.goto("/onboarding");
-  await expect(page.getByRole("heading", { name: "Setup is complete" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your follow-ups are in Today" })).toBeVisible();
   await page.getByRole("link", { name: "Run setup again" }).click();
   await enterPerson(page, "Morgan Fresh", "+1 (202) 555-0143");
   await prepare(page).click();

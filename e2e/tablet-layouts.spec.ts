@@ -5,7 +5,7 @@ import { axeInPage } from "./axe-in-page";
 import { applyRenderedTheme } from "./theme-fixture";
 
 // JITM-UXA-11 (audit T-01, T-02, A-02): tablet layouts get room of their own.
-// Boundaries come from JITM-07 §2.1; the Today queue widths are §2.15's and stay unchanged.
+// The Today queue widths are JITM-07 §2.15's; both orientations keep the docked review.
 const userEmail = process.env.E2E_USER_EMAIL ?? "demo@jumpinthemix.local";
 const userPassword = process.env.E2E_USER_PASSWORD ?? "JumpInTheMix123!";
 const RAIL_BOUNDARY = 901;
@@ -112,7 +112,7 @@ test("the tablet Explore menu opens from the keyboard, lists the section links a
   }
 });
 
-test("Today, Contacts and Mixes give tablet and desktop lists room without changing the Today queue", async ({ page }, testInfo) => {
+test("Today, Contacts and Mixes give tablet and desktop lists room in both orientations", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chromium", "Explicit viewport matrix.");
   await signIn(page);
   for (const viewport of tablets) {
@@ -127,7 +127,7 @@ test("Today, Contacts and Mixes give tablet and desktop lists room without chang
       await settle(page);
       const today = await page.locator(".today-page").evaluate(element => {
         const box = (selector: string) => element.querySelector(selector)!.getBoundingClientRect();
-        const subtitle = element.querySelector(".today-page-header p")!;
+        const subtitle = element.querySelector(".today-page-header .today-date")!;
         const style = getComputedStyle(subtitle);
         const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.5;
         const h1 = box(".today-page-header h1"), tools = box(".today-header-tools"), text = subtitle.getBoundingClientRect();
@@ -141,8 +141,9 @@ test("Today, Contacts and Mixes give tablet and desktop lists room without chang
           toolsClear: h1.right <= tools.left,
         };
       });
-      // JITM-07 §2.15: 300px from 768 to 900 and clamp(300px, 26vw, 440px) above; owner input is needed before it widens.
-      const expectedQueue = viewport.width <= 900 ? 300 : Math.min(Math.max(300, viewport.width * 0.26), 440);
+      // JITM-07 §2.15: 300px from 768 to 900 and 26vw above. From 1200px the queue ends at the same edge as the
+      // Contacts and Mixes directories: 360px less its two 24px gutters.
+      const expectedQueue = viewport.width <= 900 ? 300 : viewport.width >= 1200 ? 312 : Math.max(300, viewport.width * 0.26);
       expect(Math.abs(today.queue - expectedQueue), `${label}: Today queue`).toBeLessThan(1);
       expect(Math.abs(today.subtitleWidth - today.header), `${label}: the attention line spans the queue`).toBeLessThan(1);
       expect(today.toolsBesideTitle, `${label}: Search and Filter sit on the title row ${today.boxes}`).toBe(true);

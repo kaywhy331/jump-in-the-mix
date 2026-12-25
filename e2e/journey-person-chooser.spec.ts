@@ -29,7 +29,7 @@ const picker = (page: Page) => page.getByRole("region", { name: "Journey people"
 /** Opens Journey at the width and returns its "Choose a person"; below 1200px it lives in the Details panel. */
 async function chooser(page: Page, width: number) {
   await page.setViewportSize({ width, height: 900 });
-  await page.goto("/journey", { waitUntil: "networkidle" });
+  await page.goto("/journey?tools=progress", { waitUntil: "networkidle" });
   // The account check reveals the page; a press before then lands on inert content.
   await expect(page.locator("[data-browser-scope]")).not.toHaveAttribute("inert", "", { timeout: 30_000 });
   const panes = page.getByRole("navigation", { name: "Journey workspace panels", exact: true });
@@ -79,10 +79,10 @@ test.describe("with a fine pointer", () => {
     await button.click();
     await expectPickerOpen(page);
   });
-  for (const width of [901, 1440]) test(`${width}px: Choose a person stays a compact link that a click or Enter opens`, async ({ page }) => {
+  for (const width of [901, 1440]) test(`${width}px: Choose a person is a 44px target that a click or Enter opens`, async ({ page }) => {
     let button = await chooser(page, width);
     expect(await page.evaluate(() => matchMedia("(pointer: fine)").matches)).toBe(true);
-    expect((await target(button)).box.height).toBeLessThan(44);
+    expect((await target(button)).box.height).toBeGreaterThanOrEqual(44);
     await button.click();
     await expectPickerOpen(page);
     button = await chooser(page, width);

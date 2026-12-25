@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import type { DemoSection } from "@/components/Nav";
+import { DemoPortrait } from "@/components/ConversationArt";
 import { AppIcon } from "@/components/AppIcon";
 import { ContactDetails, ContactDirectoryHeader, ContactNotes, ContactProfileHeader, ContactRow } from "@/components/ContactDirectory";
 import { MixBeatPreview } from "@/components/MixBeatPreview";
@@ -22,6 +23,12 @@ export function DemoAccount() {
 
 function Visit({ reset }: { reset: () => void }) {
   const [section, setSection] = useState<DemoSection>("/jumps");
+  useEffect(() => {
+    const previous = document.title;
+    const page = section === "/jumps" ? "Today" : section === "/contacts" ? "Contacts" : "Mixes";
+    document.title = page + " · Alex’s demo · Jump in the Mix";
+    return () => { document.title = previous; };
+  }, [section]);
   const [selected, setSelected] = useState<string>();
   const [changes, setChanges] = useState<Changes>({});
   const list = projectTasks(changes);
@@ -71,7 +78,7 @@ function Contacts({ list, selected, review, preview }: {
       <div className="contact-list selectable-contact-list">
         {matches.map(person => {
           const next = list.find(task => task.person.id === person.id && !task.status);
-          return <ContactRow key={person.id} contact={{
+          return <ContactRow key={person.id} portrait={<DemoPortrait person={person.person} />} contact={{
             displayName: person.person, stageName: "Quote sent", mixStatus: "in-mix",
             nextJump: next ? dayLabel(next.day) : "No pending Beat", nextJumpOverdue: false, doNotContact: false
           }} current={person.id === (openId ?? matches[0]?.id)} name={
@@ -83,12 +90,12 @@ function Contacts({ list, selected, review, preview }: {
     </section>
     {person && <section className="contacts-selected" aria-label="Selected contact">
       <div className="page contact-detail-page contact-profile-embedded">
-        <ContactProfileHeader initials={person.person.split(" ").map(part => part[0]).join("")}
+        <ContactProfileHeader initials={<DemoPortrait person={person.person} />}
           back={<button type="button" className="text-button" onClick={() => select()}><AppIcon name="chevronLeft" />Contacts</button>}
           heading={<h2 id="contact-profile-heading" tabIndex={-1}>{person.person}</h2>}
           chips={<><span className="contact-stage-chip">Quote sent</span><span>{mix.name}</span></>}>
           <div className="contact-profile-quick-actions">
-            {next && <button type="button" className="button" onClick={() => review(next.id)}><AppIcon name="eye" />Review follow-up</button>}
+            {next && <button type="button" className="button primary" onClick={() => review(next.id)}><AppIcon name="eye" />Review follow-up</button>}
             <button type="button" className="button" onClick={() => preview(person.id)}><AppIcon name="mixes" />Preview Mix</button>
           </div>
         </ContactProfileHeader>

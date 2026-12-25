@@ -14,7 +14,7 @@ import { prisma } from "@/lib/prisma";
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ again?: string }> }): Promise<Metadata> {
   const [params, { workspace }] = await Promise.all([searchParams, requireWorkspace()]);
   const completed = (workspace.profile?.onboardingStep ?? 0) >= 5 && params.again !== "1";
-  return { title: completed ? "Setup is complete" : "Set up your first follow-up" };
+  return { title: completed ? "Your follow-ups are in Today" : "Set up your first follow-up" };
 }
 
 export default async function OnboardingPage({ searchParams }: { searchParams: Promise<{ error?: string; at?: string; sig?: string; useCase?: string | string[]; verified?: string; again?: string }> }) {
@@ -25,8 +25,8 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
     <><a className="public-skip-link" href="#main-content">Skip to content</a><main id="main-content" tabIndex={-1} className="onboarding-shell">
       <div className="onboarding-top"><Logo /></div>
       <section className="onboarding-card first-win-onboarding">
-        <h1>Setup is complete</h1>
-        <p className="onboarding-intro">Your follow-ups are on Today, and the Marketplace has more ready-made Mixes to add.</p>
+        <h1>Your follow-ups are in Today</h1>
+        <p className="onboarding-intro">Open Today to see who needs a follow-up and when.</p>
         {params.verified === "1" && <Notice type="success">Your email is verified.</Notice>}
         <div className="page-actions"><Link className="button primary" href="/jumps">Open Today</Link><Link className="button" href="/marketplace">Browse the Marketplace</Link></div>
         <p>Want a different starting point? <Link href="/onboarding?again=1">Run setup again</Link>.</p>

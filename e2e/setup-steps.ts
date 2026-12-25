@@ -9,7 +9,7 @@ export async function setupStep(page: Page, name: "Your business" | "The follow-
     const before = page.getByRole("group", { name: STEPS[index - 1], exact: true }), now = page.getByRole("group", { name: step, exact: true });
     // A press before React attaches does nothing, so press again until the step opens.
     await expect(async () => {
-      if (await before.isVisible()) await page.getByRole("button", { name: "Continue", exact: true }).click();
+      if (await before.isVisible()) await page.getByRole("button", { name: index === 1 ? "Set up business details" : "Review first follow-up", exact: true }).click();
       if (step === name || await now.isVisible()) await expect(now).toBeVisible({ timeout: 1_000 });
     }).toPass();
   }

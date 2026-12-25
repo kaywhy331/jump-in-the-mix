@@ -93,7 +93,7 @@ test("one Mixes section lists each Mix once with where it stands, and Review sta
   expect(await top(".contact-mixes")).toBeLessThan(await top("#contact-history"));
   // Review appears once, on the Next card; the old blocks and the extra ways to start a Mix are gone.
   await expect(page.getByRole("region", { name: "Next follow-up" }).locator(".contact-review-button")).toHaveCount(1);
-  await expect(page.getByRole("region", { name: "Next follow-up" }).getByRole("link", { name: "Review", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Next follow-up" }).getByRole("link", { name: "Review follow-up", exact: true })).toBeVisible();
   for (const gone of ["Connected Mixes", "Start a follow-up", "Other stopped Mixes"]) await expect(page.getByText(gone, { exact: true })).toHaveCount(0);
   await expect(page.locator("#dates-and-mixes > summary")).toContainText("Dates, preferences and custom fields");
   await expect(page.locator("#dates-and-mixes").getByRole("heading", { name: "Mixes" })).toHaveCount(0);
@@ -298,7 +298,7 @@ test("the person's Journey work sits in its Mix's menu, without Review", async (
   // Its controls are 44px tall in the menu, text buttons and links included (A11Y-01).
   const short = await work.evaluate(card => [...card.querySelectorAll<HTMLElement>("button, a[href], summary")].filter(element => element.getClientRects().length && element.getBoundingClientRect().height < 44).map(element => element.textContent?.trim()));
   expect(short).toEqual([]);
-  await expect(page.getByRole("link", { name: "Review", exact: true })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Review follow-up", exact: true })).toHaveCount(1);
   await work.getByRole("button", { name: "Pause this work" }).click();
   await expect(work.locator(".status-pill")).toHaveText("Paused");
   await page.keyboard.press("Escape");

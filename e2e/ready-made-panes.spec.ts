@@ -94,8 +94,8 @@ test("setup returns to the selected preview and creates an editable draft", asyn
   await page.getByRole("complementary", { name: "Ready-made Mix details" }).getByRole("link", { name: "Use this Mix", exact: true }).click();
   await page.getByLabel("Mix name", { exact: true }).fill("My personal ready-made copy");
   await expect(page.getByLabel("After setup")).toHaveValue("DRAFT");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Choose people", exact: true }).click();
+  await page.getByRole("button", { name: "Review Mix", exact: true }).click();
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
   await expect(page).toHaveURL(/\/mixes\?mix=[^&]+&imported=1/, { timeout: 60_000 });
   const copy = await prisma.mix.findFirstOrThrow({ where: { workspaceId, name: "My personal ready-made copy" }, include: { steps: true } });

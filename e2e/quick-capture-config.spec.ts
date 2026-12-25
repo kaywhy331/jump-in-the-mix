@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { prisma } from "../src/lib/prisma";
 import AxeBuilder from "@axe-core/playwright";
+import { openMixSection } from "./mix-editor";
 
 const local = /^postgres(?:ql)?:\/\/[^@]*@(?:localhost|127\.0\.0\.1):\d+\/jitm_design_/.test(process.env.DATABASE_URL ?? "");
 test.skip(!local, "Disposable local database only");
@@ -29,7 +30,7 @@ async function openCapture(page: Page, text: string) {
   await page.goto("/contacts");
   await page.getByRole("button", { name: "Quick Add", exact: true }).filter({ visible: true }).click();
   await page.getByLabel("What do you want to remember?").fill(text);
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Review updates", exact: true }).click();
   return page.getByRole("dialog", { name: "Quick Add", exact: true });
 }
 for (const theme of ["light", "dark"]) for (const width of [390, 834, 1440]) {
@@ -93,6 +94,7 @@ async function author(page: Page, name: string) {
   await page.getByLabel("Mix name", { exact: true }).fill(name);
   await page.getByRole("combobox", { name: "When should it start?", exact: true }).selectOption("MANUAL_START");
   await page.getByRole("combobox", { name: "After saving", exact: true }).selectOption("ACTIVE");
+  await openMixSection(page, "beats");
   await page.getByRole("combobox", { name: "Channel", exact: true }).selectOption("PHONE_CALL");
   await page.getByLabel("Call notes", { exact: true }).fill("Ask about the estimate.");
 }
@@ -107,7 +109,7 @@ test("activation preference persists, defaults to review and allows an optional 
   await expect(page).toHaveURL(/\/mixes\?mix=[^&]+&view=edit&created=manual/);
   await page.goto("/account/preferences/starting-mixes");
   await page.getByRole("combobox", { name: /^Mix activation/ }).selectOption("DIRECT");
-  await page.getByRole("button", { name: "Save activation preference", exact: true }).click();
+  await page.getByRole("button", { name: "Save Mix defaults", exact: true }).click();
   await expect(page.getByText("Mix activation preference saved.", { exact: true })).toBeVisible();
   await page.goto("/account/preferences/starting-mixes"); await expect(page.getByRole("combobox", { name: /^Mix activation/ })).toHaveValue("DIRECT");
   const name = `Direct Mix ${randomUUID()}`;
@@ -122,9 +124,9 @@ for (const reviewBeforeActivation of [true, false]) test(`ready-made setup honor
   await prisma.userPreference.update({ where: { userId }, data: { reviewMixActivation: reviewBeforeActivation } });
   await page.goto(`/templates/${templateId}/use`);
   await page.getByLabel("After setup", { exact: true }).selectOption("ACTIVE");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Choose people", exact: true }).click();
   await page.getByLabel("Everyone").check();
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Review Mix", exact: true }).click();
   await page.getByRole("button", { name: reviewBeforeActivation ? "Review and start" : "Save and activate", exact: true }).click();
   if (reviewBeforeActivation) await page.getByRole("dialog").getByRole("button", { name: "Start the Mix", exact: true }).click();
   // The setup ends on the Mix itself, with a result that says it started; the activation is checked on the saved Mix.

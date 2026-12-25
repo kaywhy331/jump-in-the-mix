@@ -130,7 +130,7 @@ test("import review counts the rows with no phone or email and asks before queue
   await signIn(page);
   await page.goto("/contacts/import");
   await page.locator('input[type="file"]').setInputFiles({ name: `no-methods-${suffix}.csv`, mimeType: "text/csv", buffer: Buffer.from(csv) });
-  await expect(page.getByRole("heading", { name: "Review issues" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Review import" })).toBeVisible();
 
   // The warning is on screen before anything is queued, and its control opens the mapping editor.
   const warning = page.getByRole("status").filter({ hasText: "2 of 3 rows have no phone or email" });
@@ -148,6 +148,6 @@ test("import review counts the rows with no phone or email and asks before queue
   await expect(dialog).toContainText("2 of 3 rows have no phone or email");
   await dialog.getByRole("button", { name: "Go back" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("heading", { name: "Review issues" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Review import" })).toBeVisible();
   expect(await prisma.contact.count({ where: { workspaceId: "demo_workspace", lastName: { contains: suffix } } })).toBe(0);
 });

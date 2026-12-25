@@ -57,6 +57,36 @@ export function CalendarEntryForm({ contacts, contactId = "", timezone, date, en
   useEffect(() => {
     if (contactOpen) document.getElementById(`${contactListId}-${highlightedContact}`)?.scrollIntoView({ block: "nearest" });
   }, [contactOpen, contactListId, highlightedContact]);
+  // Closing the list makes the form shorter. Wait until the press that took the focus has ended, so the button
+  // under the finger or pointer does not move away before it gets the click.
+  const pressing = useRef(false);
+  useEffect(() => {
+    if (!contactOpen) return;
+    const down = () => { pressing.current = true; };
+    const up = () => { pressing.current = false; };
+    window.addEventListener("pointerdown", down, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", up, true);
+    return () => {
+      up();
+      window.removeEventListener("pointerdown", down, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", up, true);
+    };
+  }, [contactOpen]);
+  const closeContacts = () => {
+    const close = () => window.setTimeout(() => {
+      if (document.activeElement !== contactInput.current) setContactOpen(false);
+    });
+    if (!pressing.current) { close(); return; }
+    const ended = () => {
+      window.removeEventListener("pointerup", ended);
+      window.removeEventListener("pointercancel", ended);
+      close();
+    };
+    window.addEventListener("pointerup", ended);
+    window.addEventListener("pointercancel", ended);
+  };
   const chooseContact = (contact?: { id: string; displayName: string }) => {
     selectedContact.current = contact;
     setValues(current => ({ ...current, contactId: contact?.id ?? "", resolvedContactId: "" }));
@@ -129,13 +159,22 @@ export function CalendarEntryForm({ contacts, contactId = "", timezone, date, en
     <div className="field full calendar-title"><label htmlFor={`${fieldId}-title`}>Title</label><input id={`${fieldId}-title`} name="title" maxLength={160} value={values.title} onChange={event => update("title", event.target.value)} placeholder="For example, Discovery call" required /><FieldError name={`${fieldId}-title`} messages={{ valueMissing: "Give this event a title." }} /></div>
     <label className="field calendar-kind"><span>Event type</span><select name="kind" value={values.kind} onChange={event => update("kind", event.target.value)}><option value="MEETING">Meeting</option><option value="BLOCK">Time block</option></select></label>
     <input type="hidden" name="contactId" value={values.kind === "MEETING" ? values.contactId : ""} />
+    <div className="field full calendar-form-row"><span className="field-label">When</span><WhenPicker label="Starts" timezone={values.timezone} locale={locale} date={values.date} time={values.time} availability={availability ?? undefined} allowOverlap={values.allowOverlap} onChange={next => setValues(current => ({ ...current, date: next.date, time: next.time ?? current.time }))} /></div>
+    <div className="field full calendar-form-row calendar-timezone"><TimezonePicker defaultValue={values.timezone} onChange={zone => update("timezone", zone)} label="Time zone" /><small>Times are {zoneLabel(values.timezone)}. Changing the time zone keeps the same clock times.</small></div>
+    <div className="field full when-duration calendar-form-row"><span className="field-label">Duration</span>
+      <div className="when-chips" role="group" aria-label="How long">{DURATIONS.map(minutes => <button type="button" key={minutes} className="when-chip" aria-pressed={values.duration === minutes} onClick={() => update("duration", minutes)}>{formatDurationLabel(minutes)}</button>)}<button type="button" className="when-chip" aria-pressed={values.duration === "custom"} onClick={() => update("duration", "custom")}>Custom end</button></div>
+      {values.duration === "custom" ? <div className="when-duration-custom"><label htmlFor={`${fieldId}-ends`}>Ends</label><input id={`${fieldId}-ends`} type="datetime-local" aria-label="Ends" value={values.customEnd} onChange={event => update("customEnd", event.target.value)} required /><FieldError name={`${fieldId}-ends`} messages={{ valueMissing: "Choose when the event ends.", badInput: "Enter a full end date and time." }} /></div> : <p className="when-ends-summary">{endSummary}</p>}
+    </div>
+    <details className="field full calendar-extra-details" open={Boolean(initialValues.contactId || entry?.location || choice.length || searchParams.get("q"))}>
+      <summary>{values.kind === "MEETING" ? "Contact, location and follow-up" : "Location"}</summary>
+      <div className="form-grid">
     {values.kind === "MEETING" && <div className="field full calendar-form-row calendar-with">
       <label htmlFor={`${contactListId}-input`}>Contact (optional)</label>
       <div className="calendar-contact-picker">
         <input id={`${contactListId}-input`} ref={contactInput} role="combobox" aria-autocomplete="list" aria-expanded={contactOpen} aria-controls={contactListId} aria-describedby={`${contactListId}-hint`}
           aria-activedescendant={contactOpen ? `${contactListId}-${highlightedContact}` : undefined} autoComplete="off" maxLength={160} placeholder="Search saved contacts"
           value={contactOpen && contactSearch !== null ? contactSearch : values.contactId ? selectedContact.current?.displayName ?? "" : contactSearch ?? searchParams.get("q") ?? ""}
-          onFocus={() => { setContactOpen(true); setActiveContact(0); }} onBlur={() => setContactOpen(false)}
+          onFocus={() => { setContactOpen(true); setActiveContact(0); }} onBlur={closeContacts}
           onChange={event => { setContactSearch(event.target.value); setContactOpen(true); setActiveContact(0); setNewPersonOpen(false); }}
           onKeyDown={event => {
             if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -159,7 +198,7 @@ export function CalendarEntryForm({ contacts, contactId = "", timezone, date, en
         <label className="field"><span>Phone (optional)</span><input name="newContactPhone" inputMode="tel" autoComplete="off" value={values.newContactPhone} onChange={event => updatePerson("newContactPhone", event.target.value)} placeholder="(555) 555-0123" /></label>
         <label className="field"><span>Email (optional)</span><input name="newContactEmail" inputMode="email" autoComplete="off" value={values.newContactEmail} onChange={event => updatePerson("newContactEmail", event.target.value)} placeholder="jordan@example.com" /></label>
         {choice.length > 0 && <fieldset className="field full contact-choice"><legend ref={choiceRef} tabIndex={-1}>Which saved person is this visit with?</legend>
-          <p className="muted-copy">More than one saved person matches the phone or email you entered. Choose one, or change the phone or email. Everything you entered is kept, and nothing has been saved yet.</p>
+          <p className="muted-copy">Several contacts share these details. Choose the person for this visit or change the phone or email.</p>
           {choice.map(candidate => <label className="checkbox-card" key={candidate.id}><input type="radio" name="resolvedContactId" value={candidate.id} checked={values.resolvedContactId === candidate.id} onChange={() => update("resolvedContactId", candidate.id)} required /><span><strong>{candidate.displayName}</strong><small>Matches the {candidate.matched.join(" and ")} you entered</small></span></label>)}
           <FieldError name="resolvedContactId" messages={{ valueMissing: "Choose the saved person this visit is with, or change the phone or email." }} />
         </fieldset>}
@@ -167,15 +206,11 @@ export function CalendarEntryForm({ contacts, contactId = "", timezone, date, en
       </div>
     </div>}
     </div>}
-    <div className="field full calendar-form-row"><span className="field-label">When</span><WhenPicker label="Starts" timezone={values.timezone} locale={locale} date={values.date} time={values.time} availability={availability ?? undefined} allowOverlap={values.allowOverlap} onChange={next => setValues(current => ({ ...current, date: next.date, time: next.time ?? current.time }))} /></div>
-    <div className="field full calendar-form-row calendar-timezone"><TimezonePicker defaultValue={values.timezone} onChange={zone => update("timezone", zone)} label="Event timezone" /><small>Times are {zoneLabel(values.timezone)}. Changing the time zone keeps the clock times you entered.</small></div>
-    <div className="field full when-duration calendar-form-row"><span className="field-label">Duration</span>
-      <div className="when-chips" role="group" aria-label="How long">{DURATIONS.map(minutes => <button type="button" key={minutes} className="when-chip" aria-pressed={values.duration === minutes} onClick={() => update("duration", minutes)}>{formatDurationLabel(minutes)}</button>)}<button type="button" className="when-chip" aria-pressed={values.duration === "custom"} onClick={() => update("duration", "custom")}>Custom end</button></div>
-      {values.duration === "custom" ? <div className="when-duration-custom"><label htmlFor={`${fieldId}-ends`}>Ends</label><input id={`${fieldId}-ends`} type="datetime-local" aria-label="Ends" value={values.customEnd} onChange={event => update("customEnd", event.target.value)} required /><FieldError name={`${fieldId}-ends`} messages={{ valueMissing: "Choose when the event ends.", badInput: "Enter a full end date and time." }} /></div> : <p className="when-ends-summary">{endSummary}</p>}
-    </div>
-    <label className="field full calendar-form-row"><span>Where (optional)</span><input name="location" maxLength={200} value={values.location} onChange={event => update("location", event.target.value)} placeholder="Address or place, for reminders" /></label>
+    <label className="field full calendar-form-row"><span>Location (optional)</span><input name="location" maxLength={200} value={values.location} onChange={event => update("location", event.target.value)} placeholder="Address or place, for reminders" /></label>
     {values.kind === "MEETING" && plans.length > 0 && !entry && <label className="field full"><span>Follow-up Mix for this visit (optional)</span><select name="planId" value={values.planId} onChange={event => update("planId", event.target.value)}><option value="">No Mix</option>{plans.map(plan => <option key={plan.id} value={plan.id}>{plan.name}</option>)}</select><small>Its reminders and check-ins line up with this appointment and move with it. Nothing is sent automatically unless you turn that on for this visit.</small></label>}
-    {values.kind === "MEETING" && plans.length === 0 && !entry && <p className="muted-copy field full">No Mix is ready to line up with a visit yet. <Link href="/mixes/new?custom=1" className="inline-action">Create a Mix</Link> with the cue “When I start it for someone” and start it; no one needs to be enrolled first.</p>}
+    {values.kind === "MEETING" && plans.length === 0 && !entry && <p className="muted-copy field full"><Link href="/mixes/new?custom=1" className="inline-action">Set up a Mix for visits</Link> and choose “When I start it for someone”.</p>}
+      </div>
+    </details>
     <details className="field full calendar-extra-details" open={Boolean(entry?.link || entry?.details)}><summary>More event details</summary><div className="form-grid">
     <div className="field full"><label htmlFor={`${fieldId}-link`}>Link to join or find it (optional)</label><input id={`${fieldId}-link`} name="link" type="url" inputMode="url" maxLength={500} value={values.link} onChange={event => update("link", event.target.value)} placeholder="https://" /><FieldError name={`${fieldId}-link`} messages={{ typeMismatch: "Enter a full https link to join or find the appointment." }} /></div>
     <label className="field full"><span>Details the customer should be reminded of (optional)</span><textarea name="details" maxLength={1000} rows={2} value={values.details} onChange={event => update("details", event.target.value)} placeholder="What to bring, where to park, who to ask for" /></label>

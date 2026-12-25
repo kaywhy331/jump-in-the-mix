@@ -39,7 +39,7 @@ async function signIn(page: Page, owner: typeof owners[number]) {
 }
 async function notifications(page: Page) {
   await page.goto("/settings/notifications"); await ready(page);
-  await expect(page.getByRole("button", { name: "Turn on", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Turn on device reminders", exact: true })).toBeVisible();
 }
 test.beforeEach(async ({ context }, testInfo) => {
   const endpoint = `https://fcm.googleapis.com/fcm/send/local-ui-${testInfo.testId}-${testInfo.retry}`;
@@ -62,14 +62,14 @@ test.beforeEach(async ({ context }, testInfo) => {
 test("a shared browser needs explicit opt-in for its new account and sign-out stops delivery", async ({ page, context }) => {
   await signIn(page, owners[0]); await notifications(page);
   const endpoint = await page.evaluate(() => (window as any).pushFixture.endpoint as string);
-  await page.getByRole("button", { name: "Turn on", exact: true }).click();
+  await page.getByRole("button", { name: "Turn on device reminders", exact: true }).click();
   await expect(page.getByText("Push reminders are on", { exact: true })).toBeVisible();
   const first = await prisma.pushSubscription.findUniqueOrThrow({ where: { endpoint } }); expect(first.sessionId).toBeTruthy();
   const other = await context.newPage(); await signIn(other, owners[1]);
   await expect(page.locator(".app-shell")).toHaveCount(0);
   expect((await prisma.pushSubscription.findUniqueOrThrow({ where: { endpoint } })).sessionId).toBeNull();
   await notifications(other);
-  await other.getByRole("button", { name: "Turn on", exact: true }).click();
+  await other.getByRole("button", { name: "Turn on device reminders", exact: true }).click();
   await expect(other.getByText("Push reminders are on", { exact: true })).toBeVisible();
   const current = await prisma.pushSubscription.findUniqueOrThrow({ where: { endpoint } });
   expect(current.userId).toBe(owners[1].id); expect(current.sessionId).not.toBe(first.sessionId);
@@ -77,11 +77,11 @@ test("a shared browser needs explicit opt-in for its new account and sign-out st
     await other.emulateMedia({ colorScheme }); await other.setViewportSize({ width: 390, height: 844 });
     expect((await axeInPage(other).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
   }
-  await other.getByRole("button", { name: "Turn off", exact: true }).click();
+  await other.getByRole("button", { name: "Turn off device reminders", exact: true }).click();
   await expect(other.getByText("Push reminders are off", { exact: true })).toBeVisible();
   expect(await prisma.pushSubscription.findUnique({ where: { endpoint } })).toBeNull();
   expect(await other.evaluate(() => (window as any).pushFixture.unsubscribes)).toBe(0);
-  await other.getByRole("button", { name: "Turn on", exact: true }).click();
+  await other.getByRole("button", { name: "Turn on device reminders", exact: true }).click();
   await expect(other.getByText("Push reminders are on", { exact: true })).toBeVisible();
   await other.goto("/more"); await ready(other);
   await other.getByRole("button", { name: "Sign out", exact: true }).click(); await expect(other).toHaveURL(/\/signed-out/);
@@ -92,7 +92,7 @@ test("a shared browser needs explicit opt-in for its new account and sign-out st
 test("a permission result from an old tab cannot enable reminders for the next account", async ({ page, context }) => {
   await signIn(page, owners[0]); await notifications(page);
   const endpoint = await page.evaluate(() => { (window as any).pushFixture.pausePermission = true; return (window as any).pushFixture.endpoint as string; });
-  await page.getByRole("button", { name: "Turn on", exact: true }).click();
+  await page.getByRole("button", { name: "Turn on device reminders", exact: true }).click();
   await page.waitForFunction(() => (window as any).pushFixture.permissionPending);
   const other = await context.newPage(); await signIn(other, owners[1]);
   await expect(page.locator(".app-shell")).toHaveCount(0);

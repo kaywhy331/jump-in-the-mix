@@ -46,7 +46,7 @@ export default async function SettingsPage() {
   const groups: SettingsGroup[] = [
     { id: "business", title: "Your business", rows: [
       { href: "/settings/business", title: "My business", value: workspace.profile?.company || "Business name not set", icon: "business" },
-      { href: "/calendar", title: "Calendar & time blocks", value: `${countLabel(calendarCount, "calendar connection")} on`, icon: "calendar" },
+      { href: "/calendar?settings=1#calendar-connections", title: "Calendar connections", value: `${countLabel(calendarCount, "calendar connection")} on`, icon: "calendar" },
       { href: "/account/preferences/scheduling", title: "Working hours and scheduling", value: `Follow-ups at ${timeOfDayLabel(schedule.defaultFollowUpMinutes, display.locale)} · ${zoneLabel(display.timeZone)}`, icon: "calendar" },
       { href: "/settings/sending", title: "Sending to customers", value: automaticChannels.length ? `Automatic ${automaticChannels.join(" and ")} on` : "You review and send", icon: "message" }
     ] },

@@ -24,6 +24,33 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--brand); }
 @media (width < 768px) {
   input, select { font-size: var(--type-body); }
 }
+
+/* Keep settings and supporting explanations close to their controls. */
+:is(.account-preferences-page, .settings-business-page, .account-page, .page--form) :is(.field, .form-stack) > :is(input:not([type="checkbox"],[type="radio"]), select, textarea),
+.contact-editor .field > input[name="company"], .mix-editor-form .field > input[name="name"] {
+  max-width: 40rem;
+}
+:is(.page--form, .page--content, .account-page, .account-preferences-page, .settings-business-page, .auth-card, .staff-shell, .public-document, .calendar-entry-form, .onboarding-step-card) :is(p, .muted-copy, .field small) {
+  max-inline-size: 65ch; text-wrap: pretty;
+}
+.support-ticket-page .support-ticket-reference { font-size: var(--type-meta); }
+.connections-page .connection-paths a, .app-main .journey-start-link, .contact-editor .text-button, .page--form .text-button, .import-stage-actions .text-button,
+.app-main :is(.inline-action, a.text-button, button.text-button), .lead-company > summary {
+  min-height: 44px; display: inline-flex; align-items: center; gap: var(--space-1);
+}
+.lead-company > summary { display: list-item; line-height: 44px; cursor: pointer; }
+.button:active:not(:disabled) { filter: brightness(.92); }
+@media (min-width: 1100px) {
+  .settings-business-page .signature-editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .settings-business-page .signature-editor > label.field { grid-column: 1; }
+  .settings-business-page .signature-editor > div.field { grid-column: 2; grid-row: 1 / 4; padding-inline-start: var(--space-4); border-left: 1px solid var(--line); }
+  .settings-business-page .signature-editor > .save-area { grid-column: 1; }
+}
+@media (max-width: 900px) {
+  .app-main .button.primary:not(.icon-button), .app-main .save-bar > .button { min-height: 48px; }
+  .app-main :is(input:not([type=radio],[type=checkbox]),select,textarea):not([type=hidden]) { font-size: var(--type-body); }
+  .app-main :is(input,select,textarea,summary,button,a) { scroll-margin-block: var(--space-3) calc(var(--phone-nav-height, 0px) + 76px); }
+}
 .button { background: var(--raised); border-color: var(--border); border-radius: var(--radius-control); font-weight: 600; min-height: 44px; box-shadow: none; }
 @media (hover: hover) and (pointer: fine) { .button:hover { transform: none; background: var(--surface); box-shadow: none; } }
 .button.primary { background: var(--violet); border-color: var(--violet); color: var(--on-violet); }

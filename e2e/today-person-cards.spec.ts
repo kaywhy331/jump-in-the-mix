@@ -202,8 +202,8 @@ test("one person's follow-ups due today share one card under Today, led by the e
     "Skip this text for Gwen Group", "Review message for Gwen Group: Text, 1 day overdue", "More options for Gwen Group: Text, 1 day overdue",
     "Review call for Gwen Group: Call at 12:02 AM", "More options for Gwen Group: Call at 12:02 AM"
   ]);
-  // The second row is short: its chevron and its options stay side by side, and neither touches the first row's button.
-  const boxes = await Promise.all([lead.getByRole("button", { name: /^Review message/ }).locator("svg"), also.locator(".jump-open-card svg"), also.getByRole("button", { name: /^More options/ })].map(part => part.boundingBox()));
+  // Measure the row targets themselves. Each review and options button needs its own hit area.
+  const boxes = await Promise.all([lead.getByRole("button", { name: /^Review message/ }), lead.getByRole("button", { name: /^More options/ }), also.getByRole("button", { name: /^Review call/ }), also.getByRole("button", { name: /^More options/ })].map(part => part.boundingBox()));
   const overlap = boxes.some((a, i) => boxes.slice(i + 1).some(b => a!.x < b!.x + b!.width && b!.x < a!.x + a!.width && a!.y < b!.y + b!.height && b!.y < a!.y + a!.height));
   expect(overlap, JSON.stringify(boxes)).toBe(false);
   // Sections count what they show; the header counts every overdue follow-up, Gwen's text included.
@@ -438,6 +438,7 @@ test("work categories and real task lines remain usable at 320px with 200% text"
     await page.setViewportSize({ width: 320, height: 844 });
     await page.goto("/jumps"); await ready(page);
     await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    await page.locator(".today-progress summary").press("Enter");
     const categories = page.getByRole("list", { name: "Work categories" });
     await expect(categories.locator("li")).toHaveText(["Overdue · 2", "Due today · 3", "Needs your input · 1", "Upcoming · 1"]);
     expect((await categories.boundingBox())!.width).toBeGreaterThan(240);
@@ -453,7 +454,7 @@ test("work categories and real task lines remain usable at 320px with 200% text"
       await applyRenderedTheme(page, theme);
       await page.evaluate(() => document.fonts.ready);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-      for (const line of [categories, card(page, id.gwenText).locator(".jump-task-line"), card(page, id.gwenCall).locator(".jump-task-line")]) {
+      for (const line of [categories, card(page, id.gwenText).locator(".jump-task-line"), card(page, id.gwenCall).locator(".jump-also-due-row").first()]) {
         await expect(line).toBeVisible();
         expect(await line.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
       }

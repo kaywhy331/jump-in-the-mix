@@ -41,12 +41,12 @@ test("Quick Add carries recognized fields into Contact and follow-up creation", 
   await page.getByRole("button", { name: "Quick Add", exact: true }).first().click();
   const dialog = page.getByRole("dialog", { name: "Quick Add" });
   await dialog.getByLabel("What do you want to remember?").fill("Follow up with Jordan Lee next Monday about the proposal");
-  await dialog.getByRole("button", { name: "Continue", exact: true }).click();
+  await dialog.getByRole("button", { name: "Review updates", exact: true }).click();
 
   // Continue opens the review inside the dialog: the recognized person and follow-up are
   // prefilled together and saved in one step (nothing is saved here).
   await expect(dialog.getByText("Saving as", { exact: true })).toBeVisible();
-  await expect(dialog.getByRole("region", { name: "Person", exact: true }).getByRole("heading", { name: "New person", exact: true })).toBeVisible();
+  await expect(dialog.getByRole("region", { name: "Person", exact: true }).getByRole("heading", { name: "New contact", exact: true })).toBeVisible();
   await expect(dialog.getByLabel("Name or search for someone", { exact: true })).toHaveValue("Jordan Lee");
   await expect(dialog.getByRole("checkbox", { name: "Follow-up", exact: true })).toBeChecked();
   await expect(dialog.getByLabel("Follow-up date", { exact: true })).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
@@ -62,7 +62,7 @@ test("Quick Add carries a recognized phone without folding it into the Contact n
   await page.getByRole("button", { name: "Quick Add", exact: true }).first().click();
   const dialog = page.getByRole("dialog", { name: "Quick Add" });
   await dialog.getByLabel("What do you want to remember?").fill("Add Sam with 626-555-0100");
-  await dialog.getByRole("button", { name: "Continue", exact: true }).click();
+  await dialog.getByRole("button", { name: "Review updates", exact: true }).click();
   // The review names the new person without the number and lists the number as their phone.
   await expect(dialog.getByText("Saving as", { exact: true })).toBeVisible();
   await expect(dialog.getByLabel("Name or search for someone", { exact: true })).toHaveValue("Sam");

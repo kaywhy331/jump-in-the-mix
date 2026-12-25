@@ -31,14 +31,14 @@ export default async function AdminSystemSettingsPage() {
             <div className="section-label"><h2>{category}</h2><span>{settings.filter((setting) => setting.category === category).length} settings</span></div>
             <div className="admin-setting-grid">
               {settings.filter((setting) => setting.category === category).map((setting) => (
-                <article className="card admin-setting-card" key={setting.key}>
-                  <div className="admin-setting-heading">
+                <details name="library-setting" className="card admin-setting-card" key={setting.key}>
+                  <summary className="admin-setting-heading">
                     <div><h3>{setting.label}</h3></div>
                     <span className={setting.isCustomized ? "status-pill done" : "status-pill"}>{setting.isCustomized ? "Customized" : "Default"}</span>
-                  </div>
+                  </summary>
                   <LibraryOptionsForm revision={setting.updatedAt?.toISOString() ?? "default"} settingKey={setting.key} options={listOptions(setting.value)} allowed={[...setting.defaultValue]} />
                   {setting.updatedAt && <small>Last changed {formatDateTime(setting.updatedAt, displayPreferences)}</small>}
-                </article>
+                </details>
               ))}
             </div>
           </section>

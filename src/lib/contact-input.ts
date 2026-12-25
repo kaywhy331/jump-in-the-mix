@@ -49,6 +49,12 @@ export function normalizePhone(value: string): string | null {
   return trimmed.startsWith("+") ? `+${digits}` : digits;
 }
 
+// Only screen new entries. Existing stored lookup keys must remain readable.
+export function hasUnexpectedPhoneText(value: string): boolean {
+  const main = value.trim().replace(/^tel:/i, "").replace(/(?:[;,]?\s*(?:ext(?:ension)?\.?|x)\s*[:=]?\s*\d+)$/i, "");
+  return /\p{L}/u.test(main);
+}
+
 export function buildEmailInputs(values: string[], labels: string[], primaryRaw?: string): ContactMethodInput[] {
   const requestedIndex = requestedPrimaryIndex(primaryRaw, values.length);
   let requestedKey: string | null = null;
@@ -83,6 +89,7 @@ export function buildPhoneInputs(values: string[], labels: string[], primaryRaw?
   for (let index = 0; index < values.length; index += 1) {
     const value = clean(values[index]);
     if (!value) continue;
+    if (hasUnexpectedPhoneText(value)) throw new Error(`Check the phone number “${value}”. Use digits and put any extension at the end.`);
     if (!normalizePhone(value)) throw new Error(`Invalid phone number: ${value}`);
     const normalized = keyFor(value);
     if (index === requestedIndex) requestedKey = normalized;

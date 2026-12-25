@@ -242,6 +242,7 @@ test.describe("signed-in forms", () => {
     await title.fill("Inline error fixture");
     await expectFixed(title);
     // A search left unchosen keeps the page's own wording, now beside the field.
+    await form.getByText("Contact, location and follow-up", { exact: true }).click();
     const search = form.getByRole("combobox", { name: "Contact (optional)" });
     await search.fill("Nobody by this name");
     await save.click();
@@ -263,7 +264,8 @@ test.describe("signed-in forms", () => {
     await page.goto("/calendar?new=1&date=2026-10-15"); await ready(page);
     const form = page.locator(".calendar-entry-form");
     const title = form.getByRole("textbox", { name: "Title", exact: true });
-    const where = form.getByRole("textbox", { name: "Where (optional)", exact: true });
+    await form.getByText("Contact, location and follow-up", { exact: true }).click();
+    const where = form.getByRole("textbox", { name: "Location (optional)", exact: true });
     const heard = await announcements(form);
     // Enter in the empty title: focus stays there, and the alert says what to fix.
     await title.focus();

@@ -14,9 +14,9 @@
 .staff-shell .page-header h1 { font-size: 1.5rem; line-height: 1.2; margin: 0; letter-spacing: -.025em; }
 .staff-shell .page-header p { display: block; margin-top: 4px; font-size: .8125rem; line-height: 1.4; }
 .staff-shell .page-actions { gap: 8px 12px; }
-.staff-shell .button { min-height: 36px; padding: 7px 12px; font-size: .8125rem; border-radius: 6px; box-shadow: none; }
+.staff-shell .button { min-height: 44px; padding: 7px 12px; font-size: .8125rem; border-radius: 6px; box-shadow: none; }
 @media (hover: hover) and (pointer: fine) { .staff-shell .button:hover { transform: none; } }
-.staff-shell .button.small { min-height: 32px; padding: 5px 10px; }
+.staff-shell .button.small { min-height: 44px; padding: 5px 10px; }
 .staff-shell input:not([type=checkbox]):not([type=radio]), .staff-shell select, .staff-shell textarea { min-height: 36px; padding: 7px 10px; border-radius: 6px; font-size: .875rem; }
 .staff-shell textarea { min-height: 64px; }
 .staff-shell .field { gap: 4px; }
@@ -37,7 +37,7 @@
 .staff-shell .admin-content-tabs a { min-height: 36px; padding: 7px 10px; border-radius: 6px 6px 0 0; font-size: .8125rem; border-bottom: 2px solid transparent; }
 .staff-shell .admin-content-tabs a[aria-current=page] { border-bottom-color: var(--brand); }
 .staff-shell .admin-area-tabs { margin-bottom: 16px; }
-.staff-shell .admin-updated, .staff-shell .admin-result-summary { font-size: .75rem; }
+.staff-shell .admin-updated, .staff-shell .admin-result-summary { font-size: var(--type-meta); }
 .staff-shell .admin-result-summary { margin-block: 10px; }
 .staff-shell .admin-refresh { margin-block: 8px; }
 .staff-shell .admin-library-search, .staff-shell .filter-bar { gap: 8px; align-items: end; }
@@ -45,7 +45,7 @@
 .staff-shell .admin-library-search .field:has(input[type=search]) { flex: 2 1 220px; }
 .staff-shell .admin-library-search input[type=search], .staff-shell .admin-library-search select { width: 100%; }
 .staff-shell .admin-library-search > a { min-height: 36px; }
-.staff-shell .admin-pagination { margin-block: 10px; font-size: .75rem; }
+.staff-shell .admin-pagination { margin-block: 10px; font-size: var(--type-meta); }
 .staff-shell .admin-queue-row { padding: 10px 14px; gap: 8px 16px; }
 .staff-shell .admin-queue-row h2, .staff-shell .admin-queue-row h3 { font-size: .875rem; }
 .staff-shell .admin-queue-row .page-actions { gap: 6px; }
@@ -60,11 +60,11 @@
 .staff-shell .stat-card, .staff-shell .admin-metric-card { min-height: 0; padding: 12px 16px; border: 0; border-radius: 0; margin: 0; box-shadow: none; gap: 3px; }
 .staff-shell .stat-card + .stat-card, .staff-shell .admin-metric-card + .admin-metric-card { border-left: 1px solid var(--line); }
 .staff-shell .stat-card strong, .staff-shell .admin-metric-card strong { font-size: 1.5rem; line-height: 1.2; margin-top: 4px; }
-.staff-shell .stat-card > a, .staff-shell .admin-metric-card small { font-size: .75rem; }
+.staff-shell .stat-card > a, .staff-shell .admin-metric-card small { font-size: var(--type-meta); }
 .staff-shell .admin-pulse-item { padding: 12px 16px; gap: 3px; }
 .staff-shell .admin-pulse-item > span { font-size: .8125rem; }
 .staff-shell .admin-pulse-item > strong { font-size: 1.5rem; }
-.staff-shell .admin-pulse-item > small { font-size: .75rem; }
+.staff-shell .admin-pulse-item > small { font-size: var(--type-meta); }
 .staff-shell .admin-overview-page, .staff-shell .admin-library-page { gap: 16px; }
 .staff-shell .admin-overview-columns { gap: 16px; }
 .staff-shell .admin-panel-heading { padding: 12px 16px; align-items: center; }
@@ -72,7 +72,7 @@
 .staff-shell .admin-action-list a { padding: 10px 16px; gap: 10px; }
 .staff-shell .admin-action-copy { gap: 2px; }
 .staff-shell .admin-action-copy > strong { font-size: .8125rem; }
-.staff-shell .admin-action-copy > small { font-size: .75rem; line-height: 1.4; }
+.staff-shell .admin-action-copy > small { font-size: var(--type-meta); line-height: 1.4; }
 .staff-shell .admin-work-link { padding: 12px 16px; gap: 10px; }
 .staff-shell .admin-work-link > span:first-of-type { gap: 2px; }
 .staff-shell .admin-library-toolbar { gap: 8px; }
@@ -105,7 +105,7 @@
 .staff-shell .admin-detail-columns > .card { margin: 0; }
 .staff-shell .admin-inline-status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 20px; padding-block: 10px; font-size: .8125rem; }
 .staff-shell .admin-inline-status > p { margin: 0; }
-.staff-shell .admin-secondary-note { font-size: .75rem; color: var(--muted); }
+.staff-shell .admin-secondary-note { font-size: var(--type-meta); color: var(--muted); }
 .staff-shell .admin-filter-options { flex-basis: 100%; }
 .staff-shell .admin-filter-options > div { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; padding-top: 8px; }
 .staff-shell .admin-filter-options[open] { padding-bottom: 4px; }
@@ -121,8 +121,8 @@
 .staff-shell .support-admin-ticket.priority-urgent { border-left-color: var(--danger); }
 .staff-shell .support-admin-ticket h2 { font-size: .875rem; margin: 0; }
 .staff-shell .support-ticket-reference { margin: 0 6px 0 0; font-size: .6875rem; }
-.staff-shell .support-admin-ticket p { margin: 3px 0 0; font-size: .75rem; color: var(--muted); }
-.staff-shell .admin-ticket-age { display: grid; gap: 3px; color: var(--muted); font-size: .75rem; text-align: right; }
+.staff-shell .support-admin-ticket p { margin: 3px 0 0; font-size: var(--type-meta); color: var(--muted); }
+.staff-shell .admin-ticket-age { display: grid; gap: 3px; color: var(--muted); font-size: var(--type-meta); text-align: right; }
 .staff-shell .admin-ticket-context { padding: 10px 14px; margin-bottom: 12px; overflow-wrap: anywhere; }
 .staff-shell .support-admin-detail-grid { grid-template-columns: minmax(0,1fr) 300px; gap: 16px; }
 .staff-shell .support-admin-main-column, .staff-shell .support-admin-side-column { gap: 12px; }
@@ -180,7 +180,7 @@
 .staff-shell .admin-admission-columns { margin-top: 12px; grid-template-columns: minmax(220px,.65fr) minmax(0,1.35fr); }
 .staff-shell .admin-pause-options { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 6px 12px; align-items: start; }
 .staff-shell .admin-pause-options label { font-size: .8125rem; }
-.staff-shell .admin-pause-options p { margin: 0; color: var(--muted); font-size: .75rem; }
+.staff-shell .admin-pause-options p { margin: 0; color: var(--muted); font-size: var(--type-meta); }
 .staff-shell .admin-admission-form .notice { margin: 0; }
 .staff-shell .admin-admission-form .admin-release-confirmation { margin: 0; padding-block: 0; }
 @media(max-width:760px) { .staff-shell .admin-admission-columns, .staff-shell .admin-pause-options { grid-template-columns: minmax(0,1fr); } }
@@ -239,7 +239,7 @@
 .staff-shell .admin-waitlist-review { flex-basis: 100%; }
 .staff-shell .admin-waitlist-review ul { max-height: 160px; overflow-y: auto; }
 .staff-shell .admin-admission-form { gap: 10px; }
-.staff-shell .admin-admission-form > p { margin: 0; font-size: .75rem; }
+.staff-shell .admin-admission-form > p { margin: 0; font-size: var(--type-meta); }
 .staff-shell .admin-admission-form .notice p { margin-block: 2px; }
 .staff-shell .admin-support-stats .stat-card { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
 .staff-shell .admin-support-stats .stat-card strong { margin: 0; font-size: 1.25rem; }
@@ -250,6 +250,10 @@
 @media (min-width: 761px) and (height > 480px) {
  html:has(.staff-shell .admin-save-bar) { scroll-padding-bottom: calc(6rem + 24px); }
 }
+/* And below the sticky readiness panel when going back up. */
+@media (height > 480px) {
+ html:has(.staff-shell .admin-draft-readiness) { scroll-padding-top: 9.5rem; }
+}
 @media(min-width:761px) {
  .staff-shell .admin-queue { display: block; max-height: clamp(240px,calc(100svh - 380px),620px); overflow-y: auto; scrollbar-width: thin; }
  .staff-shell .support-admin-ticket-list { max-height: clamp(240px,calc(100svh - 435px),620px); overflow-y: auto; scrollbar-width: thin; }
@@ -258,7 +262,7 @@
  .staff-shell .admin-wording-fields { display: grid; grid-template-columns: minmax(0,1fr) 280px; gap: 16px; align-items: start; }
 }
 .staff-shell .admin-admission-form .notice { padding-block: 7px; }
-.staff-shell .admin-admission-form .notice p { font-size: .75rem; }
+.staff-shell .admin-admission-form .notice p { font-size: var(--type-meta); }
 .staff-shell .admin-wording-fields { min-width: 0; }
 @media(max-width:760px) { .staff-shell .admin-wording-fields { display: grid; gap: 12px; } }
 
@@ -288,4 +292,32 @@
  .staff-shell .admin-save-bar, .staff-shell .admin-sidebar { position: static; }
  .staff-shell .admin-sidebar { max-height: none; overflow-y: visible; }
  html:has(.staff-shell .admin-save-bar) { scroll-padding-block: 16px; }
+}
+
+/* Keep staff navigation readable when the text size or the operator name grows. */
+.staff-shell {
+  & > .public-header { width: 100%; min-width: 0; flex-wrap: wrap; }
+  & > .public-header :is(.logo, .page-actions, .admin-operator, nav) {
+    min-width: 0; max-width: 100%; flex-wrap: wrap; overflow-wrap: anywhere;
+  }
+  & > .public-header a, & .admin-content-tabs a, & .admin-navigation-group > a {
+    display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; white-space: normal;
+  }
+  & :is(.admin-workspace-main, .admin-workspace-main .card, .admin-sidebar, .admin-operator) {
+    overflow-wrap: anywhere; min-width: 0;
+  }
+  & :is(small, .muted-copy, .admin-setting-card summary) { font-size: var(--type-meta); }
+  & .admin-setting-card > summary { min-height: 44px; gap: var(--space-2); cursor: pointer; }
+  & .admin-setting-card[open] > summary { margin-bottom: var(--space-3); }
+  & .admin-setting-card .admin-options-list { max-height: 15rem; overflow-y: auto; }
+  & .admin-option-row .button { min-width: 44px; }
+}
+@media (pointer: coarse), (max-width: 900px) {
+  .staff-shell :is(input:not([type=checkbox],[type=radio]), select, textarea) { min-height: 44px; font-size: var(--type-body); }
+  .staff-shell .button.primary { min-height: 48px; }
+}
+@media (max-width: 760px) {
+  .staff-shell .admin-workspace-main :is(.page-actions,.page-header,.form-actions) { flex-wrap: wrap; min-width: 0; }
+  .staff-shell :is(.page-header > *, .page-actions > *, .form-actions > *, .button) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .staff-shell .admin-operator { margin-left: 0; text-align: left; }
 }

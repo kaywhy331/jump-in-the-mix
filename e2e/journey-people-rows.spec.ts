@@ -32,7 +32,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => { if (workspaceId) await prisma.workspace.delete({ where: { id: workspaceId } }); if (userId) await prisma.user.delete({ where: { id: userId } }); });
 test.beforeEach(async ({ page, context }) => {
   await context.addCookies([{ name: "jitm_session", value: token, url: process.env.APP_URL!, httpOnly: true, sameSite: "Strict" }]);
-  await page.goto("/journey", { waitUntil: "networkidle" });
+  await page.goto("/journey?tools=progress", { waitUntil: "networkidle" });
 });
 async function people(page: Page) {
   const panes = page.getByRole("navigation", { name: "Journey workspace panels", exact: true });

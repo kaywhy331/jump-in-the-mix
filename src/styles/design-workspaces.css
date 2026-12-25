@@ -27,6 +27,13 @@
 .sidebar-utilities a[aria-current="page"] svg { color: var(--violet-mark); }
 .sidebar-utilities svg { width: 20px; height: 20px; }
 .app-main { padding: 32px 36px; }
+/* Today, Contacts and Mixes share the same directory and contact pane edges. */
+@media (min-width: 1200px) {
+  .app-main { --workspace-directory: 360px; --workspace-context: 340px; }
+}
+@media (min-width: 1700px) {
+  .app-main { --workspace-directory: 440px; }
+}
 .demo-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-block-end: var(--space-4); padding-block-end: var(--space-3); border-bottom: 1px solid var(--line); }
 .demo-controls > div { flex: 1 1 auto; }
 .app-main:has(.contacts-page, .mixes-page) > .demo-controls { padding: var(--space-4) var(--page-gutter) var(--space-3); margin: 0; }
@@ -123,14 +130,19 @@
 .review-person-context h3 { font-size: var(--type-meta); color: var(--text-2); margin-block: 16px 8px; }
 .review-mix-name { font-weight: 600; margin: 0 0 6px; }
 .today-review-placeholder { display: none; }
+/* Keep the split workspace in sync with DOCKED_REVIEW_MEDIA. */
 @media (min-width: 768px) and (height > 480px) {
-  .today-page:not(:has(.follow-up-review-sheet[open])) .today-review-placeholder { display: block; position: absolute; top: 0; left: calc(var(--today-queue-width) + 24px); right: 0; padding: 64px 32px; text-align: center; color: var(--text-2); }
+  .today-page:not(:has(.follow-up-review-sheet[open])) .today-review-placeholder { display: block; position: absolute; top: 0; left: var(--today-review-start); right: 0; padding: 64px 32px; text-align: center; color: var(--text-2); }
   .today-review-placeholder h2 { font-family: var(--font-voice); font-weight: 400; font-size: var(--type-title); }
   .app-main:has(.today-page) { padding: 28px 24px; }
-  /* Resolve both columns against the bounded page, never its wider parent.
-     Percentage padding used the parent width and erased the queue on ultrawide screens. */
-  .today-page { --today-queue-width: clamp(300px, 26vw, 440px); position: relative; display: grid; grid-template-columns: var(--today-queue-width) minmax(0, 1fr); column-gap: var(--space-5); align-content: start; min-height: calc(100dvh - 56px); padding: 0; max-width: 1672px; margin-inline: auto; }
-  .today-page > :not(.confirm-dialog) { grid-column: 1; min-width: 0; }
+  .today-page {
+    --today-queue-width: max(300px, 26vw);
+    --today-review-start: calc(var(--today-queue-width) + var(--space-5));
+    position: relative; display: grid; grid-template-columns: var(--today-queue-width) minmax(0, 1fr);
+    column-gap: var(--space-5); align-content: start; min-height: calc(100dvh - 56px);
+    width: 100%; max-width: none; padding: 0; margin: 0;
+  }
+  .today-page > :not(.confirm-dialog, .today-review-placeholder) { grid-column: 1; min-width: 0; }
   .today-page .today-page-header { gap: var(--space-3); }
   .today-page .page-header h1 { font-size: var(--type-title); }
   .today-page .jump-task-card { grid-template-columns: minmax(0, 1fr); padding: 12px 10px; gap: var(--space-2); }
@@ -143,7 +155,7 @@
   .today-page .jump-primary-action { justify-content: flex-end; }
   .today-page .jump-primary-action .button { min-height: 36px; padding: 6px 10px; font-size: var(--type-meta); }
   .today-page .jump-task-card:has(.follow-up-review-sheet[open]) { background: var(--violet-wash); border-radius: var(--radius-control); }
-  .today-page .follow-up-review-sheet { position: absolute; inset: 0 0 auto calc(var(--today-queue-width) + 24px); width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; overflow: visible; background: var(--page); border: 0; z-index: 5; }
+  .today-page .follow-up-review-sheet { position: absolute; inset: 0 0 auto var(--today-review-start); width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; overflow: visible; background: var(--page); border: 0; z-index: 5; }
   .today-page .follow-up-review-sheet > .sheet-panel { position: static; inset: auto; transform: none; width: 100%; max-width: none; height: auto; max-height: none; padding: 0 0 24px 28px; border: 0; border-left: 1px solid var(--line); border-radius: 0; box-shadow: none; overflow: visible; background: var(--page); }
   .today-page .follow-up-review-sheet > .sheet-panel > .sheet-header { position: static; background: var(--page); padding: 12px 0 24px; margin: 0; border: 0; }
   .today-page .follow-up-review-sheet > .sheet-panel > .sheet-body { padding: 0; }
@@ -156,9 +168,19 @@
   .today-page .follow-up-review-sheet .button { min-height: 44px; font-size: var(--type-support); padding: 10px 16px; }
   .today-page .today-pagination { flex-wrap: wrap; font-size: var(--type-meta); }
 }
-@media (min-width: 1600px) {
-  .review-workspace { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: var(--space-6); }
-  .review-person-context { border-top: 0; border-left: 1px solid var(--line); margin: 0; padding: 0 0 0 24px; }
+@media (min-width: 1200px) and (height > 480px) {
+  .app-main:has(> .today-page) { padding: 0; }
+  .app-main:has(> .today-page) > .demo-controls { padding: var(--space-4) var(--page-gutter) var(--space-3); margin: 0; }
+  .app-main > .today-page {
+    --today-review-start: var(--workspace-directory);
+    --today-queue-width: calc(var(--workspace-directory) - 2 * var(--space-5));
+    padding: 28px 0 28px var(--space-5); min-height: 100dvh;
+  }
+  .app-main > .today-page::before {
+    content: ""; position: absolute; inset-block: 0; left: calc(var(--workspace-directory) - 1px);
+    border-left: 1px solid var(--line); pointer-events: none;
+  }
+  .today-page .today-page-header h1 { line-height: 1.2; margin-block: 4px; }
 }
 @media (min-width: 1100px) {
   .calendar-page { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(360px, .85fr); gap: var(--space-5) var(--space-6); align-items: start; }
@@ -411,6 +433,8 @@
 .calendar-contact-context { min-width: 0; padding: 24px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; font-size: var(--type-support); }
 .calendar-contact-context h2 { font-size: var(--type-body); }
 .calendar-contact-context h3 { font-size: var(--type-meta); color: var(--text-2); margin-top: 24px; }
+/* Phone and email stack closely, so each needs a full touch target of its own. */
+.calendar-contact-context p > a { display: inline-flex; align-items: center; min-height: 44px; min-width: 0; }
 .calendar-connections-panel > summary { cursor: pointer; min-height: 44px; padding-block: 12px; }
 @media (min-width: 1100px) {
   .calendar-page { max-width: 1672px; margin-inline: auto; grid-template-columns: 360px minmax(0, 1fr); }
@@ -570,34 +594,13 @@
   .today-page .jump-person-group.next-follow-up-group .jump-card.next-follow-up { margin: 0; border: 0; }
 }
 
-/* One main button in the list (JITM-06 §2.37). The next person's card carries it at full width; every other card is itself
-   the way into its review, with a chevron to say so. Its button fills the card's grid below the card's other controls, so
-   nothing in the card is positioned: the docked review places itself against the page, not the card. */
-.app-shell .today-page .jump-list .jump-task-card:not(.jump-task-complete) { grid-template-columns: minmax(0, 1fr) 44px; }
+/* The entire pending row opens its editor, with independent targets for other actions.
+   The docked review must stay positioned relative to the page, never its row. */
 .app-shell .today-page .jump-list .jump-task-card:not(.jump-task-complete) > .jump-primary-action { display: contents; }
-.app-shell .today-page .jump-task-card:not(.jump-task-complete) .jump-completion-actions { grid-column: 2; z-index: 2; align-self: end; display: grid; }
-.app-shell .today-page .jump-task-card:has(.jump-open-card) > .jump-card-main { grid-area: 1 / 1 / 3 / 2; z-index: 1; align-self: start; pointer-events: none; }
+.today-page .jump-task-card:has(.jump-open-card) > .jump-card-main { z-index: 1; pointer-events: none; }
 .today-page .jump-task-card:has(.jump-open-card) > .jump-card-main :is(a, button, input, summary) { pointer-events: auto; }
-.app-shell .today-page .jump-primary-action > .sheet-trigger:has(> .jump-open-card) { grid-area: 1 / 1 / 3 / 3; z-index: 0; align-self: stretch; display: grid; }
-.app-shell .today-page .jump-primary-action > .sheet-trigger > .jump-open-card { display: flex; flex-direction: row; align-items: flex-start; justify-content: flex-end; width: 100%; height: 100%; min-height: 44px; padding: var(--space-3); border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-2); }
-.app-shell .today-page .jump-primary-action > .sheet-trigger > .jump-open-card > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.app-shell .today-page .jump-primary-action > .sheet-trigger > .jump-open-card:active { background: var(--violet-wash); }
-.app-shell .today-page .jump-task-card:has(.jump-open-card) .jump-completion-actions { grid-row: 2; }
-/* A person's second follow-up is one short row, so its options sit beside the chevron instead of below it. */
-.app-shell .today-page .jump-list .jump-person-group > [data-jump-workflow]:not(:first-child) .jump-task-card:not(.jump-task-complete) { grid-template-columns: minmax(0, 1fr) 88px; }
-.app-shell .today-page .jump-person-group > [data-jump-workflow]:not(:first-child) .jump-task-card .jump-completion-actions { grid-row: 1 / 3; place-self: center start; }
-.app-shell .today-page .jump-person-group > [data-jump-workflow]:not(:first-child) .jump-primary-action > .sheet-trigger > .jump-open-card { align-items: center; }
-.app-shell .today-page .jump-person-group > [data-jump-workflow]:not(:last-child) .jump-card-lead { padding-bottom: var(--space-3); }
-.app-shell .today-page .jump-list .jump-card-lead { padding: var(--space-4) var(--space-3); }
-.app-shell .today-page .jump-card-lead > .jump-card-main { grid-area: 1 / 1; }
-.app-shell .today-page .jump-card-lead:not(.jump-task-complete) .jump-completion-actions { grid-row: 1; align-self: start; }
-.app-shell .today-page .jump-card-lead .jump-primary-action > .sheet-trigger { grid-area: 2 / 1 / 3 / 3; display: block; }
-.app-shell .today-page .jump-card-lead .jump-primary-action > .sheet-trigger > .jump-channel-action { display: flex; flex-direction: row; justify-content: center; gap: var(--space-2); width: 100%; min-height: 52px; padding: var(--space-3) var(--space-4); border: 1px solid var(--violet); background: var(--violet); color: var(--on-violet); }
-.app-shell .today-page .jump-card-lead .jump-primary-action > .sheet-trigger > .jump-channel-action > span { display: inline; font-size: var(--type-body); }
-@media (min-width: 768px) and (height > 480px) {
-  /* Beside an open review, its own main button is the page's one; the card's steps back to an outline. */
-  .app-shell .today-page:has(.follow-up-review-sheet[open]) .jump-card-lead .jump-primary-action > .sheet-trigger > .jump-channel-action { min-height: 44px; border-color: var(--border); background: transparent; color: var(--text); }
-}
+.today-page .jump-task-card .jump-completion-actions { z-index: 2; }
+.today-page .jump-primary-action > .sheet-trigger:has(> .jump-open-card) { z-index: 0; }
 /* A finished row's Reopen sits under its text, inside the card. */
 .app-shell .today-page .jump-list .jump-task-complete { grid-template-columns: minmax(0, 1fr); }
 .today-page .jump-task-complete .jump-primary-action { align-items: flex-start; padding-left: 48px; }
