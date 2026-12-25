@@ -79,10 +79,10 @@ test.describe("with a fine pointer", () => {
     await button.click();
     await expectPickerOpen(page);
   });
-  for (const width of [901, 1440]) test(`${width}px: Choose a person stays a compact link that a click or Enter opens`, async ({ page }) => {
+  for (const width of [901, 1440]) test(`${width}px: Choose a person is a 44px target that a click or Enter opens`, async ({ page }) => {
     let button = await chooser(page, width);
     expect(await page.evaluate(() => matchMedia("(pointer: fine)").matches)).toBe(true);
-    expect((await target(button)).box.height).toBeLessThan(44);
+    expect((await target(button)).box.height).toBeGreaterThanOrEqual(44);
     await button.click();
     await expectPickerOpen(page);
     button = await chooser(page, width);

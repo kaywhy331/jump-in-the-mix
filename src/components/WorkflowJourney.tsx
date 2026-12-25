@@ -341,7 +341,7 @@ export function WorkflowJourney({ initialMode, initial, displayPreferences, init
     {/* The middle pane shows the Mixes as a list or a map, so its tab names the Mixes, not one of its views (D95). */}
     <nav className={styles.paneNav} aria-label="Journey workspace panels">
       {/* Keep origin Back in the existing row so the first Mix stays in view on phones (JITM-BACK-02, D75). */}
-      <BackLink href="/journey" label="Journey" phoneOnly />
+      <BackLink href="/journey" label="Journey" phoneOnly returns="origin" />
       {(["people", "map", "details"] as const).map(value => <button type="button" key={value} aria-pressed={pane === value} aria-controls={`journey-${value}-pane`} onClick={() => setPane(value)}><AppIcon name={value === "people" ? "people" : value === "map" ? "journey" : "more"} />{value === "people" ? "People" : value === "map" ? "Mixes" : "Details"}</button>)}
     </nav>
     <aside id="journey-people-pane" ref={directoryRef} className={styles.directory} aria-label="Journey directory">

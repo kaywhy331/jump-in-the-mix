@@ -5,7 +5,7 @@ import { axeInPage } from "./axe-in-page";
 import { applyRenderedTheme } from "./theme-fixture";
 
 // JITM-UXA-11 (audit T-01, T-02, A-02): tablet layouts get room of their own.
-// A portrait tablet starts with the queue alone. Landscape keeps the docked review.
+// The Today queue widths are JITM-07 §2.15's; both orientations keep the docked review.
 const userEmail = process.env.E2E_USER_EMAIL ?? "demo@jumpinthemix.local";
 const userPassword = process.env.E2E_USER_PASSWORD ?? "JumpInTheMix123!";
 const RAIL_BOUNDARY = 901;
@@ -141,13 +141,10 @@ test("Today, Contacts and Mixes give tablet and desktop lists room in both orien
           toolsClear: h1.right <= tools.left,
         };
       });
-      if (viewport.width <= 900 && viewport.height >= viewport.width) {
-        await expect(page.locator(".follow-up-review-sheet[open]")).toHaveCount(0);
-        expect(today.header, `${label}: full portrait queue`).toBeGreaterThan(viewport.width * 0.85);
-      } else {
-        const expectedQueue = Math.min(Math.max(300, viewport.width * 0.26), 440);
-        expect(Math.abs(today.queue - expectedQueue), `${label}: Today queue`).toBeLessThan(1);
-      }
+      // JITM-07 §2.15: 300px from 768 to 900 and 26vw above. From 1200px the queue ends at the same edge as the
+      // Contacts and Mixes directories: 360px less its two 24px gutters.
+      const expectedQueue = viewport.width <= 900 ? 300 : viewport.width >= 1200 ? 312 : Math.max(300, viewport.width * 0.26);
+      expect(Math.abs(today.queue - expectedQueue), `${label}: Today queue`).toBeLessThan(1);
       expect(Math.abs(today.subtitleWidth - today.header), `${label}: the attention line spans the queue`).toBeLessThan(1);
       expect(today.toolsBesideTitle, `${label}: Search and Filter sit on the title row ${today.boxes}`).toBe(true);
       expect(today.toolsClear, `${label}: the title and tools do not collide ${today.boxes}`).toBe(true);

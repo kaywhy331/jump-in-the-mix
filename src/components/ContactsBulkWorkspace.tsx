@@ -193,7 +193,7 @@ export function ContactsBulkWorkspace({
             <label className="field"><span>Contact permission</span><select name="permission" defaultValue={permissionFilter}><option value="">Everyone</option><option value="contactable">Can contact</option><option value="do-not-contact">Do not contact</option></select></label>
             <label className="field"><span>Mix</span><select name="mix" defaultValue={mixFilter}><option value="">Any</option>{(Object.keys(CONTACT_MIX_FILTERS) as ContactMixFilter[]).map(value => <option key={value} value={value}>{CONTACT_MIX_FILTERS[value]}{mixCounts ? ` · ${mixCounts[value].toLocaleString()}` : ""}</option>)}</select></label>
           </form>
-          {(query || activeFilterCount) && <Link className="button" href="/contacts">Clear filters</Link>}
+          {(query || activeFilterCount > 0) && <Link className="button" href="/contacts">Clear filters</Link>}
           {savedViews}
         </Sheet>;
   useEffect(() => { setSelected(current => new Set([...current].filter(id => contacts.some(contact => contact.id === id)))); }, [contacts]);

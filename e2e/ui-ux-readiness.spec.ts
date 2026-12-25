@@ -43,7 +43,7 @@ test("invalid contact details retain the entire draft and can be corrected", asy
   await page.getByLabel("First name", { exact: true }).fill("Retained name");
   await page.getByLabel("Phone", { exact: true }).fill("not-a-phone");
   await page.getByRole("button", { name: "Save contact", exact: true }).click();
-  await expect(page.locator("#contact-save-error")).toContainText("Invalid phone number");
+  await expect(page.locator("#contact-save-error")).toContainText("Check the phone number “not-a-phone”.");
   await expect(page.getByLabel("First name", { exact: true })).toHaveValue("Retained name");
   await expect(page.getByLabel("Phone", { exact: true })).toHaveValue("not-a-phone");
   await page.getByLabel("Phone", { exact: true }).fill("+12025550189");

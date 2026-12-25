@@ -61,7 +61,7 @@ test("relationship Mixes can be previewed, remixed, fine-tuned, and started with
     expect(saved.steps[0].stepVersion.body).toContain("I’d love to catch up");
     expect((await prisma.sharedMix.findUniqueOrThrow({ where: { id: original.id } })).steps).toEqual(original.steps);
     // A saved Mix keeps its name and start choices folded under "Name and start".
-    const startSettings = editor.locator("details.mix-start-settings");
+    const startSettings = editor.locator('details[data-mix-panel="start"]');
     if (!await startSettings.evaluate(element => (element as HTMLDetailsElement).open)) await startSettings.locator(":scope > summary").click();
     await editor.getByRole("combobox", { name: "After saving", exact: true }).selectOption("ACTIVE");
     await editor.getByRole("button", { name: "Review and start", exact: true }).click();

@@ -207,7 +207,7 @@ describe("a new connection is never usable for refresh until its first sync succ
   /** A later manual refresh of the new row: it works only on a usable connection. */
   async function refreshNewRow() {
     const location = await redirected(calendarConnectionAction(form({ intent: "sync", id: "connection-new" })));
-    return location.search === "?saved=1";
+    return location.search === "?settings=1&saved=1";
   }
   function expectOnlyTheNewRowTouched() {
     expect(rows.get(earlier.id)).toEqual(earlier);
@@ -311,18 +311,18 @@ describe("the other connection intents are unchanged", () => {
   it("replaces, creates and disables the private link, then returns to the open panel", async () => {
     for (const intent of ["rotate", "subscribe"]) {
       const location = await redirected(calendarConnectionAction(form({ intent })));
-      expect(location.pathname + location.search + location.hash).toBe("/calendar?saved=1#calendar-connections");
+      expect(location.pathname + location.search + location.hash).toBe("/calendar?settings=1&saved=1#calendar-connections");
     }
     expect(mocks.preferenceUpsert).toHaveBeenCalledTimes(2);
     expect(mocks.preferenceUpsert).toHaveBeenCalledWith({ where: { workspaceId: "workspace-1" }, create: { workspaceId: "workspace-1", tokenHash: "hash", tokenEncrypted: "token" }, update: { tokenHash: "hash", tokenEncrypted: "token" } });
-    expect((await redirected(calendarConnectionAction(form({ intent: "revoke" })))).search).toBe("?saved=1");
+    expect((await redirected(calendarConnectionAction(form({ intent: "revoke" })))).search).toBe("?settings=1&saved=1");
     expect(mocks.preferenceRemoveMany).toHaveBeenCalledWith({ where: { workspaceId: "workspace-1" } });
   });
 
   it("disconnects and refreshes only this workspace's connection, then returns to the open panel", async () => {
     expect((await redirected(calendarConnectionAction(form({ intent: "disconnect", id: "connection-9" })))).hash).toBe("#calendar-connections");
     expect(mocks.removeMany).toHaveBeenCalledWith({ where: { id: "connection-9", workspaceId: "workspace-1" } });
-    expect((await redirected(calendarConnectionAction(form({ intent: "sync", id: "connection-9" })))).search).toBe("?saved=1");
+    expect((await redirected(calendarConnectionAction(form({ intent: "sync", id: "connection-9" })))).search).toBe("?settings=1&saved=1");
     expect(mocks.syncCalendar).toHaveBeenCalledWith("workspace-1", "connection-9");
     mocks.syncCalendar.mockRejectedValue(new UserFacingError("This calendar was just refreshed. Try again in a minute."));
     const refused = await redirected(calendarConnectionAction(form({ intent: "sync", id: "connection-9" })));

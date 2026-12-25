@@ -33,8 +33,8 @@ async function capture(page: Page, review = true) {
   return dialog;
 }
 
-test("Calendar warns before filters replace a draft and preserves it during contact search", async ({ page }) => {
-  // The agenda's filters stand beside an open event only from the two-column width; below it the event is its own screen.
+test("Calendar warns before a link replaces a draft and preserves it during contact search", async ({ page }) => {
+  // An open event is its own screen at every width, so no filter can replace it; the ways out ask first.
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/calendar?new=1&date=2027-10-15"); await ready(page);
   const title = page.getByRole("textbox", { name: "Title", exact: true });
@@ -44,13 +44,13 @@ test("Calendar warns before filters replace a draft and preserves it during cont
   await expect(async () => { await title.fill(`Draft ${++attempt}`); await expect(guard).toHaveText(/Unsaved changes/, { timeout: 1_000 }); }).toPass();
   await title.fill("Keep this new event");
   await expect(guard).toHaveText(/Unsaved changes/);
-  await page.locator(".calendar-filter-options > summary").click();
+  await expect(page.locator(".calendar-filter-options")).toHaveCount(0);
+  const wayOut = page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "Mixes", exact: true }).filter({ visible: true }).first();
   const prompts: string[] = []; let leave = false;
   page.on("dialog", async prompt => { prompts.push(prompt.type()); if (leave) await prompt.accept(); else await prompt.dismiss(); });
-  await page.getByLabel("Starting date", { exact: true }).fill("2027-10-16");
+  await wayOut.click();
   await expect.poll(() => prompts).toEqual(["confirm"]);
   await expect(page).toHaveURL(/date=2027-10-15/);
-  await expect(page.getByLabel("Starting date", { exact: true })).toHaveValue("2027-10-15");
   await expect(title).toHaveValue("Keep this new event");
   await page.getByText("Contact, location and follow-up", { exact: true }).click();
   await page.getByRole("combobox", { name: "Contact (optional)", exact: true }).fill("Recovery fixture person");
@@ -61,11 +61,9 @@ test("Calendar warns before filters replace a draft and preserves it during cont
   await expect(page.locator('.calendar-entry-form input[name="contactId"]')).toHaveValue(contactId);
   await expect(title).toHaveValue("Keep this new event");
   await expect(page.getByRole("button", { name: "Save event", exact: true })).toBeVisible();
-  if (!(await page.getByLabel("Starting date", { exact: true }).isVisible())) await page.locator(".calendar-filter-options > summary").click();
   leave = true;
-  await page.getByLabel("Starting date", { exact: true }).fill("2027-10-16");
-  await expect(page).toHaveURL(/date=2027-10-16/);
-  await expect(title).toHaveValue("");
+  await wayOut.click();
+  await expect(page).toHaveURL(/\/mixes/);
 });
 
 test("Calendar locks the submitted snapshot until saving finishes", async ({ page }) => {

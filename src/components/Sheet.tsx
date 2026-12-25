@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { AppIcon } from "@/components/AppIcon";
-import { DOCKED_REVIEW_MEDIA, openSheet } from "@/lib/sheet-layout";
+import { DOCKED_REVIEW_MEDIA, openSheet, reopenSheet } from "@/lib/sheet-layout";
 import { useSheetDismiss } from "@/lib/gestures/useSwipe";
 
 export function Sheet({
@@ -58,15 +58,7 @@ export function Sheet({
       const dialog = dialogRef.current;
       if (!dialog?.open) return;
       // The same editor stays mounted when rotating/resizing, retaining its draft.
-      const focused = document.activeElement;
-      // Reopening the parent puts it above its children in the native top layer.
-      // Rebuild the modal stack from the outside in so a nested picker stays usable.
-      const nested = Array.from(dialog.querySelectorAll<HTMLDialogElement>("dialog:modal"));
-      for (const child of [...nested].reverse()) child.close();
-      dialog.close();
-      openSheet(dialog);
-      for (const child of nested) child.showModal();
-      if (focused instanceof HTMLElement && dialog.contains(focused)) focused.focus({ preventScroll: true });
+      reopenSheet(dialog);
     };
     media.addEventListener("change", adapt);
     return () => media.removeEventListener("change", adapt);

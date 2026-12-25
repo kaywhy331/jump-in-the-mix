@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { prisma } from "../src/lib/prisma";
 import AxeBuilder from "@axe-core/playwright";
+import { openMixSection } from "./mix-editor";
 
 const local = /^postgres(?:ql)?:\/\/[^@]*@(?:localhost|127\.0\.0\.1):\d+\/jitm_design_/.test(process.env.DATABASE_URL ?? "");
 test.skip(!local, "Disposable local database only");
@@ -93,6 +94,7 @@ async function author(page: Page, name: string) {
   await page.getByLabel("Mix name", { exact: true }).fill(name);
   await page.getByRole("combobox", { name: "When should it start?", exact: true }).selectOption("MANUAL_START");
   await page.getByRole("combobox", { name: "After saving", exact: true }).selectOption("ACTIVE");
+  await openMixSection(page, "beats");
   await page.getByRole("combobox", { name: "Channel", exact: true }).selectOption("PHONE_CALL");
   await page.getByLabel("Call notes", { exact: true }).fill("Ask about the estimate.");
 }

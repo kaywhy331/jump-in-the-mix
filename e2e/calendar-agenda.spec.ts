@@ -44,6 +44,9 @@ async function navigationFits(page: Page) {
 
 async function labelsAbove(page: Page) {
   const form = page.locator(".calendar-entry-form");
+  // The contact, the place and the Mix share one folded row.
+  const more = form.locator("details").filter({ has: page.locator(".calendar-with") }).first();
+  if (!await more.evaluate(element => (element as HTMLDetailsElement).open)) await more.locator(":scope > summary").click();
   for (const selector of [".calendar-title", ".calendar-kind", ".calendar-with", ".calendar-form-row:has(.when-picker)", ".when-duration", "label:has(input[name=location])", ".when-duration-custom"]) {
     const row = form.locator(selector);
     await expect(row.locator(":scope > span, :scope > label").first()).toBeVisible();

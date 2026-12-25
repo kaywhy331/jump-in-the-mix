@@ -433,6 +433,8 @@
 .calendar-contact-context { min-width: 0; padding: 24px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; font-size: var(--type-support); }
 .calendar-contact-context h2 { font-size: var(--type-body); }
 .calendar-contact-context h3 { font-size: var(--type-meta); color: var(--text-2); margin-top: 24px; }
+/* Phone and email stack closely, so each needs a full touch target of its own. */
+.calendar-contact-context p > a { display: inline-flex; align-items: center; min-height: 44px; min-width: 0; }
 .calendar-connections-panel > summary { cursor: pointer; min-height: 44px; padding-block: 12px; }
 @media (min-width: 1100px) {
   .calendar-page { max-width: 1672px; margin-inline: auto; grid-template-columns: 360px minmax(0, 1fr); }

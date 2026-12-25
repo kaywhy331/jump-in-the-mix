@@ -250,6 +250,10 @@
 @media (min-width: 761px) and (height > 480px) {
  html:has(.staff-shell .admin-save-bar) { scroll-padding-bottom: calc(6rem + 24px); }
 }
+/* And below the sticky readiness panel when going back up. */
+@media (height > 480px) {
+ html:has(.staff-shell .admin-draft-readiness) { scroll-padding-top: 9.5rem; }
+}
 @media(min-width:761px) {
  .staff-shell .admin-queue { display: block; max-height: clamp(240px,calc(100svh - 380px),620px); overflow-y: auto; scrollbar-width: thin; }
  .staff-shell .support-admin-ticket-list { max-height: clamp(240px,calc(100svh - 435px),620px); overflow-y: auto; scrollbar-width: thin; }

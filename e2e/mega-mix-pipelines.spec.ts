@@ -60,9 +60,9 @@ test("name a Mega-Mix, switch Journey to it, export it and import the file into 
   await page.getByRole("link", { name: "Open in Journey", exact: true }).click();
   await expect(page.getByRole("combobox", { name: "Show Mega-Mix" })).toHaveValue(installed.id);
   await page.getByRole("combobox", { name: "Show Mega-Mix" }).selectOption("none");
-  await expect(page.getByRole("heading", { name: "No Mixes in this view" })).toBeVisible();
+  await expect(page.getByText("No Mixes in this view.", { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/megaMix=none/);
-  await page.getByRole("button", { name: "Show all Mixes", exact: true }).click();
+  await page.getByRole("combobox", { name: "Show Mega-Mix" }).selectOption("");
   await expect(page.getByRole("combobox", { name: "Show Mega-Mix" })).toHaveValue("");
 
   // Export downloads a file without people or ids.

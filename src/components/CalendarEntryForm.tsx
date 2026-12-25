@@ -57,6 +57,36 @@ export function CalendarEntryForm({ contacts, contactId = "", timezone, date, en
   useEffect(() => {
     if (contactOpen) document.getElementById(`${contactListId}-${highlightedContact}`)?.scrollIntoView({ block: "nearest" });
   }, [contactOpen, contactListId, highlightedContact]);
+  // Closing the list makes the form shorter. Wait until the press that took the focus has ended, so the button
+  // under the finger or pointer does not move away before it gets the click.
+  const pressing = useRef(false);
+  useEffect(() => {
+    if (!contactOpen) return;
+    const down = () => { pressing.current = true; };
+    const up = () => { pressing.current = false; };
+    window.addEventListener("pointerdown", down, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", up, true);
+    return () => {
+      up();
+      window.removeEventListener("pointerdown", down, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", up, true);
+    };
+  }, [contactOpen]);
+  const closeContacts = () => {
+    const close = () => window.setTimeout(() => {
+      if (document.activeElement !== contactInput.current) setContactOpen(false);
+    });
+    if (!pressing.current) { close(); return; }
+    const ended = () => {
+      window.removeEventListener("pointerup", ended);
+      window.removeEventListener("pointercancel", ended);
+      close();
+    };
+    window.addEventListener("pointerup", ended);
+    window.addEventListener("pointercancel", ended);
+  };
   const chooseContact = (contact?: { id: string; displayName: string }) => {
     selectedContact.current = contact;
     setValues(current => ({ ...current, contactId: contact?.id ?? "", resolvedContactId: "" }));
@@ -144,7 +174,7 @@ export function CalendarEntryForm({ contacts, contactId = "", timezone, date, en
         <input id={`${contactListId}-input`} ref={contactInput} role="combobox" aria-autocomplete="list" aria-expanded={contactOpen} aria-controls={contactListId} aria-describedby={`${contactListId}-hint`}
           aria-activedescendant={contactOpen ? `${contactListId}-${highlightedContact}` : undefined} autoComplete="off" maxLength={160} placeholder="Search saved contacts"
           value={contactOpen && contactSearch !== null ? contactSearch : values.contactId ? selectedContact.current?.displayName ?? "" : contactSearch ?? searchParams.get("q") ?? ""}
-          onFocus={() => { setContactOpen(true); setActiveContact(0); }} onBlur={() => setContactOpen(false)}
+          onFocus={() => { setContactOpen(true); setActiveContact(0); }} onBlur={closeContacts}
           onChange={event => { setContactSearch(event.target.value); setContactOpen(true); setActiveContact(0); setNewPersonOpen(false); }}
           onKeyDown={event => {
             if (event.key === "ArrowDown" || event.key === "ArrowUp") {

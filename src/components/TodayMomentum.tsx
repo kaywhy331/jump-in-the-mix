@@ -135,7 +135,7 @@ export function TodayStart() {
   if (!next) return null;
   return <div className="today-start"><button type="button" className="button primary"
     onClick={() => cardOf(next.id)?.querySelector<HTMLElement>(REVIEW_TRIGGER)?.click()}>
-    {next.name ? live.counts.done ? `Next up · ${next.name}` : `Start with ${next.name}` : "Start follow-up"} <AppIcon name="chevronRight" />
+    <span>{next.name ? live.counts.done ? `Next up · ${next.name}` : `Start with ${next.name}` : "Start follow-up"}</span> <AppIcon name="chevronRight" />
   </button></div>;
 }
 
@@ -273,9 +273,16 @@ export function TodayMomentum() {
       if (choices) choicesOpen.add(bar);
       const resting = restingHeights.get(bar) ?? height;
       const confirmed = confirmations?.getBoundingClientRect().height ?? 0;
+      const message = field?.getBoundingClientRect().height ?? 0;
+      const crowded = panel.clientHeight - header - height - confirmed < message + 24;
+      // A phone's heading sticks only where it and the bar, which rests on the sheet's bottom padding, leave room for the
+      // message, its 6px ring and 8px on either side. Otherwise it scrolls away first, before the bar has to. Neither
+      // choice changes a size measured here, so they can't feed back on each other.
+      const between = panel.clientHeight - header - height - parseFloat(getComputedStyle(panel).paddingBottom);
+      panel.toggleAttribute("data-review-header-sticks", !crowded && between >= message + 28 && resting + header <= panel.clientHeight / 2);
       // Count the whole heading for initial fit. Only a sticky heading permanently takes up space while editing.
       const fixedHeight = resting + (stuckHeader(panel) ? header : 0);
-      const flows = fixedHeight > panel.clientHeight / 2 || panel.clientHeight - header - height - confirmed < (field?.getBoundingClientRect().height ?? 0) + 24;
+      const flows = crowded || fixedHeight > panel.clientHeight / 2;
       const started = flows && !panel.hasAttribute("data-review-bar-flows");
       panel.toggleAttribute("data-review-bar-flows", flows);
       const sheet = panel;

@@ -145,7 +145,8 @@ test.describe("contact name length", () => {
       [`/contacts/${legacyId}`, "h1"],
       [`/contacts/${legacyId}/edit`, "h1"],
       ["/jumps", "main"],
-      ["/calendar", "main"],
+      // The day folds its follow-ups under one count; opening it lists the names.
+      ["/calendar?filter=followups", "main"],
       [`/calendar?contact=${legacyId}`, "main"]
     ];
     for (const [path, holder] of pages) {

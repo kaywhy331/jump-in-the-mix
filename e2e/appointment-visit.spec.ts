@@ -40,10 +40,10 @@ async function audit(page: Page) {
   expect((await axeInPage(page).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
 }
 // The optional link, reminder details and overlap choice sit under the form's "More event details" disclosure.
-async function moreDetails(form: Locator) { const more = form.locator("details.calendar-extra-details"); if (!await more.evaluate(element => (element as HTMLDetailsElement).open)) await more.locator(":scope > summary").click(); }
+async function moreDetails(form: Locator) { const more = form.locator("details.calendar-extra-details").filter({ hasText: "More event details" }); if (!await more.evaluate(element => (element as HTMLDetailsElement).open)) await more.locator(":scope > summary").click(); }
 // An agenda event keeps its plan, hold and outcome controls under "Event details and actions".
 async function eventActions(page: Page, title: string) {
-  const options = page.locator("article.calendar-event").filter({ hasText: title }).locator("details.calendar-event-options");
+  const options = page.locator("details.plan-item").filter({ hasText: title });
   if (!await options.evaluate(element => (element as HTMLDetailsElement).open)) await options.locator(":scope > summary").click();
   return options;
 }
@@ -52,7 +52,7 @@ test("saves a visit with its details and plan in one step, anchors the follow-up
   await page.goto(`/calendar?contact=${contactId}&date=${visitDate}`); await ready(page);
   const form = page.locator("form.form-grid");
   await form.getByLabel("Title").fill("Kitchen estimate");
-  await form.getByLabel("Where").fill("12 Elm St");
+  await form.getByLabel("Location").fill("12 Elm St");
   await moreDetails(form);
   await form.getByLabel("Details the customer should be reminded of (optional)").fill("Bring the tile samples");
   await form.getByLabel("Follow-up Mix for this visit (optional)").selectOption(planId);
@@ -132,7 +132,9 @@ test("asks for one inline choice when the entered phone and email match differen
   await page.goto(`/calendar?date=${visitDate}&new=1`); await ready(page);
   const form = page.locator("form.form-grid");
   await form.getByLabel("Title").fill("Bathroom estimate");
-  await form.getByLabel("Where").fill("9 Pine Ct");
+  // With no person chosen yet, the contact, the place and the Mix wait in one folded row.
+  await form.getByText("Contact, location and follow-up", { exact: true }).click();
+  await form.getByLabel("Location").fill("9 Pine Ct");
   await moreDetails(form);
   await form.getByLabel("Details the customer should be reminded of (optional)").fill("Side entrance");
   await form.getByRole("button", { name: "Create new contact", exact: true }).click();
@@ -147,7 +149,7 @@ test("asks for one inline choice when the entered phone and email match differen
   await expect(choice.getByRole("radio", { name: new RegExp(`Blake ${suffix}`) })).toBeVisible();
   // Nothing typed was lost, and nothing was saved yet.
   await expect(form.getByLabel("Title")).toHaveValue("Bathroom estimate");
-  await expect(form.getByLabel("Where")).toHaveValue("9 Pine Ct");
+  await expect(form.getByLabel("Location")).toHaveValue("9 Pine Ct");
   await expect(form.getByLabel("Details the customer should be reminded of (optional)")).toHaveValue("Side entrance");
   await expect(form.getByLabel("Phone (optional)", { exact: true })).toHaveValue("+1 555-010-0601");
   await expect(form.getByLabel("Follow-up Mix for this visit (optional)")).toHaveValue(planId);
@@ -159,7 +161,7 @@ test("asks for one inline choice when the entered phone and email match differen
   await expect(form.getByRole("alert")).toContainText("overlaps");
   await expect(form.getByLabel("Title")).toHaveValue("Bathroom estimate");
   await expect(form.getByLabel("Email (optional)", { exact: true })).toHaveValue(blakeEmail);
-  await expect(form.getByLabel("Where")).toHaveValue("9 Pine Ct");
+  await expect(form.getByLabel("Location")).toHaveValue("9 Pine Ct");
   await moreDetails(form);
   await form.getByLabel(/Allow an intentional overlap/).check();
   await form.getByRole("button", { name: "Save event", exact: true }).click();

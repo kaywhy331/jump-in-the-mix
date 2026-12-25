@@ -21,3 +21,21 @@ export function openSheet(dialog: HTMLDialogElement, preserveFocus = false) {
     }
   } else dialog.showModal();
 }
+
+/** Open a sheet again in place, with its nested pickers and its focus: for a new layout, or after the page moved it. */
+export function reopenSheet(dialog: HTMLDialogElement) {
+  const focused = document.activeElement;
+  // Reopening the parent puts it above its children in the native top layer.
+  // Rebuild the modal stack from the outside in so a nested picker stays usable.
+  const nested = Array.from(dialog.querySelectorAll<HTMLDialogElement>("dialog[open]"));
+  for (const child of [...nested].reverse()) child.close();
+  dialog.close();
+  openSheet(dialog);
+  for (const child of nested) child.showModal();
+  if (focused instanceof HTMLElement && dialog.contains(focused)) focused.focus({ preventScroll: true });
+}
+
+/** Moving an open dialog to another place in the page drops it out of the browser's top layer, so the list shows through it. */
+export function lostTopLayer(dialog: HTMLDialogElement) {
+  return dialog.open && !dialog.matches(":modal") && !isDockedReview(dialog);
+}

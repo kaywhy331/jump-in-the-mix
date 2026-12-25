@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { prisma } from "../src/lib/prisma";
+import { openMixSection } from "./mix-editor";
 
 const userEmail = process.env.E2E_USER_EMAIL ?? "demo@jumpinthemix.local";
 const userPassword = process.env.E2E_USER_PASSWORD ?? "JumpInTheMix123!";
@@ -27,6 +28,7 @@ test("a plan can be written inline without creating a prerequisite message templ
     await page.goto("/mixes/new?custom=1");
     await page.getByLabel("Mix name").fill(name);
     await page.getByRole("combobox", { name: "When should it start?", exact: true }).selectOption("MANUAL_START");
+    await openMixSection(page, "beats");
     const dayOffset = page.getByRole("spinbutton", { name: "Days after start", exact: true });
     await expect(dayOffset).toHaveAttribute("min", "0");
     await dayOffset.fill("0");

@@ -570,7 +570,7 @@ test.describe("JITM-NAV-04-F1 same return in the installed iOS app", () => {
         if (route === "/contacts/[contactId]") return filteredContactRoundTrip(page);
         await open(page, "/jumps");
         await open(page, target);
-        if (route === "/templates/journeys") await page.getByRole("navigation", { name: "Mega-Mix workspace panels" }).getByRole("button", { name: "Mega-mixes", exact: true }).click();
+        if (route === "/templates/journeys") await page.getByRole("navigation", { name: "Mega-Mix workspace panels" }).getByRole("button", { name: "Mega-Mixes", exact: true }).click();
         // The contact directory renders its shared profile only at wide widths; ring stops keep section swipe.
         if (ringStop(new URL(target, process.env.APP_URL)) >= 0) return;
         await expect(markedControl(page), route).toBeVisible();
@@ -777,7 +777,7 @@ test.describe("JITM-BACK-02 origin Back on Journey and Calendar", () => {
       await page.locator(".mix-phone-panes").getByRole("button", { name: "Details" }).click();
       const mix = address(page), at = await historyIndex(page);
       await page.getByRole("link", { name: "Open Journey" }).click();
-      await arrived(page, /\/journey\?/, "/more", `Journey from a Mix, ${how}`);
+      await arrived(page, /\/journey\?/, "/journey", `Journey from a Mix, ${how}`);
       await backThroughHistory(page, how, at, `Journey from a Mix, ${how}`);
       expect(address(page), how).toBe(mix);
       await expect(page.locator(`a.mix-library-item[href*="mix=${mixId}"]`).first(), `${how}: the Mix is still selected`).toHaveAttribute("aria-current", "page");
@@ -1011,7 +1011,7 @@ test.describe("JITM-BACK-03 origin Back on the Mixes family", () => {
     // A preview and a new Mega-Mix are opened from the list, the same page: Back leaves the page, so it opens Mixes.
     { name: "a Mega-Mix preview", at: () => new RegExp(`/mixes/mega\\?megaMix=${megaMixId}`), direct: megaMix, throughHistory: false,
       fromMixes: async page => { await collectionTab(page, "Mega-Mixes"); await page.locator(`a.mix-library-item[href*="megaMix=${megaMixId}"]`).click(); },
-      second: { from: () => `/journey?${new URLSearchParams({ megaMix: megaMixId })}`, enter: page => workspaceLink(page, "Manage"), at: () => new RegExp(`/mixes/mega\\?megaMix=${megaMixId}$`) } },
+      second: { from: () => `/journey?${new URLSearchParams({ tools: "progress", megaMix: megaMixId })}`, enter: page => workspaceLink(page, "Manage"), at: () => new RegExp(`/mixes/mega\\?megaMix=${megaMixId}$`) } },
     { name: "a new Mega-Mix", at: () => /\/mixes\/mega\?new=1$/, direct: () => "/mixes/mega?new=1", throughHistory: false,
       fromMixes: async page => { await collectionTab(page, "Mega-Mixes"); await (await addSheet(page)).getByRole("link", { name: "Create a Mega-Mix", exact: true }).click(); },
       // No page outside Mega-Mixes links to a new Mega-Mix.
@@ -1141,7 +1141,7 @@ test.describe("JITM-BACK-03 origin Back on the Mixes family", () => {
       await expect(step, name).toHaveAttribute("aria-valuetext", "Step 1 of 3: Name");
       await expect(page, name).toHaveURL(atSetup());
       expect(await historyIndex(page), `${name}: the step Back adds and removes no entry`).toBe(index);
-      await page.getByRole("button", { name: "Review Mix", exact: true }).click();
+      await page.getByRole("button", { name: "Choose people", exact: true }).click();
       await expect(people, name).toBeVisible();
       // At the later step the outer Back still leaves the setup.
       await expect(markedControl(page), name).toBeVisible();

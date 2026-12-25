@@ -7,7 +7,7 @@
     border-radius: 9px; text-decoration: none; color: var(--text-2);
   }
   & :is([aria-current=page], [aria-pressed=true]) { background: var(--page); color: var(--text); font-weight: 600; border-color: var(--border); }
-  & :is(a, button):hover { color: var(--text); }
+  @media (hover: hover) and (pointer: fine) { & :is(a, button):hover { color: var(--text); } }
 }
 .page.plan-page { display: block; max-width: 1672px; margin-inline: auto; }
 .plan-page {
@@ -36,7 +36,8 @@
   & .plan-nav > span { margin-left: 8px; color: var(--text-2); font-size: var(--type-meta); }
   & .plan-nav > span svg { width: 16px; }
   & .icon-button { background: transparent; border: 0; color: var(--text); min-width: 44px; min-height: 44px; display: grid; place-items: center; cursor: pointer; }
-  & .icon-button:hover, & a:active { background: var(--surface); color: var(--text); }
+  & a:active { background: var(--surface); color: var(--text); }
+  @media (hover: hover) and (pointer: fine) { & .icon-button:hover { background: var(--surface); color: var(--text); } }
   & .calendar-filter-options { position: relative; margin: 0; padding: 0; border: 0; }
   & .calendar-filter-options summary::after, & .plan-item summary::after { display: none; }
   & .calendar-filter-options form {
@@ -56,7 +57,7 @@
   & [data-outside=true] { color: var(--text-3); background: color-mix(in srgb, var(--surface) 47%, var(--page)); }
   & [data-today=true] { color: var(--page); background: var(--text); }
   & .plan-month a small { padding-left: 4px; font-size: inherit; color: var(--text-2); }
-  & .plan-month a:hover { background: var(--surface); }
+  @media (hover: hover) and (pointer: fine) { & .plan-month a:hover { background: var(--surface); } }
   & [aria-current=date] { background: var(--surface); border-radius: 8px; box-shadow: inset 0 0 0 2px var(--text-2); }
   & .plan-chip { display: flex; align-items: center; padding: 2px 4px; line-height: 1.35; min-width: 0; border: 1px solid var(--border); color: var(--text); background: var(--page); border-radius: 5px; }
   & .plan-chip > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -73,7 +74,8 @@
     font-size: var(--type-support); font-weight: 500; padding: 8px 12px; border-radius: var(--radius-control);
   }
   & .plan-rollup svg { margin-left: auto; width: 18px; height: 18px; }
-  & .plan-reminders .plan-rollup:hover, & .plan-rollup[aria-expanded=true] { background: var(--surface); color: var(--text); }
+  & .plan-rollup[aria-expanded=true] { background: var(--surface); color: var(--text); }
+  @media (hover: hover) and (pointer: fine) { & .plan-reminders .plan-rollup:hover { background: var(--surface); color: var(--text); } }
   & .plan-reminders h3 { padding-inline-start: 12px; }
   & [data-kind]::before {
     content: ""; width: 7px; height: 7px; border: 1.5px solid var(--text-2); border-radius: 50%;
@@ -92,7 +94,7 @@
   & .plan-week-head a { display: grid; justify-items: center; padding: 6px; }
   & :is(.plan-counts,.plan-all-day) > span { align-self: center; }
   & .plan-counts a { display: flex; align-items: center; justify-content: center; min-height: 44px; font-size: var(--type-meta); }
-  & .plan-counts a:hover { background: var(--surface); }
+  @media (hover: hover) and (pointer: fine) { & .plan-counts a:hover { background: var(--surface); } }
   & .plan-all-day .plan-chip { min-height: 44px; margin: 2px; }
   & .plan-timeline { --hour: 72px; height: calc(var(--hours) * var(--hour)); }
   & .plan-times span { display: block; height: var(--hour); padding-top: 4px; border-top: 1px solid var(--line); }
@@ -118,22 +120,23 @@
   & .plan-slot[data-short=true] { padding-block: 0; }
   & .plan-slot[data-tiny=true] time { display: none; }
   & .plan-slot[data-short=true] strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  & .plan-column .plan-slot:hover, & .plan-column .plan-slot:focus-visible {
-    z-index: 2; box-shadow: 0 0 0 2px var(--text-2);
-  }
+  & .plan-column .plan-slot:focus-visible { z-index: 2; box-shadow: 0 0 0 2px var(--text-2); }
+  @media (hover: hover) and (pointer: fine) { & .plan-column .plan-slot:hover { z-index: 2; box-shadow: 0 0 0 2px var(--text-2); } }
   & .plan-agenda section { display: grid; grid-template-columns: minmax(120px,20%) 1fr; padding: 12px 0; border-block-start: 1px solid var(--line); }
   & .plan-agenda h3 { font-size: var(--type-support); padding: 12px 0; }
   & .plan-agenda h3 small { display: block; color: var(--text-2); }
   & .plan-agenda a { position: relative; display: grid; grid-template-columns: 8px 156px 1fr 1.2fr 20px; padding: 12px; gap: var(--space-2); text-decoration: none; align-items: center; border-radius: var(--radius-control); color: var(--text); font-size: var(--type-support); overflow-wrap: anywhere; }
   & .plan-agenda .plan-overdue { display: flex; background: var(--surface); margin-bottom: 16px; }
   & .plan-overdue strong { margin-left: auto; }
-  & .plan-agenda :is([aria-current],a:hover) { background: var(--surface); }
+  & .plan-agenda :is([aria-current], a[aria-current]) { background: var(--surface); }
+  @media (hover: hover) and (pointer: fine) { & .plan-agenda a:hover { background: var(--surface); } }
   & .plan-agenda :is(time,span) { font-size: var(--type-meta); color: var(--text-2); }
   & .plan-day { min-width: 0; padding: 12px 0 0 24px; border-left: 1px solid var(--line); display: block; min-height: 100%; scroll-margin-top: 24px; }
   & .plan-day > p { color: var(--text-2); margin: 8px 0 16px; font-size: var(--type-support); }
   & .plan-day h3 { font-size: var(--type-meta); padding: 16px 0 4px; }
   & .plan-item { margin: 4px 0; padding: 0; border: 1px solid transparent; border-radius: var(--radius-control); position: relative; }
-  & .plan-item:hover, & .plan-item[open] { background: var(--surface); border-color: var(--line); }
+  & .plan-item[open] { background: var(--surface); border-color: var(--line); }
+  @media (hover: hover) and (pointer: fine) { & .plan-item:hover { background: var(--surface); border-color: var(--line); } }
   & .plan-item::before { position: absolute; left: 12px; top: 18px; pointer-events: none; }
   & .plan-item summary { display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 12px 28px; gap: var(--space-1); cursor: pointer; list-style: none; }
   & summary::-webkit-details-marker { display: none; }

@@ -87,6 +87,14 @@ export function splitContactName(input: string | null | undefined): { firstName:
   };
 }
 
+/** The capitalized name after a past visit or talk. A place in lower case ("visited the site") is not a person. */
+function nameAfterVisit(input: string, day: RegExp): string | null {
+  const words = input.match(/\b(?:[Vv]isited|[Ss]aw|[Ss]poke (?:with|to)|[Tt]alked (?:with|to))\s+(\p{Lu}[\p{L}'’-]*(?:\s+\p{Lu}[\p{L}'’-]*){0,3})/u)?.[1].split(/\s+/);
+  if (!words) return null;
+  const end = words.findIndex((word, index) => index > 0 && day.test(word));
+  return words.slice(0, end < 0 ? undefined : end).join(" ");
+}
+
 export function inferQuickAddCapture(input: string, now = new Date(), timezone?: string): QuickAddInterpretation {
   if (timezone) {
     const parts = new Intl.DateTimeFormat("en-US", { timeZone: timezone, year: "numeric", month: "numeric", day: "numeric" }).formatToParts(now);
@@ -101,16 +109,17 @@ export function inferQuickAddCapture(input: string, now = new Date(), timezone?:
   const email = original.match(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i)?.[0]?.toLowerCase() ?? null;
   const timingLookahead = `today|tomorrow|next|in\\s+\\d+|${weekday}|${month}\\s+\\d+|on|about|regarding|at|with`;
   const name = original.match(new RegExp(`(?:follow up with|spoke with|talked to|talked with|call|text|email|add|i met|met)\\s+(.+?)(?=\\s+(?:${timingLookahead})\\b|\\s+\\+?\\d|\\s+[A-Z0-9._%+-]+@|$)`, "i"))?.[1]?.trim() ?? null;
+  const visitedName = name ? null : nameAfterVisit(original, new RegExp(`^(?:${weekday}|${month}|today|tomorrow|next)$`, "i"));
   const statedReason = original.match(/\b(?:about|regarding)\s+(.+?)[.!?]*$/i)?.[1]?.trim();
   const meetingContext = /\b(?:i met|met)\b/i.test(original)
     ? original.match(/\bat\s+(.+?)[.!?]*$/i)?.[1]?.trim()
     : null;
   const reason = statedReason || (meetingContext ? `Met at ${meetingContext}` : "Follow up");
   const dateValue = parsedDateValue(timingToken, now);
-  const recognized = Boolean(name || phone || email || dateValue);
+  const recognized = Boolean(name || visitedName || phone || email || dateValue);
   return {
     original,
-    name,
+    name: name ?? visitedName,
     phone,
     email,
     timing: timingToken ?? "Choose a date",
@@ -138,7 +147,10 @@ export function inferQuickCaptureReview(input: string, now = new Date(), timezon
   };
   const channel = /\btext\b/i.test(followText) ? "SMS" : /\bemail\b/i.test(followText) ? "EMAIL" : /\bwhatsapp\b/i.test(followText) ? "WHATSAPP" : /\bvoicemail\b/i.test(followText) ? "VOICEMAIL" : /\bcall\b/i.test(followText) ? "PHONE_CALL" : "";
   const namedReason = followText.match(/\b(?:about|regarding|to)\s+(.+?)[.!?]*$/i)?.[1]?.trim();
-  const reason = namedReason || follow.reason;
+  // The date and time have their own fields, so the reason keeps only what to do ("prepare the estimate").
+  const timing = follow.dateValue ? follow.timing.replace(/[^\w\s]/g, "\\$&") : "";
+  const plainReason = timing ? namedReason?.replace(new RegExp(`\\s+(?:on\\s+)?${timing}(?:\\s+at\\s+\\d{1,2}(?::\\d{2})?\\s*(?:am|pm))?$`, "i"), "").trim() : namedReason;
+  const reason = plainReason || follow.reason;
   const suggestedName = eventMatch?.[2]?.trim() ?? original.name?.replace(/[,.;].*$/, "").trim() ?? "";
   // A follow-up pronoun is not a person's identity. Leave it for explicit review.
   const name = /^(?:him|her|them|me|us|you|someone)$/i.test(suggestedName) ? "" : suggestedName;

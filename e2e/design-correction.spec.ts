@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { prisma } from "../src/lib/prisma";
+import { openMixSection } from "./mix-editor";
 
 const local = /^postgres(?:ql)?:\/\/[^@]*@(?:localhost|127\.0\.0\.1):\d+\/jitm_design_/.test(process.env.DATABASE_URL ?? "");
 test.skip(!local, "Disposable local database only");
@@ -53,14 +54,10 @@ test("phone directory sorts by last name and opens a full contact", async ({ pag
   await expect(page.getByText("Remember the preferred appointment time.", { exact: true })).toBeVisible();
 });
 
-test("portrait tablet opens one task and keeps the draft through landscape and phone reflow", async ({ page }) => {
+test("portrait tablet keeps the draft beside the queue and phone reflow retains edits", async ({ page }) => {
   await page.setViewportSize({ width: 834, height: 1194 }); await page.goto("/jumps");
   const panel = page.locator(".follow-up-review-sheet[open]"); const field = panel.getByRole("textbox", { name: "Your message", exact: true });
-  await expect(panel).toHaveCount(0);
-  await page.getByRole("button", { name: "Review message for Ava Zoom" }).first().click();
   await expect(field).toBeEnabled(); await field.fill("Hi Ava, checking in about your plans.");
-  await expect.poll(() => panel.evaluate(node => node.matches(":modal"))).toBe(true);
-  await page.setViewportSize({ width: 1194, height: 834 });
   await expect.poll(() => panel.evaluate(node => node.matches(":modal"))).toBe(false);
   const queue = await page.locator(".jump-task-card").first().boundingBox(); const review = await panel.boundingBox();
   expect(queue!.width).toBeGreaterThan(280); expect(review!.x).toBeGreaterThan(queue!.x + queue!.width);
@@ -195,7 +192,7 @@ test("More keeps compact destinations reachable and secondary navigation tracks 
   // Journey is the three-pane workflow map (6c8927d); phones and tablets switch panes instead of an options menu.
   for (const width of [390, 834]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1194 });
-    await page.goto("/journey");
+    await page.goto("/journey?tools=progress");
     const panes = page.getByRole("navigation", { name: "Journey workspace panels", exact: true });
     await expect(panes).toBeVisible();
     await panes.getByRole("button", { name: "People", exact: true }).click();
@@ -209,18 +206,24 @@ test("Calendar saves a selected person's event and opens it for editing from the
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto(`/calendar?contact=${contactId}&date=${date}&new=1`);
   const editor = page.locator(".calendar-editor-panel");
+  // A day's event opens to its details, with Edit among its actions.
+  const editVisit = async () => {
+    const event = page.locator(".plan-item").filter({ hasText: "Renovation planning visit" });
+    await event.locator(":scope > summary").click();
+    await event.getByRole("link", { name: "Edit", exact: true }).click();
+  };
   await editor.getByLabel("Title", { exact: true }).fill("Renovation planning visit");
   await editor.getByRole("button", { name: "Save event", exact: true }).click();
   await expect.poll(() => prisma.calendarEntry.count({ where: { workspaceId, title: "Renovation planning visit", contactId } })).toBe(1);
   await page.goto(`/calendar?date=${date}`);
   await expect(editor).not.toBeVisible();
-  await page.locator(".calendar-event").getByRole("link", { name: "Renovation planning visit", exact: true }).click();
+  await editVisit();
   await expect(editor.getByLabel("Title", { exact: true })).toHaveValue("Renovation planning visit");
   await expect(page.locator(".calendar-contact-context")).toContainText("Ava Zoom");
   await page.goto(`/calendar?date=${date}`);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(editor).not.toBeVisible();
-  await page.locator(".calendar-event").getByRole("link", { name: "Renovation planning visit", exact: true }).click();
+  await editVisit();
   await expect(editor).toBeVisible();
   await editor.getByLabel("Title", { exact: true }).fill("Revised planning visit");
   await editor.getByRole("button", { name: "Save changes", exact: true }).click();
@@ -286,7 +289,7 @@ test("inline Mix Beat names and hidden options survive saving", async ({ page })
   await beat.locator("[data-beat-alternatives] > summary").click();
   await beat.getByRole("textbox", { name: /^Call version · talking points for you/ }).fill("Ask about the next renovation milestone.");
   await beat.getByLabel("Options for Beat 1", { exact: true }).click();
-  await form.locator(".mix-start-settings > summary").click();
+  await openMixSection(page, "start");
   await form.getByRole("combobox", { name: "After saving", exact: true }).selectOption("PAUSED");
   await form.getByRole("button", { name: "Save Mix", exact: true }).click();
   await expect(page).toHaveURL(/updated=manual/);
@@ -317,7 +320,7 @@ test("with activate-on-save, adding a tag to a Mix that is on is a plain save th
   try {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`/mixes/${mixId}/edit`);
-    await page.locator(".mix-start-settings > summary").click();
+    await openMixSection(page, "audience");
     await page.getByRole("checkbox", { name: /Renovation clients/ }).check();
     await expect(page.getByText("Saving starts this Mix for the people it adds, using your sending settings.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Review first", exact: true })).toBeVisible();
@@ -336,7 +339,7 @@ test("turning a paused Mix back on reviews what resuming does and needs no audie
   await page.setViewportSize({ width: 1280, height: 900 });
   const resume = async (id: string) => {
     await page.goto(`/mixes/${id}/edit`);
-    await page.locator(".mix-start-settings > summary").click();
+    await openMixSection(page, "start");
     await page.getByRole("combobox", { name: "After saving", exact: true }).selectOption("ACTIVE");
     await page.getByRole("button", { name: "Review and turn on", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Turn this Mix back on?", exact: true });
@@ -368,7 +371,7 @@ test("a Mix whose date type was turned off says so and reviews the change of dat
   const leases = await prisma.mix.create({ data: { workspaceId, name: "Lease reminders", status: "ACTIVE", triggerMode: "DATE_TRIGGERED", dateTypeId: off.id, steps: { create: { stepVersionId: version.id, dayOffset: 0, sortOrder: 1 } } } });
   await prisma.mixAssignment.create({ data: { workspaceId, mixId: leases.id, groupId: tag.id, mode: "DYNAMIC", assignmentKey: `${workspaceId}:${leases.id}:group:${tag.id}` } });
   await page.goto(`/mixes/${leases.id}/edit`);
-  await page.locator(".mix-start-settings > summary").click();
+  await openMixSection(page, "start");
   await expect(page.getByText("The date this Mix used is turned off. Choose another date, or turn it back on in Date types.", { exact: true })).toBeVisible();
   // The form will save another date, so the save is a reschedule and is reviewed, as the server requires.
   await page.getByRole("button", { name: "Review and save", exact: true }).click();
@@ -380,7 +383,7 @@ test("short-phone activation dialog keeps both decisions inside its scroll bound
   await prisma.mix.update({ where: { id: mixId }, data: { status: "DRAFT" } });
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto(`/mixes/${mixId}/edit`);
-  await page.locator(".mix-start-settings > summary").click();
+  await openMixSection(page, "start");
   await page.getByRole("combobox", { name: "After saving", exact: true }).selectOption("ACTIVE");
   await page.getByRole("button", { name: "Review and start", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Start this Mix?", exact: true });

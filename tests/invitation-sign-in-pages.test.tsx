@@ -93,7 +93,7 @@ describe("an invitation offers the configured providers", () => {
   it("offers the email correction on the verification page and states the daily verification limit", async () => {
     const page = await html(VerifyEmailPendingPage({ searchParams: Promise.resolve({ email: "typo@example.test", sent: "1" }) }));
     expect(page).toContain("An address gets up to 4 verification links a day.");
-    expect(page).toContain("<summary>Typed the wrong email?</summary>");
+    expect(page).toContain("<summary>Change email address</summary>");
     for (const name of ["email", "password", "newEmail", "confirmNewEmail"]) expect(page).toContain(`name="${name}"`);
     expect(page).toMatch(/<input id="currentEmail"[^>]*name="email" value="typo@example.test"/);
   });
@@ -116,7 +116,7 @@ describe("public access wording", () => {
     expect(read("src/components/PublicLanding.tsx")).toContain("We invite people in small groups, so we can’t promise a date. A member can also invite you directly.");
     expect(read("src/app/faq/page.tsx")).toContain("Accounts are by invitation. A member can invite you: each member has three personal invitations to share by text or email. Or join the waitlist: we email invitations from it in small groups as space opens, so we can’t promise a date.");
     expect(read("src/components/WaitlistForm.tsx")).toContain("We email invitations in small groups as space opens. We can’t promise a date.");
-    expect(read("src/app/register/page.tsx")).toContain("Accounts are by invitation. Each member has three invitations to share with contacts by text or email");
+    expect(read("src/app/register/page.tsx")).toContain("Open your invitation link to create an account. You can also join the waitlist. We send invitations as space opens and can’t promise a date.");
     expect(read("src/lib/waitlist-actions.ts")).toContain("we’ll email your invitation as space opens. We can’t promise a date.");
   });
 });

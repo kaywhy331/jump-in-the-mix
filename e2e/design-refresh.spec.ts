@@ -4,6 +4,7 @@ import { expect, test, type BrowserContext, type Locator, type Page } from "@pla
 import { prisma } from "../src/lib/prisma";
 import { createPendingJumpFixture, removePendingJumpFixture } from "./pending-jump-fixture";
 import { openMixPane } from "./mix-panes";
+import { openMixSection } from "./mix-editor";
 
 // These regressions mutate only synthetic records in a loopback database.
 const localDatabase = /^postgres(?:ql)?:\/\/[^@]+@(127\.0\.0\.1|localhost)(:|\/)/.test(process.env.DATABASE_URL ?? "");
@@ -88,7 +89,9 @@ test("activation reviews contain focus, restore it, and keep confirmation reacha
     await page.getByLabel("Mix name", { exact: true }).fill("Review only");
     await page.getByLabel("When should it start?").selectOption("MANUAL_START");
     await page.getByLabel("After saving").selectOption("ACTIVE");
+    await openMixSection(page, "audience");
     await page.getByLabel("Everyone").check();
+    await openMixSection(page, "beats");
     await page.getByLabel("Message", { exact: true }).fill("A synthetic review message.");
     await checkModal(page, page.getByRole("button", { name: "Review and start" }), "Start the Mix");
     await page.goto(`/templates/${templateId}-0/use`);

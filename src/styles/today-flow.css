@@ -19,8 +19,10 @@
   & .section-label > span { padding: 0; background: transparent; color: inherit; }
   & .section-label > span::before { content: "("; }
   & .section-label > span::after { content: ")"; }
+  /* The label is a flex box, which would drop the space before “overdue” and print “2 daysoverdue”. */
+  & .queue-due-suffix { white-space: pre; }
   & [data-today-section="overdue"] > .section-label:not(.sr-only) + .jump-list .queue-due-suffix {
-    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: pre;
   }
   & .today-queue-group { padding-block: var(--space-2); }
   & .today-queue-group > summary { padding-block: var(--space-3); }
@@ -262,6 +264,7 @@
   .app-shell .today-page { display: block; min-height: 0; margin-inline: auto; }
   .app-shell .today-page .today-review-placeholder { display: none; }
   .app-shell .today-page .today-start { display: block; position: sticky; bottom: var(--phone-nav-height, 0px); z-index: 4; padding-block: var(--space-3); background: var(--page); }
+  .today-start .button > span { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
   .today-start .button { width: 100%; min-height: 52px; background: var(--violet); border-color: var(--violet); color: var(--on-violet); }
   .today-page .follow-up-review-sheet:modal {
     position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none;
@@ -281,6 +284,7 @@
     & .review-mode button { padding-inline: var(--space-1); }
     & .review-mode button svg { display: none; }
     & .sheet-momentum [data-follow-up-undo] > div { padding: var(--space-2) var(--space-3); gap: var(--space-2); }
+    & .sheet-momentum [data-follow-up-undo] > div:has([role=alert]) { padding-block: var(--space-3); }
     & .sheet-momentum [data-follow-up-undo] strong { font-size: var(--type-support); }
     & .sheet-momentum [data-follow-up-undo] .button { padding-inline: var(--space-2); }
     & .today-choices { display: grid; padding: 0; gap: 0; overflow: hidden; background: none; border: 1px solid var(--border); }
@@ -292,6 +296,17 @@
 }
 @media (max-height: 480px) {
   .app-shell .today-page .today-start { position: static; }
+}
+/* A long review scrolls under its Close and the person's name, so both stay in reach. Today marks the panel where the
+   message still has its room; on a crowded screen the heading scrolls away with the review. */
+@media (width < 768px) and (height > 480px) {
+  .today-page .follow-up-review-sheet:modal > .sheet-panel > .sheet-header {
+    --review-top: max(var(--space-3), env(safe-area-inset-top));
+    margin-top: calc(-1 * var(--review-top)); padding-top: var(--review-top);
+  }
+  .today-page .follow-up-review-sheet:modal > .sheet-panel[data-review-header-sticks] > .sheet-header {
+    position: sticky; top: calc(-1 * var(--review-top)); z-index: 2; background: var(--page);
+  }
 }
 .today-receipt {
   display: flex; align-items: flex-start; gap: var(--space-3); flex-wrap: wrap;

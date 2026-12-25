@@ -283,7 +283,7 @@ test("Calendar reveals invalid collapsed fields and focuses returned errors with
   await page.setViewportSize({ width: 320, height: 568 }); await page.goto("/calendar?new=1&date=2026-10-15"); await ready(page);
   const form = page.locator(".calendar-entry-form");
   await form.getByRole("textbox", { name: "Title", exact: true }).fill("Retained calendar draft");
-  const details = form.locator(".calendar-extra-details");
+  const details = form.locator(".calendar-extra-details").filter({ hasText: "More event details" });
   await details.locator("summary").click();
   const url = form.getByLabel("Link to join or find it (optional)"); await url.fill("invalid link");
   await details.locator("summary").click();

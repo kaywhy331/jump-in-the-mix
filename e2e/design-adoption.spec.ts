@@ -105,7 +105,7 @@ test("narrow journey controls and wide preference fields stay aligned", async ({
   await page.waitForURL(/\/jumps/);
   // The stage map with its roster and "Find someone" dialog was retired (6c8927d, e40d4b8); Journey is now a
   // three-pane workspace whose People pane holds the person search and roster on a narrow screen.
-  await page.goto("/journey");
+  await page.goto("/journey?tools=progress");
   await expect(page.locator("[data-browser-scope]")).not.toHaveAttribute("inert", "");
   const panes = page.getByRole("navigation", { name: "Journey workspace panels", exact: true });
   await panes.getByRole("button", { name: "People", exact: true }).click();
@@ -129,7 +129,8 @@ test("narrow journey controls and wide preference fields stay aligned", async ({
   await name.fill(`${original} layout check`);
   const status = page.getByRole("status").filter({ hasText: "Unsaved changes." });
   await expect(status).toBeVisible();
-  expect((await status.boundingBox())!.width).toBeGreaterThan(900);
+  // The notice lines up with the settings column, which stays at a readable width.
+  expect((await status.boundingBox())!.width).toBeGreaterThan(600);
   expect(Math.abs((await name.boundingBox())!.y - (await locale.boundingBox())!.y)).toBeLessThan(2);
   await name.fill(original);
   await expect(status).toHaveCount(0);

@@ -14,7 +14,12 @@
   & .route-map:has(.route-split) .route-sequence { min-height: 0; }
   & .route-track:has(.route-future) > :not(.route-future) { margin-top: 32px; }
   & a:not(.button) { text-decoration: none; color: inherit; }
-  & :is(.route-row,.route-list a,.route-action,.route-insight a):hover { background: var(--surface); }
+  @media (hover: hover) and (pointer: fine) {
+    & :is(.route-row,.route-list a,.route-action,.route-insight a):hover { background: var(--surface); }
+    & .route-insights:hover { text-decoration: underline; }
+    & .route-node:hover, & .route-beats a:hover { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+    & .route-exits a:hover, & .route-future a:hover { border-color: var(--text); }
+  }
   & :is(a,button):active { opacity: .72; }
   & :is(.route-header,.route-tools,.route-title,.route-action,.route-alert,.route-search,.route-canvas footer) {
     display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;
@@ -27,7 +32,7 @@
   & .route-search input { min-width: 0; width: 180px; font-size: var(--type-support); padding-left: 0; }
   & .route-tools { font-size: var(--type-support); margin-bottom: 16px; gap: var(--space-4); }
   & .route-insights { margin-left: auto; display: grid; min-height: 44px; align-items: center; }
-  & .route-insights[aria-current], & .route-insights:hover { text-decoration: underline; }
+  & .route-insights[aria-current] { text-decoration: underline; }
   & .route-alert { border-radius: 40px; padding: 8px 12px; background: var(--surface); gap: var(--space-1); }
   & :is(.route-alert, .route-row, .route-list, .route-beats, .route-node) svg { width: 16px; height: 16px; }
   & .route-title { min-height: 48px; margin-bottom: 20px; }
@@ -79,7 +84,7 @@
   & .route-here > span { margin-left: auto; display: flex; }
   & .route-here i { width: 28px; height: 28px; margin-left: -5px; border: 2px solid var(--page); font-size: var(--type-caption); }
   & .route-here i:nth-child(2) { background: var(--line); }
-  & .route-node:hover, & .route-beats a:hover, & .route-beats a[aria-current] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+  & .route-beats a[aria-current] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
   & .route-split { display: grid; grid-template-columns: minmax(0,1fr) minmax(272px,29%); gap: var(--space-5); border-top: 1px solid var(--line); }
   & .route-sequence { border-radius: 0 0 var(--radius-control) var(--radius-control); border-top: none; padding: 24px; min-height: 320px; }
   & .route-split .route-people { padding-top: 24px; }
@@ -100,7 +105,6 @@
   & .route-exits > div { display: grid; grid-template-columns: 1fr 12% 1fr; margin-top: 16px; align-items: center; font-size: var(--type-support); }
   & .route-exits > div > :not(:nth-child(2)), & .route-future a { background: var(--page); padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-control); overflow-wrap: anywhere; }
   & .route-exits > div > :nth-child(2) { text-align: center; }
-  & .route-exits a:hover, & .route-future a:hover { border-color: var(--text); }
   & .route-person, & .route-insight, & .route-people { padding-top: 16px; }
   & .route-track { display: flex; padding: 32px 24px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--canvas); overflow: auto; align-items: start; }
   & .route-track > div { min-width: 164px; flex: 1; position: relative; display: grid; gap: 8px; padding-right: 24px; font-size: var(--type-support); overflow-wrap: anywhere; }
