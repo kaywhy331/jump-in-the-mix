@@ -30,8 +30,12 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--brand); }
 .contact-editor .field > input[name="company"], .mix-editor-form .field > input[name="name"] {
   max-width: 40rem;
 }
+:is(.page--form, .page--content, .account-page, .account-preferences-page, .settings-business-page, .auth-card, .staff-shell, .calendar-entry-form, .onboarding-step-card) :is(p, .muted-copy, .field small) {
+  max-inline-size: 65ch;
+}
+/* Public documents keep their own, narrower reading measure (design-public.css). */
 :is(.page--form, .page--content, .account-page, .account-preferences-page, .settings-business-page, .auth-card, .staff-shell, .public-document, .calendar-entry-form, .onboarding-step-card) :is(p, .muted-copy, .field small) {
-  max-inline-size: 65ch; text-wrap: pretty;
+  text-wrap: pretty;
 }
 .support-ticket-page .support-ticket-reference { font-size: var(--type-meta); }
 .connections-page .connection-paths a, .app-main .journey-start-link, .contact-editor .text-button, .page--form .text-button, .import-stage-actions .text-button,

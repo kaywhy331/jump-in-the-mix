@@ -142,8 +142,8 @@ test("desktop primary controls fit above the fold and editor focus stays visible
     await expect(page.getByText(ADMIN_LOADING_TITLE, { exact: true })).toBeHidden();
     await expect(page.locator("h1")).toBeVisible();
     const controls = path === "/admin/reports" ? page.locator(".admin-report-domain dl")
-      : path === "/admin/settings" ? page.getByRole("button", { name: "Save options", exact: true })
-      : path === "/admin/admission" ? page.getByRole("button", { name: "Save admission controls", exact: true })
+      : path === "/admin/settings" ? page.locator('details[name="library-setting"] > summary').first()
+      : path === "/admin/admission" ? page.getByText("Confirm changes", { exact: true })
       : page.locator("meter");
     expect(await controls.count(), path).toBeGreaterThan(0);
     for (const control of await controls.all()) {

@@ -125,7 +125,7 @@ test.describe("invited registrations", () => {
       page.getByRole("button", { name: "Create free account" }).click()
     ]);
     const user = await prisma.user.findUniqueOrThrow({ where: { email: typo } });
-    await page.getByText("Typed the wrong email?", { exact: true }).click();
+    await page.getByText("Change email address", { exact: true }).click();
     const change = page.locator("details.verify-email-change");
     await expect(change.getByLabel("Email you signed up with")).toHaveValue(typo);
     await page.setViewportSize({ width: 320, height: 900 });

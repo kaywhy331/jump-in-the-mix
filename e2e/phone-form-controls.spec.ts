@@ -86,9 +86,10 @@ test("compact desktop control sizes stay unchanged from 768px", async ({ page, c
   }
   await context.addCookies(cookies);
   await page.goto("/contacts");
+  // App fields keep 16px up to 900px, where a tablet may be in use: iOS zooms smaller ones.
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(page.locator('.contact-header-search input[type="search"]')).toHaveCSS("font-size", "16px");
-    await expect(page.locator('.contact-list-summary select')).toHaveCSS("font-size", "13px");
+    await expect(page.locator('.contact-list-summary select')).toHaveCSS("font-size", width <= 900 ? "16px" : "13px");
   }
 });

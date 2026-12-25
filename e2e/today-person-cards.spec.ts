@@ -438,8 +438,12 @@ test("work categories and real task lines remain usable at 320px with 200% text"
     await page.setViewportSize({ width: 320, height: 844 });
     await page.goto("/jumps"); await ready(page);
     await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
-    await page.locator(".today-progress summary").press("Enter");
     const categories = page.getByRole("list", { name: "Work categories" });
+    // A press before React attaches is undone by the first render, so press again until it stays open.
+    await expect(async () => {
+      if (!await categories.isVisible()) await page.locator(".today-progress summary").press("Enter", { timeout: 2_000 });
+      await expect(categories).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 20_000 });
     await expect(categories.locator("li")).toHaveText(["Overdue · 2", "Due today · 3", "Needs your input · 1", "Upcoming · 1"]);
     expect((await categories.boundingBox())!.width).toBeGreaterThan(240);
     await expect(gwen(page)).toHaveCount(1);

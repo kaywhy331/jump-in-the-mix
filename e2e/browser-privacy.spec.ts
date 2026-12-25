@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { axeInPage } from "./axe-in-page";
 import { test, expect, type Page, type BrowserContext } from "@playwright/test";
+import { openMixSection } from "./mix-editor";
 import { prisma } from "../src/lib/prisma";
 
 test.skip(!/^postgres(?:ql)?:\/\/[^@]*@(?:localhost|127\.0\.0\.1):\d+\/jitm_design_/.test(process.env.DATABASE_URL ?? ""), "Requires isolated local fixtures.");
@@ -569,6 +570,7 @@ test.describe("sign-in shield", () => {
     await page.getByLabel("Mix name").fill(name);
     await page.getByLabel("When should it start?").selectOption("MANUAL_START");
     await page.getByLabel("After saving").selectOption("ACTIVE");
+    await openMixSection(page, "beats");
     await page.getByRole("group", { name: "Beat 1" }).getByLabel("Message").fill("Hi {{First Name}}, checking in.");
     await page.getByRole("button", { name: "Review and start", exact: true }).click();
     const review = page.getByRole("dialog", { name: "Start this Mix?" });

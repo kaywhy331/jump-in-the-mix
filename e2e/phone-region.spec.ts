@@ -56,7 +56,7 @@ test("an owner reads saved numbers as another country's, and texts then go to th
   const card = page.locator("#phone-region");
   await expect(card.getByRole("combobox", { name: "Country for phone numbers" })).toHaveValue("US");
   await card.getByRole("combobox", { name: "Country for phone numbers" }).selectOption("GB");
-  await card.getByRole("button", { name: "Review change", exact: true }).click();
+  await card.getByRole("button", { name: "Review number changes", exact: true }).click();
   await expect(card).toContainText("Change to United Kingdom (+44)? 1 saved number is read again as United Kingdom numbers, so calls and automatic texts to it use the new reading. Numbers saved with + and a country code don’t change.");
   for (const width of [320, 1440]) {
     await page.setViewportSize({ width, height: 900 });
