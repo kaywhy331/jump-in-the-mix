@@ -51,13 +51,11 @@
   .follow-up-channel-choice .when-chips { max-width: 340px; }
   .today-page .follow-up-review-sheet .review-action-bar .button { padding-inline: 12px; }
 }
-@media (min-width: 1200px) {
-  .follow-up-review-sheet { --review-context-space: 0px; }
-  .today-page .follow-up-review-sheet > .sheet-panel > .sheet-header { margin-right: var(--review-context-space); padding-right: 140px; }
-  .today-page .follow-up-review-sheet > .sheet-panel > .sheet-header > .icon-button { position: absolute; top: 12px; right: var(--review-context-space); }
-  .follow-up-review-sheet .review-outcome-actions > .sheet-trigger { position: absolute; top: 12px; right: calc(var(--review-context-space) + 44px); }
+@media (min-width: 1200px) and (height > 480px) {
+  .today-page .follow-up-review-sheet > .sheet-panel > .sheet-header { padding-right: 140px; }
+  .today-page .follow-up-review-sheet > .sheet-panel > .sheet-header > .icon-button { position: absolute; top: 40px; right: var(--review-end); }
+  .follow-up-review-sheet .review-outcome-actions > .sheet-trigger { position: absolute; top: 40px; right: calc(var(--review-end) + 52px); z-index: 1; }
 }
-@media (min-width: 1600px) { .follow-up-review-sheet { --review-context-space: 312px; } }
 @media (max-width: 767px) {
   .sheet:modal .sheet-panel { max-height: calc(100dvh - 20px); }
   .follow-up-review-sheet > .sheet-panel { width: 100%; padding: 20px 20px max(16px, env(safe-area-inset-bottom)); }

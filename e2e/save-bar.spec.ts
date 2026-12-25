@@ -64,7 +64,7 @@ test("the five pages retain their values after Save and warn before Cancel", asy
   await open(page, routes[2]);
   await page.getByRole("radio", { name: /Choose when adding/ }).check();
   await stays(page, page.locator("form:has(input[name=placement])"));
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save contact defaults", exact: true }).click();
   await expect(page).toHaveURL(/saved=1/);
   await page.reload();
   await expect(page.getByRole("radio", { name: /Choose when adding/ })).toBeChecked();
@@ -104,14 +104,14 @@ test("each preference has its own screen and save, and phone-country review keep
   page.on("dialog", dialog => { dialogs.push(dialog.message()); void dialog.dismiss(); });
   await page.goto("/account/preferences/phone-numbers");
   await page.getByRole("combobox", { name: /^Country for phone numbers/ }).selectOption("GB");
-  await page.getByRole("button", { name: "Review change", exact: true }).click();
+  await page.getByRole("button", { name: "Review number changes", exact: true }).click();
   await expect(page).toHaveURL(/phoneRegion=GB/);
   await page.getByRole("button", { name: "Use United Kingdom", exact: true }).click();
   await expect(page).toHaveURL(/phoneRegionSaved=1/);
   expect(await prisma.workspacePreference.findUnique({ where: { workspaceId } })).toMatchObject({ phoneRegion: "GB" });
   await open(page, "/account/preferences/starting-mixes");
   await page.getByRole("combobox", { name: /^Mix activation/ }).selectOption("DIRECT");
-  await page.getByRole("button", { name: "Save activation preference", exact: true }).click();
+  await page.getByRole("button", { name: "Save Mix defaults", exact: true }).click();
   await expect(page).toHaveURL(/mixActivationSaved=1/);
   expect(await prisma.userPreference.findUnique({ where: { userId } })).toMatchObject({ reviewMixActivation: false });
   await open(page, "/account/preferences/quiet-days");
@@ -121,7 +121,7 @@ test("each preference has its own screen and save, and phone-country review keep
   expect(await prisma.workspacePreference.findUnique({ where: { workspaceId } })).toMatchObject({ quietDays: 75 });
   await open(page, "/account/preferences/scheduling");
   await page.getByLabel("Default follow-up time", { exact: true }).fill("11:25");
-  await page.getByRole("button", { name: "Save scheduling defaults", exact: true }).click();
+  await page.getByRole("button", { name: "Save schedule", exact: true }).click();
   await expect(page).toHaveURL(/schedulingSaved=1/);
   expect(await prisma.workspacePreference.findUnique({ where: { workspaceId } })).toMatchObject({ defaultFollowUpMinutes: 685 });
   await open(page, "/account/preferences/scheduling");

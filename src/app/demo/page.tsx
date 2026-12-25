@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { DemoAccount } from "./DemoAccount";
 
 export const metadata: Metadata = {
-  title: "Alex’s demo account",
+  title: { absolute: "Today · Alex’s demo · Jump in the Mix" },
   robots: { index: false, follow: false },
   formatDetection: { telephone: false, email: false, address: false }
 };

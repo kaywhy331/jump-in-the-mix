@@ -32,7 +32,7 @@ import { todayBriefing } from "@/lib/today-briefing";
 import { PreparationNotice } from "@/components/PreparationNotice";
 import { Sheet } from "@/components/Sheet";
 import { TodayLink, TodayNavigation } from "@/components/TodayNavigation";
-import { ReviewOutcomes, TodayTaskCard } from "@/components/TodayTaskCard";
+import { QueueTiming, ReviewOutcomes, TodayTaskCard } from "@/components/TodayTaskCard";
 import { TodayQueue, TodayWorkspace } from "@/components/TodayWorkspace";
 import { RecordJumpOutcome } from "@/components/JumpWorkflow";
 import { WhenField } from "@/components/WhenPicker";
@@ -468,8 +468,9 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     />;
 
 
-    const nextScheduled = followUp.contact.jumps.find(beat => beat.id !== followUp.id);
-    const nextBeat = reviewBeats[reviewBeats.indexOf(followUp) + 1];
+    // Past-due work stays in the queue and in the Mix history, never in a future reminder.
+    const nextScheduled = followUp.contact.jumps.find(beat => beat.id !== followUp.id && beat.scheduledAt > now);
+    const nextBeat = reviewBeats.slice(reviewBeats.indexOf(followUp) + 1).find(beat => beat.scheduledAt > now);
     const nextTemplate = nextBeat?.templateSnapshot;
     const nextChannel = nextTemplate && typeof nextTemplate === "object" && !Array.isArray(nextTemplate)
       && typeof nextTemplate.channel === "string" ? channelName(nextTemplate.channel) : "";
@@ -495,8 +496,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           dueWhen={dueWhen} isPending={isPending} isNext={isNext} leadsList={leadsList} initiallyOpen={params.jump === followUp.id}
           metadata={<>{!isPending && followUp.completedAt && <JumpStampEditor jumpId={followUp.id} completedAt={followUp.completedAt.toISOString()} label={formatDateTime(followUp.completedAt, displayPreferences)} />}{failure && <span className="jump-delivery-failed" data-delivery-failed={failure.kind}><AppIcon name="alert" />{failure.kind === "uncertain" ? "Send not confirmed" : "Automatic send failed"}</span>}</>}
           related={<>
-            {otherIds.length > 0 && <p className="jump-also-due-row">Also due: {alsoDueLabel(followUp)}</p>}
-            {otherPages.map(item => <p key={item.id} className="jump-also-due-row" data-also-due-elsewhere>Also due: {alsoDueLabel(item)}</p>)}
+            {otherIds.length > 0 && <p className="jump-also-due-row">Also due: <QueueTiming label={alsoDueLabel(followUp)} /></p>}
+            {otherPages.map(item => <p key={item.id} className="jump-also-due-row" data-also-due-elsewhere>Also due: <QueueTiming label={alsoDueLabel(item)} /></p>)}
             {isPending && followUp.scheduledAt < endToday && <ContactedToday className="jump-also-due-row jump-contacted-today" jumpIds={otherIds} at={leads && contactedAt.has(followUp.contactId) ? timeToday(contactedAt.get(followUp.contactId)!) : null} />}
             {isPending && followUp.scheduledAt < endToday && (laterAnywhere.length > 0 || otherIds.length > 0 || contactedAt.has(followUp.contactId)) && <WhileAlsoDue jumpIds={laterAnywhere} doneIds={otherIds} contacted={contactedAt.has(followUp.contactId)}><JumpOutcomeButton jumpId={followUp.id} outcome="SKIPPED" className="text-button jump-skip-earlier" ariaLabel={`Skip this ${channelWord(channelName(followUpChannel))} for ${followUp.contact.displayName}`}><AppIcon name="skip" />Skip this {channelWord(channelName(followUpChannel))}</JumpOutcomeButton></WhileAlsoDue>}
           </>}
@@ -580,7 +581,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     <TodayNavigation key={workspace.id} viewKey={returnTo}>
       <TodayWorkspace locale={displayPreferences.locale} nextActions={filteredNextActions} categoryActions={plainDueView ? nextActions : filteredNextActions} dueGroups={dueGroups} readAt={now.toISOString()} overdue={overdueCount} doneCounts={doneCounts} zero={zeroLine} initial={{ overdue: overdueCount - movedOverdue, today: attentionCount - overdueCount + movedOverdue, upcoming: (upcomingCount || dueThisWeekCount) + (workflowAttention?.futureTotal ?? 0), done: doneSummaryCount(range, completed.length, completedTodayCount) }}
       dateLabel={formatDate(now, displayPreferences, { weekday: "long", month: "long", year: undefined })}
-      daily={plainDueView && !planReady && nextActions.state !== "unavailable"}
+      preparing={preparation.state !== "ready"} daily={plainDueView && !planReady && nextActions.state !== "unavailable"}
       notices={<>
       <TodayMomentum />
       <JumpReturnTray />
@@ -667,7 +668,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       {!ordered.length && !params.jump && !planReady && (activeFilterCount > 0 || !nextLater) && workflowAttention && !workflowAttention.total && !workflowAttention.preparing && preparation.state === "ready" && (activeFilterCount
         ? <EmptyState title="No follow-ups match these filters" description="Try clearing the filters to see what needs your attention today." actionHref="/jumps" actionLabel="Clear filters" />
         : <EmptyState title="Nothing due right now" description="A little hello goes a long way. Add a person and choose a follow-up date; your next action will appear here." actionHref="/contacts/new" actionLabel="Add a person" />)}
-      {!ordered.length && !params.jump && !planReady && <Link className="text-button today-plan-link" href="/contacts">Plan a follow-up with someone you know</Link>}
+      {!ordered.length && !params.jump && !planReady && !activeFilterCount && preparation.state === "ready" && workflowAttention && !workflowAttention.preparing && <Link className="text-button today-plan-link" href="/contacts">Plan a follow-up with someone you know</Link>}
       </>}
       </TodayWorkspace>
     </TodayNavigation>

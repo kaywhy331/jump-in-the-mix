@@ -20,7 +20,8 @@ export function ContactDirectoryHeader({ actions, query, filters, children, onSe
       {actions && <div className="contacts-page-actions">{actions}</div>}
     </header>
     <div className="contact-search-row">
-      <form className="contact-header-search live-search-form" action={onSearch ? undefined : "/contacts"} method="get"
+      <form className="contact-header-search live-search-form" data-live-filter={onSearch ? "false" : undefined}
+        action={onSearch ? undefined : "/contacts"} method="get"
         onSubmit={onSearch ? event => event.preventDefault() : undefined}>
         <AppIcon name="search" /><input name="q" type="search" defaultValue={query} placeholder="Search" aria-label="Search contacts" autoComplete="off"
           onChange={onSearch ? event => onSearch(event.target.value) : undefined} />
@@ -39,9 +40,10 @@ type DirectoryContact = {
   doNotContact: boolean;
 };
 
-export function ContactRow({ contact, name, selection, selectionMode, isSelected, current, missingMethod, actions, onClick }: {
+export function ContactRow({ contact, name, portrait, selection, selectionMode, isSelected, current, missingMethod, actions, onClick }: {
   contact: DirectoryContact;
   name: ReactNode;
+  portrait?: ReactNode;
   selection?: ReactNode;
   selectionMode?: boolean;
   isSelected?: boolean;
@@ -53,7 +55,7 @@ export function ContactRow({ contact, name, selection, selectionMode, isSelected
   return <article className={`contact-row contact-select-row ${selectionMode ? "selection-mode" : ""} ${isSelected ? "selected" : ""} ${current ? "contact-current" : ""} ${contact.doNotContact ? "do-not-contact" : ""}`} onClick={onClick}>
     {selection}
     <div className="contact-main">
-      <div className="avatar">{initials(contact.displayName) || "?"}</div>
+      <div className="avatar">{portrait ?? (initials(contact.displayName) || "?")}</div>
       <div><h3>{name}</h3>
         <p className="contact-row-summary"><span>{contact.stageName ?? "No stage"}</span><span className="contact-summary-separator" aria-hidden="true"> · </span>{(contact.mixStatus === "no-mix" || contact.mixStatus === "no-mix-needed") && <><span className={contact.mixStatus === "no-mix" ? "contact-no-mix" : "contact-no-mix-needed"}>{CONTACT_MIX_FILTERS[contact.mixStatus]}</span>{(contact.nextJump || missingMethod) && <span className="contact-summary-separator" aria-hidden="true"> · </span>}</>}{missingMethod ?? (contact.doNotContact ? <span>Do not contact</span> : contact.nextJump ? <span className={`contact-row-next${contact.nextJumpOverdue ? " overdue-text" : ""}`}>{contact.nextJump}</span> : contact.mixStatus === "in-mix" ? <span>In a Mix</span> : null)}</p>
       </div>
@@ -72,7 +74,7 @@ export function ContactNotes({ publicNotes, privateNotes, edit }: { publicNotes?
 
 export function ContactProfileHeader({ back, initials, heading, chips, children }: {
   back?: ReactNode;
-  initials: string;
+  initials: ReactNode;
   heading: ReactNode;
   chips: ReactNode;
   children: ReactNode;

@@ -29,7 +29,7 @@ async function capture(page: Page, review = true) {
   await page.getByRole("button", { name: "Quick Add", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Quick Add", exact: true });
   await dialog.getByLabel("What do you want to remember?").fill(`Add Fictional recovery ${randomUUID().replaceAll("-", "").slice(0, 12).replace(/\d/g, d => String.fromCharCode(107 + Number(d)))}`);
-  if (review) await dialog.getByRole("button", { name: "Continue", exact: true }).click();
+  if (review) await dialog.getByRole("button", { name: "Review updates", exact: true }).click();
   return dialog;
 }
 
@@ -52,6 +52,7 @@ test("Calendar warns before filters replace a draft and preserves it during cont
   await expect(page).toHaveURL(/date=2027-10-15/);
   await expect(page.getByLabel("Starting date", { exact: true })).toHaveValue("2027-10-15");
   await expect(title).toHaveValue("Keep this new event");
+  await page.getByText("Contact, location and follow-up", { exact: true }).click();
   await page.getByRole("combobox", { name: "Contact (optional)", exact: true }).fill("Recovery fixture person");
   await page.getByRole("option", { name: "Recovery fixture person", exact: true }).click();
   await page.getByRole("combobox", { name: "Contact (optional)", exact: true }).fill("No matching people");

@@ -34,7 +34,7 @@ export default async function BusinessSectionPage({ params }: Params) {
   return <div className="page page--form settings-business-page">
     {viewOnly && <ViewOnlySupportNotice />}
     <BackLink href="/settings/business" label="My business" /><header className="page-header"><div><h1>{title}</h1><p>{intro}</p></div></header>
-    <ActionForm protect={!viewOnly} action={updateWorkspaceProfileFormAction} className="form-grid">
+    <ActionForm protect={!viewOnly} action={updateWorkspaceProfileFormAction} className={section === "signatures" ? "form-grid signature-editor" : "form-grid"}>
       <input type="hidden" name="settingsSection" value={section} />
       {section === "details" && <>
         <label className="field"><span>Business name</span><input name="company" defaultValue={profile?.company ?? ""} autoComplete="organization" maxLength={200} required /></label>

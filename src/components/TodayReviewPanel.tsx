@@ -1,6 +1,6 @@
 "use client";
 
-import { Children, createContext, useContext, useId, useState, type ReactNode } from "react";
+import { Children, createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AppIcon } from "@/components/AppIcon";
 import { WhenPicker } from "@/components/WhenPicker";
 import { addDays } from "@/lib/when-picker";
@@ -11,6 +11,21 @@ export type RecordChoice = "COMPLETED" | "CONNECTED" | "NO_ANSWER" | "LEFT_VOICE
 export type RecordValues = { outcome: RecordChoice; note: string; visibility: "WORKSPACE" | "PRIVATE"; nextDate?: string; nextTime?: string };
 export type Reminder = { title: string; when: string };
 const MixReminder = createContext<Reminder | undefined>(undefined);
+
+/** A separate contact pane starts expanded. In the stacked layout people can open it on demand. */
+export function ReviewContactDetails({ children }: { children: ReactNode }) {
+  const details = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const pane = window.matchMedia("(min-width: 1700px) and (height > 480px)");
+    const sync = () => {
+      if (details.current) details.current.open = pane.matches;
+    };
+    sync();
+    pane.addEventListener("change", sync);
+    return () => pane.removeEventListener("change", sync);
+  }, []);
+  return <details ref={details}>{children}</details>;
+}
 
 function NextReminder({ reminder }: { reminder: Reminder }) {
   return <span className="review-reminder">

@@ -35,9 +35,10 @@ export function SendingSettingsContent({ automation, emailAvailable, smsAvailabl
   return <>
     <section className="card sending-status">
       <h2>{!enabled ? "You review and send" : selectedAvailable ? "Automatic sending is on" : "Nothing can send automatically (saved setting: On)"}</h2>
-      <p>{enabled
-        ? "Your saved choice is on. Check the channel status below and review upcoming messages in Today."
-        : "Review a follow-up in Today, open your text, email or call app, then return to record what happened. Opening an app does not mark a message sent."}</p>
+      {enabled
+        ? <p>Check which channels are available below. Review upcoming messages in Today.</p>
+        : <><p>Start in Today. Text, email or call, then return to record what happened.</p>
+          <p>Opening an app does not mark a message sent.</p></>}
       <Link className="button" href="/jumps">Open Today</Link>
     </section>
     <section className="card automation-settings-card">

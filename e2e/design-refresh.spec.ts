@@ -94,9 +94,9 @@ test("activation reviews contain focus, restore it, and keep confirmation reacha
     await page.goto(`/templates/${templateId}-0/use`);
     await expect(page.getByLabel("After setup")).toHaveValue("DRAFT");
     await page.getByLabel("After setup").selectOption("ACTIVE");
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page.getByRole("button", { name: "Choose people", exact: true }).click();
     await page.getByLabel("Everyone").check();
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page.getByRole("button", { name: "Review Mix", exact: true }).click();
     await checkModal(page, page.getByRole("button", { name: "Review and start" }), "Start the Mix");
   }
 });

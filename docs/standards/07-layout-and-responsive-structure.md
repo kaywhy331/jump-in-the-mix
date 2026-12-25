@@ -2,9 +2,9 @@
 id: JITM-07
 title: Layout and responsive structure
 status: active
-version: 6.0.0
+version: 7.0.0
 owner: Kevin
-last_reviewed: 2026-12-23
+last_reviewed: 2026-12-24
 applies_to: [ui, layout, navigation, responsive, app, public-pages, staff]
 supersedes: [docs/design/DESIGN_GUIDELINES.md]
 sources:
@@ -55,7 +55,7 @@ Neighboring topics have their own homes:
 - 1099/1100: Calendar puts its agenda beside the editor;
 - 1199/1200: directory and detail panes sit side by side, and Today's outcomes move beside the heading;
 - 1279/1280: the compact rail becomes the full rail;
-- 1600 and 1700: context columns appear.
+- 1700px brings the contact or context pane into its own column on Today, Contacts and Mixes.
 
 Supporting values are 600 (small-phone spacing), 760 (the public menu and staff touch rows) and a 480px height (short screens). New layout code MUST reuse these; a different value needs a reason in the pull request. The paired whole-pixel labels above describe the switch, not permission for an unmatched interval: media queries MUST cover fractional widths with exactly one layout on either side, preferably complementary range syntax such as `width < 901px` / `width >= 901px`. Legacy .98px offsets require a measured fractional-width check; never pair max N with min N+1. [PROPOSED] [SOURCE docs/design/UX_AUDIT_2026-11-08.md:106] [SOURCE docs/design/DESIGN_GUIDELINES.md:64] [SHIPPED 9439fd6 src/lib/sheet-layout.ts:1] [SHIPPED 9439fd6 src/styles/design-workspaces.css:130,196] [SHIPPED 9439fd6 src/styles/contacts-workspace.css:141,157] [PROPOSED]
 
@@ -86,7 +86,7 @@ When enlarged text cannot fit the phone labels as whole words in five equal colu
 
 | Archetype | Maximum | Used by |
 |---|---|---|
-| Multi-pane workspace | 1672px as one centered group beside the rail (§2.28); Journey keeps §2.19 | Today, Contacts, the Mix library family, Journey, Calendar |
+| Multi-pane workspace | Full width for Today, Contacts and Mixes (§2.13, §2.15). Journey follows §2.19 and Calendar follows §2.21. | Today, Contacts, the Mix library family, Journey, Calendar |
 | Workspace or data list | 1440px (`.page`) | Unmocked workspaces and lists |
 | Reading and detail | 1120px (`page--content`) | Account, Help, support conversations |
 | Focused form | 1040px (`page--form`) | Contact add and edit, business, preferences, notifications, sending, invitations |
@@ -97,9 +97,9 @@ When enlarged text cannot fit the phone labels as whole words in five equal colu
 
 **2.11** A page without a mockup takes the nearest archetype. Agents MUST NOT invent a new page width. [SOURCE docs/design/DESIGN_GUIDELINES.md:40] [SOURCE docs/design/RESPONSIVE_AUDIT_2026-09-19.md:11-20]
 
-**2.12** Columns are sized against their own bounded workspace: fixed pane widths around a flexible center. Never simulate a column with percentage padding against an uncapped parent. Detail/context columns MUST stay adjacent to their main column within that cap; never pin one to the viewport edge while centering the other. [PROPOSED] [SOURCE docs/design/UX_AUDIT_2026-11-08.md:102] Prose and editors stay readable on ultrawide screens; for example, the Mix editor stops at 1096px and profile content at 1000px from 2200px. [SOURCE docs/design/DESIGN_GUIDELINES.md:41] [SHIPPED 9439fd6 src/styles/design-workspaces.css:91-93] [SHIPPED 9439fd6 src/styles/mix-library.css:120-121] [SHIPPED 9439fd6 src/styles/contacts-workspace.css:170-172]
+**2.12** Size fixed side panes around a flexible center within the workspace. Never simulate a column with percentage padding against an uncapped parent. Detail/context columns MUST stay adjacent to their main column within that workspace. [PROPOSED] [SOURCE docs/design/UX_AUDIT_2026-11-08.md:102] Prose and editors stay readable on ultrawide screens; for example, the Mix editor stops at 1096px and profile content at 1000px from 2200px. [SOURCE docs/design/DESIGN_GUIDELINES.md:41] [SHIPPED 9439fd6 src/styles/design-workspaces.css:91-93] [SHIPPED 9439fd6 src/styles/mix-library.css:120-121] [SHIPPED 9439fd6 src/styles/contacts-workspace.css:170-172]
 
-**2.13** Contacts, the Mix library and the detailed Journey tools share one composition: a directory, a center pane and a context pane in one bounded group beside the rail; the group meets the rail at ordinary widths and follows §2.28 once capped. From 1200px the directory is 360px and context follows the center; from 1700px it is 440px directory, center and a 340px context column. Below 1200px one pane shows at a time, through a pane switcher. [OWNER 2026-09-21 docs/MIX_CONTACT_PANE_ALIGNMENT_2026-09-21.md:3] [OWNER 2026-09-21 docs/JOURNEY_THREE_PANES_2026-09-21.md:3] [SHIPPED 9439fd6 src/styles/contacts-workspace.css:141-162] [SHIPPED 9439fd6 src/styles/mix-library.css:102-128]
+**2.13** Contacts and the Mix library fill the available space beside the rail. Their directory, center and context columns provide the alignment for Today (§2.15). The detailed Journey tools retain their own bounds (§2.19). From 1200px the directory is 360px and context follows the center; from 1700px it is 440px directory, center and a 340px context column. Below 1200px one pane shows at a time, through a pane switcher. [OWNER 2026-09-21 docs/MIX_CONTACT_PANE_ALIGNMENT_2026-09-21.md:3] [OWNER 2026-09-21 docs/JOURNEY_THREE_PANES_2026-09-21.md:3] [SHIPPED 9439fd6 src/styles/contacts-workspace.css:141-162] [SHIPPED 9439fd6 src/styles/mix-library.css:102-128]
 
 ### Density
 
@@ -107,7 +107,7 @@ When enlarged text cannot fit the phone labels as whole words in five equal colu
 
 ### Workspaces
 
-**2.15** Today keeps the queue beside one docked review from 768px; below that the review is a bottom sheet. The queue is `clamp(300px, 26vw, 440px)` with a 24px gap, 300px from 768 to 900px, and the workspace stops at 1672px. From 1600px a contact-context column sits beside the review. Short-height behavior follows §2.26. How the docked review behaves is JITM-08 §2.15. [SHIPPED 9439fd6 src/lib/sheet-layout.ts:1] [SHIPPED 9439fd6 src/styles/design-workspaces.css:87-93,120-122,207-209] [SOURCE docs/design/DESIGN_GUIDELINES.md:24,41]
+**2.15** On desktop, align Today with Contacts and Mixes (§2.13). The queue starts at the navigation rail. The review follows a 360px directory at 1200px and a 440px directory at 1700px. At 1700px the contact details open in a 340px right pane. From 2200px cap the editor at 1000px within the middle pane. On tablets from 768px through 1199px allow at least 300px for the queue and 24px between panes. Smaller screens show the task separately. See §2.26 for short screens and JITM-08 §2.15 for review behavior. [OWNER 2026-12-24 docs/TODAY_PANE_ALIGNMENT_2026-12-24.md:3] [SOURCE src/styles/contacts-workspace.css:237] [SOURCE src/styles/mix-library.css:116]
 
 **2.16** From 1200px, Snooze and Skip sit beside the person's heading and Mark sent sits beside the send controls, with space kept for long names and the context column. Phones and portrait tablets keep the outcomes below the wording. [SHIPPED 9439fd6 src/styles/design-details.css:45-52] [SOURCE docs/design/DESIGN_PANE_POLISH_2026-09-20.md:11] [SOURCE docs/design/jump-in-the-mix-designs/screens/DesktopToday.html:21 (Snooze, Skip beat and Mark sent)]
 
@@ -144,7 +144,7 @@ In detailed Journey tools, the map opens from 768px at 100% zoom, scrolled to th
 
 **2.27** Task pages MUST start with their shared title row and one H1; a parent BackLink may precede it. Status strips, optional banners and attention controls belong below the H1 and must not displace the first useful work from the first phone screen. Hide zero-count attention controls and duplicate next-item summaries. Required privacy barriers and staff Overview's explicit zero rows (JITM-09 §2.66) are exceptions; unknown is never treated as zero. [PROPOSED] [SOURCE docs/design/UX_AUDIT_2026-11-08.md:54] [PROPOSED] [SOURCE docs/design/UX_AUDIT_2026-11-08.md:55]
 
-**2.28** Standard app workspaces MUST center their bounded pane group in the area beside the rail, up to 1672px, with detail/context columns next to the main column. Smaller archetype caps still apply. A column with no content MUST collapse; show an intentional selection prompt in an existing detail pane rather than reserve an empty track. Journey keeps its owner-decided full-width map (§2.19), with bounded readable controls. This is the recommended default for UXC-01, not a claim it has shipped. [PROPOSED] [SOURCE docs/design/UX_AUDIT_2026-11-08.md:101] [PROPOSED] [SOURCE docs/design/UX_AUDIT_2026-11-08.md:104]
+**2.28** Except for the full-width workspaces in §2.13, §2.15 and §2.19, standard app workspaces MUST center their bounded pane group in the area beside the rail, up to 1672px, with detail/context columns next to the main column. Smaller archetype caps still apply. A column with no content MUST collapse; show an intentional selection prompt in an existing detail pane rather than reserve an empty track. Journey keeps its owner-decided full-width map (§2.19), with bounded readable controls. This is the recommended default for UXC-01, not a claim it has shipped. [PROPOSED] [SOURCE docs/design/UX_AUDIT_2026-11-08.md:101] [PROPOSED] [SOURCE docs/design/UX_AUDIT_2026-11-08.md:104]
 
 **2.29** Forms and lists MUST constrain children by content, within 100% of their container: short fields such as names and links SHOULD cap at 40rem; message boxes use JITM-06 §2.34's reading measure. Single-pane list rows and search SHOULD cap at 50rem, including just below the 1200px pane switch. These proposed caps are defaults, not owner-approved values or reasons to narrow the graph canvas. [PROPOSED] [SOURCE docs/design/UX_AUDIT_2026-11-08.md:103] [PROPOSED] [SOURCE docs/design/UX_AUDIT_2026-11-08.md:109]
 
@@ -156,7 +156,7 @@ In detailed Journey tools, the map opens from 768px at 100% zoom, scrolled to th
 
 | Kit | Shared header/title pattern | Save pattern | States to demonstrate in addition to the common pass | Width / measure |
 |---|---|---|---|---|
-| Multi-pane workspace | AppShell; one page title, pane headings below it | Editor scope per JITM-08 §2.23; no Save on read-only lists | Unselected and filtered-empty detail; pane loading; failed read/retry; offline | §2.28; directories 360px from 1200px, 440px from 1700px (§2.13); keep existing Today exception (§2.15, §6) |
+| Multi-pane workspace | AppShell; one page title, pane headings below it | Editor scope per JITM-08 §2.23; no Save on read-only lists | Unselected and filtered-empty detail; pane loading; failed read/retry; offline | §2.28; directories 360px from 1200px, 440px from 1700px (§2.13); Today also docks the review on tablets (§2.15) |
 | Workspace / data list | AppShell; shared title/action row, search below | Only if editing; §2.23 of JITM-08 | Empty, filtered-empty with Clear, loading, failed read | Outer 1440px; list/search §2.29 |
 | Reading / detail | AppShell and BackLink; shared title row | None for reading; edit sections use JITM-08 §2.23 | Missing record, loading, error/recovery; long secondary disclosures | Outer 1120px; reading measure JITM-06 §2.34 |
 | Focused form | AppShell and BackLink; title before hints/notices | Shared SaveBar or visibly dirty per-section saves, following their fields | Validation, submitting, failed save with retained entries, recovery, offline, expired session | Outer 1040px; fields §2.29; short-height behavior §2.26 |
@@ -169,10 +169,10 @@ In detailed Journey tools, the map opens from 768px at 100% zoom, scrolled to th
 
 | Width | Today | Contacts | Mix library family | Journey | Calendar |
 |---|---|---|---|---|---|
-| ≤767 | Queue; review as a bottom sheet | List; row opens the profile | Pane switcher | List with optional map | Activity dots and selected agenda |
-| 768–1199 | Queue 300px (to 900), then clamp; docked review | Same as phone | Pane switcher | Map or People | Selected day below the calendar |
-| 1200–1699 | Review outcomes beside the heading; context from 1600 | 360px directory and profile | 360px directory and center | Map or People | Selected day beside or below the calendar |
-| ≥1700 | Context column 280px | 440 · profile · 340 | 440 · center · 340 | Map or People | Selected day beside the calendar |
+| ≤767 | Queue with a separate task view | List; row opens the profile | Pane switcher | List with optional map | Activity dots and selected agenda |
+| 768–1199 | Queue at least 300px and docked review | Same as phone | Pane switcher | Map or People | Selected day below the calendar |
+| 1200–1699 | 360px queue and review | 360px directory and profile | 360px directory and center | Map or People | Selected day beside or below the calendar |
+| ≥1700 | 440 · review · 340 | 440 · profile · 340 | 440 · center · 340 | Map or People | Selected day beside the calendar |
 
 - Frame: `src/components/AppShell.tsx`, `src/components/Nav.tsx`, `src/styles/design-workspaces.css` (lines 1–31 and 130–206).
 - Docked review: `src/lib/sheet-layout.ts` and `src/components/Sheet.tsx`.
@@ -240,10 +240,10 @@ Open or partially resolved finding IDs and owners (details and landed evidence: 
 - V-06 — UXC-04 (job_7d38cfe7c13b).
 
 Where the shipped layout differs from the export without a recorded reason, the export is the default after an in-context comparison (JITM-06 §2.33, D24):
-- **Context column:** Today (from 1600px) and Calendar (from 1700px) use 280px (`src/styles/design-workspaces.css:121`, `src/styles/design-details.css:159`); the export uses 340px, and a 440px Calendar agenda where the code has 400px (`screens/DesktopToday.html:21`, `DesktopCalendar.html:21`).
+- **Context column:** Calendar (from 1700px) uses 280px (`src/styles/design-workspaces.css:121`, `src/styles/design-details.css:159`); the export uses 340px, and a 440px Calendar agenda where the code has 400px (`screens/DesktopToday.html:21`, `DesktopCalendar.html:21`).
 - **Quick Add bubble:** it renders 56×52 with 16px corners, because a legacy `min-height: 52px` wins (`src/styles/base.css:286`, `src/styles/design-workspaces.css:141`). The export draws 58×48 with 18px corners, lifted 18px (`screens/Main.html:21`).
 - **Sheet shadow:** `--shadow-sheet` is 12% light and 40% dark (`src/styles/design-tokens.css:64,112`); the export uses 20% and 38% (`screens/Review.html:21`, `DarkReview.html:22`).
-- **Docked review width (open since 2026-09-24):** the composer has no maximum; the export caps the review at 680px (`screens/DesktopToday.html:21`).
+- The docked review now follows the editor width in §2.15.
 - **Portrait tablets (open since 2026-09-24):** from 768 to 900px a sticky 64px app header shows (`src/styles/auth.css:67-69`); the export has none (`screens/TabletToday.html:21`).
 
 Known deviations:
@@ -283,3 +283,4 @@ Question for Kevin:
 - 4.0.0 — 2026-12-13 — Base cd168aaf. §2.8: Back goes to the list that holds a section. §2.18: the phone switcher shows once a Mix is open, and one tab row. §2.20: Journey opens on People on phones. §2.21: the Calendar editor has its own screen at 1099px and below (D132, rows 24, 30, 31, 34 and 35). Major because Journey's phone default changes meaning.
 - 5.0.0 — 2026-12-23 — Base d924fbf0. Proposed Journey overview and responsive Calendar in §2.13 and §2.19–§2.21. See docs/PLANNING_VIEWS_2026-12-23.md.
 - 6.0.0 — 2026-12-23 — Base 79db7cf9. §2.21 reserves space for blocks, uses a separate follow-up count and positions bookings by time. See docs/PLANNING_VIEWS_2026-12-23.md.
+- 7.0.0 — 2026-12-24 — Base 0bcc0322. §2.13, §2.15 and §2.28 align Today with Contacts and Mixes. See docs/TODAY_PANE_ALIGNMENT_2026-12-24.md.

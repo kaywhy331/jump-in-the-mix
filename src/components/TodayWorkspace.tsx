@@ -5,6 +5,7 @@ type WorkspaceProps = ComponentProps<typeof TodayLiveCounts> & {
   locale: string;
   dateLabel?: string;
   daily?: boolean;
+  preparing?: boolean;
   completedToday?: number;
   notices?: ReactNode;
   attentionLink?: ReactNode;
@@ -12,14 +13,14 @@ type WorkspaceProps = ComponentProps<typeof TodayLiveCounts> & {
 };
 
 /** The Today page takes its data and actions from the current workspace. */
-export function TodayWorkspace({ locale, dateLabel, daily, completedToday, notices, attentionLink, tools, children, ...counts }: WorkspaceProps) {
+export function TodayWorkspace({ locale, dateLabel, daily, preparing, completedToday, notices, attentionLink, tools, children, ...counts }: WorkspaceProps) {
   const showProgress = daily && counts.initial.overdue + counts.initial.today + (completedToday ?? counts.initial.done) > 0;
   return <TodayLiveCounts {...counts}>
     {notices}
     <header className="page-header today-page-header">
       <div><h1 tabIndex={-1}>Today</h1>
         {dateLabel && <span className="today-date">{dateLabel}</span>}
-        <p className={showProgress ? "sr-only" : undefined}><LiveAttentionSummary /></p>{attentionLink}
+        {!(preparing && counts.nextActions?.state === "preparing" && !counts.nextActions.attentionCount) && <p className={showProgress ? "sr-only" : undefined}><LiveAttentionSummary /></p>}{attentionLink}
       </div>
       {tools}
     </header>

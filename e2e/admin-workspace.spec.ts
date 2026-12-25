@@ -85,7 +85,7 @@ test("content search, visibility, ordering and pagination work together without 
   await page.getByLabel("Sort Mixes").selectOption("title");
   await expect(page.locator(".admin-library-row")).toHaveCount(25);
   await expect(page.locator(".admin-library-row").first()).toContainText(`${prefix} 00`);
-  await page.getByRole("link", { name: "Next", exact: true }).click();
+  await page.getByRole("link", { name: "Next page", exact: true }).click();
   await expect(page.locator(".admin-library-row")).toHaveCount(2);
   await expect(page.getByRole("searchbox", { name: "Search the library" })).toHaveValue(prefix);
   await page.getByRole("navigation", { name: "Library visibility" }).getByRole("link", { name: /Unpublished/ }).click();

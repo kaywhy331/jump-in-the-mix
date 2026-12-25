@@ -31,7 +31,7 @@ function PendingLabel({ children }: { children: ReactNode }) {
 
 export function NextActionLink({ item, today = false, primary = false }: { item: NextAction; today?: boolean; primary?: boolean }) {
   const NavigationLink = today ? TodayLink : Link;
-  return <NavigationLink className={`button next-action-link ${primary ? "primary contact-review-button" : "small"}`} href={item.href}><PendingLabel>{item.action}</PendingLabel></NavigationLink>;
+  return <NavigationLink className={`button next-action-link ${primary ? "primary contact-review-button" : "small"}`} href={item.href}><PendingLabel>{item.action === "Review" ? "Review follow-up" : item.action}</PendingLabel></NavigationLink>;
 }
 
 export function NextActionRow({ item, projection, displayPreferences, today = false }: {

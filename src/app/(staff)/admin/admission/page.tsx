@@ -61,11 +61,12 @@ export default async function AdmissionPage({ searchParams }: { searchParams: Pr
         <details className="admin-release-confirmation" open={fields.redemptionPaused}><summary>Emergency account-creation control</summary><label><input name="redemptionPaused" type="checkbox" defaultChecked={fields.redemptionPaused} /> Emergency: pause account creation from invitations</label>
         <p>Recipients can retry the same link after you resume. Existing account sign-in and staff onboarding continue.</p></details>
         <AdmissionImpactPreview accounts={accounts} outstanding={outstanding} currentRemaining={remaining} />
+        <details open={Boolean(draft || conflict)}><summary>Confirm changes</summary><div className="form-stack">
         <div className="form-grid"><label className="field"><span>Reason for admission change</span><input name="reason" minLength={10} maxLength={500} required defaultValue={draft?.fields.reason ?? ""} /></label>
         <label className="field"><span>Your administrator password</span><input name="currentPassword" type="password" autoComplete="current-password" maxLength={72} required /></label></div>
         <p>Password and recent MFA required. Existing accounts and invitations stay valid.</p>
         {conflict && <label><input name="reviewedRevision" type="checkbox" value={policy.revision} required /> I reviewed the current saved settings and want to apply this draft.</label>}
-        <FormSubmitButton label="Save admission controls" pendingLabel="Saving admission controls…" />
+        <FormSubmitButton label="Save admission controls" pendingLabel="Saving admission controls…" /></div></details>
       </form>
       {draft && <form action={discardAdmissionDraftAction}><input type="hidden" name="operation" value={operation} /><button className="button" type="submit">Discard draft</button><p>Drafts expire after 30 minutes and are available only in this signed-in session. Starting another admission save replaces this draft.</p></form>}
     </section></div>

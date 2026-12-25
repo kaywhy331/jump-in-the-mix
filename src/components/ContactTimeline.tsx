@@ -120,7 +120,7 @@ export function ContactTimeline({
   const groupedItems = useMemo(() => groupTimelineItems(visibleItems, displayPreferences.timeZone), [visibleItems, displayPreferences.timeZone]);
 
   const correctNote = async (item: TimelineItem, remove = false) => {
-    if (remove && !(await confirm({ title: "Remove this note from the timeline?", description: "This cannot be undone.", confirmLabel: "Remove note", danger: true }))) return;
+    if (remove && !(await confirm({ title: "Permanently remove this note?", description: "The note will disappear from this contact’s timeline. You can’t restore it.", confirmLabel: "Remove note", danger: true }))) return;
     setSaving(true); setError("");
     try {
       const response = await fetch(`/api/contacts/${encodeURIComponent(contactId)}/activity`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: item.id, expectedSummary: item.summary ?? "", summary: correction, remove }) });

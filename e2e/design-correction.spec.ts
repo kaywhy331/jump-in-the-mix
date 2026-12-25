@@ -33,7 +33,7 @@ test("desktop contact selection keeps the directory and opens the chosen profile
   await expect(selected.getByRole("heading", { name: "Ben Able", exact: true })).toBeVisible();
   await expect(page.locator(".contacts-directory")).toBeVisible();
   await page.goBack(); await expect(selected.getByRole("heading", { name: "Ava Zoom", exact: true })).toBeVisible();
-  await selected.getByRole("link", { name: "Review", exact: true }).click();
+  await selected.getByRole("link", { name: "Review follow-up", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`jump=${jumpId}`));
 });
 
@@ -152,7 +152,7 @@ test("Quick Add shortcut avoids typing fields and saves corrected proposals toge
   await page.setViewportSize({ width: 1194, height: 834 }); await page.goto("/contacts");
   await page.getByRole("searchbox", { name: "Search contacts" }).fill("n"); await expect(page.locator(".quick-add-dialog")).not.toBeVisible();
   await page.getByRole("heading", { name: "Contacts", exact: true }).click(); await page.keyboard.press("n"); await expect(page.locator(".quick-add-dialog")).toBeVisible();
-  await page.locator("#quick-add-capture").fill("Text Morgan Friday about the estimate"); await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.locator("#quick-add-capture").fill("Text Morgan Friday about the estimate"); await page.getByRole("button", { name: "Review updates", exact: true }).click();
   const proposal = page.locator(".quick-add-proposal"); await expect(proposal.locator("blockquote")).toContainText("Text Morgan Friday");
   await proposal.getByLabel("Name or search for someone", { exact: true }).fill("Morgan Reed"); await proposal.getByLabel("Reason", { exact: true }).fill("Review the revised estimate");
   await proposal.getByLabel("Follow-up time", { exact: true }).fill("10:00");

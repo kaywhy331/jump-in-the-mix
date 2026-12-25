@@ -115,7 +115,7 @@ test.describe("contact name length", () => {
     await page.setViewportSize({ width: 320, height: 720 });
     await page.goto("/contacts/import"); await ready(page);
     await page.locator('input[type="file"]').setInputFiles({ name: "long-names.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
-    await expect(page.getByRole("heading", { name: "Review issues" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Review import" })).toBeVisible();
     const card = page.locator(".import-dedupe-card.invalid").filter({ hasText: "Row 2" });
     await expect(card).toContainText("The first name is longer than 120 characters. Shorten it in the file, then import this row again.");
     await expect(card).toContainText("Will be reported as failed");

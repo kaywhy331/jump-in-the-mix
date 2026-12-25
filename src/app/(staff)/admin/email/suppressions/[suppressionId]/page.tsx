@@ -59,11 +59,12 @@ export default async function SuppressionReview({ params, searchParams }: { para
         <label className="field"><span>Reason for clearance</span><textarea name="reason" minLength={10} maxLength={500} required /></label>
         <div className="form-grid"><label className="field"><span>Provider review reference</span><input name="providerReference" minLength={5} maxLength={200} required /><small>Record ID or dated reference. No credentials.</small></label>
         <label className="field"><span>Recipient request reference</span><input name="requestReference" defaultValue={query.case?.slice(0,200) ?? ""} minLength={5} maxLength={200} required /><small>Case ID or dated consent reference.</small></label></div>
+        <details><summary>Verify consent and clear blocks</summary><div className="form-stack">
         <label><input type="checkbox" name="providerReviewed" required /> I reviewed the cause. The provider block is cleared or does not apply.</label>
         <label><input type="checkbox" name="recipientRequested" required /> The recipient explicitly requested that email resume.</label>
         <label className="field"><span>Current administrator password</span><input type="password" name="currentPassword" autoComplete="current-password" maxLength={72} required /></label>
         <p>MFA within the last 10 minutes required.</p>
-        <FormSubmitButton label="Clear provider blocks locally" pendingLabel="Saving review…" />
+        <FormSubmitButton label="Clear provider blocks locally" pendingLabel="Saving review…" /></div></details>
       </AdminDraftForm>
     </section>}
     {(query.cleared || !active.length) && <section className="card form-stack"><h2>Next steps</h2><p>{optout ? "Invitation opt-out remains active. The recipient must submit and confirm a new waitlist request to rejoin." : "Check the provider’s suppression settings independently. Local clearance does not restore revoked grants or send an invitation."}</p>{permissions.includes("waitlist.read") && <Link href={adminQuery("/admin/waitlist", { q: selected.email, view: "history" })}>Review the recipient’s waitlist history</Link>}{permissions.includes("access.read") && <Link href={adminQuery("/admin/access", { q: selected.email })}>Review access invitations</Link>}</section>}

@@ -195,7 +195,7 @@ test("Quick Add's Continue says why it waits, in visible text tied to the button
   await page.getByRole("button", { name: "Quick Add", exact: true }).filter({ visible: true }).first().click();
   const dialog = page.getByRole("dialog", { name: "Quick Add", exact: true });
   const capture = dialog.getByRole("textbox", { name: "What do you want to remember?" });
-  const proceed = dialog.getByRole("button", { name: "Continue", exact: true });
+  const proceed = dialog.getByRole("button", { name: "Review updates", exact: true });
   const reason = dialog.getByText(REASON, { exact: true });
   await expect(proceed).toBeDisabled();
   await expect(reason).toBeVisible();

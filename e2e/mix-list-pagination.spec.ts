@@ -51,7 +51,7 @@ test("Mix pages preserve filters, reach every result and keep small-screen navig
     // An empty result keeps the count honest and offers one way out: clearing the filters.
     await expect(total).toHaveText("0 Mixes");
     await expect(page.getByText("No Mixes found.", { exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "No matching Mixes" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "No Mixes match these filters" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Clear filters", exact: true }).first()).toHaveAttribute("href", "/mixes");
     await page.goto("/mixes?page=2");
     await page.getByRole("button", { name: "Filter Mixes", exact: true }).click();

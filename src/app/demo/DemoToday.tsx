@@ -4,6 +4,7 @@ import { dateInputInTimezone } from "@/lib/date-input";
 import { channelName, localDateTimeLabel } from "@/lib/display-labels";
 import { formatTimeLabel } from "@/lib/when-picker";
 import { RecordFollowUp, type RecordValues } from "@/components/TodayReviewPanel";
+import { DemoPortrait } from "@/components/ConversationArt";
 import { AppIcon } from "@/components/AppIcon";
 import { FollowUpActions, FollowUpFields } from "@/components/EditableFollowUpAction";
 import { JumpCardFrame } from "@/components/JumpWorkflow";
@@ -29,7 +30,8 @@ export function DemoToday({ list, selected, openPerson, change }: Props) {
   const due = list.filter(task => !task.status && !task.day);
   const upcoming = list.filter(task => !task.status && task.day);
   const done = list.filter(task => task.status);
-  const nextReminder = result && upcoming.find(item => item.person.id === result.task.person.id);
+  const moved = result && upcoming.some(item => item.id === result.task.id);
+  const nextReminder = result && !moved && upcoming.find(item => item.person.id === result.task.person.id);
 
   function record(task: Task, update: Change, label: string) {
     document.getElementById(`jump-${task.id}`)?.querySelector<HTMLDialogElement>(".follow-up-review-sheet[open]")?.close();
@@ -46,8 +48,12 @@ export function DemoToday({ list, selected, openPerson, change }: Props) {
       record(task, { day, time: nextTime, note }, `Rescheduled for ${localDateTimeLabel(nextDate, nextTime, display.locale, new Date(), display.timeZone)}`);
       return;
     }
-    const skipped = outcome === "SKIPPED";
-    record(task, { status: skipped ? "skipped" : "done", note }, skipped ? "Skipped this Beat" : "Outcome recorded");
+    if (outcome === "RESCHEDULED") return;
+    const labels = {
+      COMPLETED: "Marked sent", CONNECTED: "Call connected", LEFT_VOICEMAIL: "Left voicemail",
+      NO_ANSWER: "No answer", SKIPPED: "Skipped this Beat"
+    };
+    record(task, { status: outcome === "SKIPPED" ? "skipped" : "done", note }, labels[outcome]);
   }
 
   function card(task: Task) {
@@ -63,7 +69,7 @@ export function DemoToday({ list, selected, openPerson, change }: Props) {
       <button type="button" className="button" onClick={() => record(task, { status: "skipped" }, "Skipped this Beat")}><AppIcon name="skip" />Skip Beat</button>
     </div>;
     return <JumpCardFrame key={id} jumpId={id}>
-      <TodayTaskCard id={id} name={person.person} channel={step.stepVersion.stepTemplate.channel} directCall={call}
+      <TodayTaskCard id={id} name={person.person} portrait={<DemoPortrait person={person.person} />} channel={step.stepVersion.stepTemplate.channel} directCall={call}
         beatName={step.stepVersion.stepTemplate.name} mixName={mix.name} stage="Quote sent"
         phone={person.phone} email={person.email} notes={person.context} reason={person.label}
         snippet={draft.message} due={day ? undefined : "today"} dueLabel={task.time ? `${dayLabel(day)} · ${formatTimeLabel(task.time)}` : dayLabel(day)}
@@ -102,8 +108,8 @@ export function DemoToday({ list, selected, openPerson, change }: Props) {
       }))}
       notices={result && <div className="today-receipt" data-demo-result tabIndex={-1}>
         <AppIcon name="check" />
-        <div role="status"><strong>{result.label}</strong><span>{result.task.person.person} · Nothing was sent.</span>
-          {nextReminder && <small>Next reminder · {nextReminder.step.stepVersion.stepTemplate.name} · {dayLabel(nextReminder.day)}{nextReminder.time && ` at ${formatTimeLabel(nextReminder.time)}`}</small>}
+        <div role="status"><strong>{result.task.person.person}</strong><span>{result.label}</span>
+          {nextReminder && <small>Next reminder · {channelName(nextReminder.step.stepVersion.stepTemplate.channel)} · {dayLabel(nextReminder.day)}{nextReminder.time && ` at ${formatTimeLabel(nextReminder.time)}`}</small>}
         </div>
         <button type="button" className="text-button" onClick={() => {
           const { id, day, status, time, note } = result.task;
@@ -115,7 +121,7 @@ export function DemoToday({ list, selected, openPerson, change }: Props) {
       {!due.length && <ResultCard id="day-done" title="You’re done for today" items={done.map(({ id, person, status }) => ({
         id, title: person.person, icon: "check", detail: status === "skipped" ? "Skipped" : "Done", done: true
       }))} />}
-      <TodayQueue showUpcoming={upcoming.length > 0 && (!due.length || Boolean(result))} showCompleted={!due.length && done.length > 0}
+      <TodayQueue showUpcoming={upcoming.length > 0 && (!due.length || Boolean(moved))} showCompleted={!due.length && done.length > 0}
         upcomingTitle={upcoming.some(item => item.day > 7) ? "Upcoming" : "Next 7 days"}
         upcoming={upcoming.length ? <div className="jump-list">{upcoming.map(card)}</div> : <p>No upcoming follow-ups.</p>}
         completed={done.length ? <div className="jump-list">{done.map(card)}</div> : <p>No completed follow-ups yet.</p>} />
@@ -135,20 +141,25 @@ function Editor({ task, edit, complete, later }: {
   const label = call ? "Mark done" : "Mark sent";
   const preview = call ? "Practice call" : email ? "Preview email" : "Preview text";
   const recipient = email ? person.email : person.phone;
-  const mark = <button type="button" className="button small" aria-label={`${label} for ${person.person}`} onClick={complete}><AppIcon name="check" />{label}</button>;
+  const mark = (previewing: boolean) => <button type="button" className={previewing ? "button primary" : "button small"} aria-label={`${label} for ${person.person}`} onClick={complete}><AppIcon name="check" />{label}</button>;
   return <div className="editable-follow-up">
     <FollowUpFields channel={step.stepVersion.stepTemplate.channel} subject={draft.subject} content={draft.message}
       editSubject={subject => edit({ ...draft, subject })} editContent={message => edit({ ...draft, message })} />
     <FollowUpActions hint={<>To {recipient}. This demo won’t {call ? "place a call" : "send a message"}.</>}>
-        <Sheet title={preview} description={`${person.person} · ${recipient}`} trigger={
+        <Sheet title={preview} className="demo-handoff"
+          leading={<span className="review-person-avatar"><DemoPortrait person={person.person} /></span>}
+          description={`${person.person} · ${recipient}`} trigger={
           <button type="button" className="button primary jump-channel-action"><AppIcon name={call ? "phone" : email ? "email" : "message"} />{preview}</button>
         }>
-          {email && <strong>{draft.subject}</strong>}
-          <p className="conversation-note">{draft.message}</p>
-          <p className="muted-copy">In your account, you’d {call ? "call from your phone" : "send this from your own app"}, then record what happened here.</p>
-          <div className="sheet-actions">{mark}</div>
+          <div className="demo-preview-copy" data-channel={step.id}>
+            {email && <strong>{draft.subject}</strong>}
+            {call && <strong>Call notes</strong>}
+            <p>{draft.message}</p>
+          </div>
+          <p className="muted-copy">{call ? "Practice only. This won’t call anyone." : "This demo won’t send a message."}</p>
+          <div className="sheet-actions">{mark(true)}</div>
         </Sheet>
-        <ReviewOutcomes complete={<span>{mark}</span>} laterChoices={later} />
+        <ReviewOutcomes complete={<span>{mark(false)}</span>} laterChoices={later} />
     </FollowUpActions>
     {draft !== task.original && <div className="review-draft-status">
       <small className="muted-copy">Edited in this tab</small>

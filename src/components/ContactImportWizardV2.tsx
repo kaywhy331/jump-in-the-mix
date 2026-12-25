@@ -16,6 +16,8 @@ import {
   decodeMappingTarget,
   encodeMappingTarget,
   guessImportMappings,
+  importDateQuestions,
+  type ImportDateOrder,
   parseContactFile,
   validateContactFileName,
   type ImportColumnMapping,
@@ -70,7 +72,7 @@ type ImportBatch = {
  */
 const withUndoEnd = (batch: ImportBatch, asked: number): ImportBatch => batch.undo ? { ...batch, undo: { ...batch.undo, until: asked + batch.undo.remainingMs } } : batch;
 
-type Stage = "CHOOSE" | "REVIEW" | "RESULTS";
+type Stage = "DATES" | "CHOOSE" | "REVIEW" | "RESULTS";
 
 /** Where keyboard focus goes after a step the person asked for; `count` makes a repeated request run again. */
 type FocusRequest = { target: "heading" | "error"; count: number };
@@ -198,6 +200,10 @@ export function ContactImportWizardV2({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [stage, setStage] = useState<Stage>("CHOOSE");
   const [table, setTable] = useState<ParsedImportTable | null>(null);
+  const [questions, setQuestions] = useState<ReturnType<typeof importDateQuestions>>([]);
+  const [questionIndex, setQuestionIndex] = useState(0);
+  const [orders, setOrders] = useState<Map<string, ImportDateOrder>>(new Map());
+  const question = questions[questionIndex];
   const [mapping, setMapping] = useState<ImportColumnMapping>({});
   const [selectedGroups, setSelectedGroups] = useState<string[]>([]);
   const [preparedRows, setPreparedRows] = useState<PreparedImportRow[]>([]);
@@ -339,11 +345,21 @@ export function ContactImportWizardV2({
     return () => { alive = false; controller.abort(); clearTimeout(timer); };
   }, [batch?.id, batch?.status, pollVersion]);
 
-  const analyze = async (sourceTable: ParsedImportTable, sourceMapping: ImportColumnMapping, sourceGroups: string[]) => {
+  const analyze = async (sourceTable: ParsedImportTable, sourceMapping: ImportColumnMapping, sourceGroups: string[], dateOrders = new Map<string, ImportDateOrder>()) => {
     setBusy(true);
     setError(null);
     try {
-      const rows = buildImportRows(sourceTable, sourceMapping, sourceGroups);
+      const checks = importDateQuestions(sourceTable, sourceMapping);
+      if (checks.some(check => !dateOrders.has(check.header))) {
+        setQuestions(checks);
+        setOrders(dateOrders);
+        setQuestionIndex(0);
+        setStage("DATES");
+        requestFocus("heading");
+        return;
+      }
+      setQuestions(checks);
+      const rows = buildImportRows(sourceTable, sourceMapping, sourceGroups, dateOrders);
       if (!rows.length) throw new Error("No Contact rows were found after mapping.");
       const analyzable = rows.filter((row) => row.errors.length === 0).map((row) => row.record);
       const collected: ImportMatch[] = [];
@@ -462,6 +478,8 @@ export function ContactImportWizardV2({
     setStage("CHOOSE");
     setTable(null);
     setMapping({});
+    setQuestions([]);
+    setOrders(new Map());
     setMappingOpen(false);
     setPreparedRows([]);
     setMatches([]);
@@ -484,7 +502,7 @@ export function ContactImportWizardV2({
     <div className="import-wizard">
       {/* Opening the page is the start of the import, so the first part is half filled before a file is chosen. */}
       <ProgressBar label="Contact import progress" steps={["Choose file", "Review", "Import"]}
-        done={stage === "CHOOSE" ? 0.5 : stage === "REVIEW" ? 1.5 : batch && terminal(batch.status) ? 3 : 2 + (batch?.progress ?? 0) / 100} />
+        done={stage === "CHOOSE" ? 0.5 : stage === "DATES" ? 1 + 0.5 * (questionIndex + 1) / questions.length : stage === "REVIEW" ? 1.5 : batch && terminal(batch.status) ? 3 : 2 + (batch?.progress ?? 0) / 100} />
 
       {error && <div ref={errorRef}><Notice type="error">{error}</Notice></div>}
 
@@ -504,13 +522,41 @@ export function ContactImportWizardV2({
         </section>
       )}
 
+      {stage === "DATES" && table && question && (
+        <section className="card form-stack import-date-check">
+          <h2 ref={headingRef}>Check dates in “{question.header}”</h2>
+          <p>“{question.sample}” could mean either date. Which order does this column use?</p>
+          <fieldset className="form-stack">
+            <legend>Date order · {questionIndex + 1} of {questions.length}</legend>
+            {(["MDY", "DMY"] as const).map(order => (
+              <label className="checkbox-card" key={order}>
+                <input type="radio" name="dateOrder" disabled={busy} checked={orders.get(question.header) === order}
+                  onChange={() => setOrders(current => new Map(current).set(question.header, order))} />
+                {question[order]} · {order === "MDY" ? "Month first" : "Day first"}
+              </label>
+            ))}
+          </fieldset>
+          <div className="import-stage-actions">
+            <button type="button" className="button" disabled={busy} onClick={() => {
+              if (!questionIndex) reset();
+              else { setQuestionIndex(questionIndex - 1); requestFocus("heading"); }
+            }}>{questionIndex ? "Previous column" : "Choose another file"}</button>
+            <button type="button" className="button primary" disabled={busy || !orders.has(question.header)} onClick={() => {
+              if (questionIndex + 1 === questions.length) void analyze(table, mapping, selectedGroups, orders);
+              else { setQuestionIndex(questionIndex + 1); requestFocus("heading"); }
+            }}>{busy ? "Checking contacts…" : questionIndex + 1 === questions.length ? "Review contacts" : "Check next column"}</button>
+          </div>
+        </section>
+      )}
+
       {stage === "REVIEW" && table && (
-        <section className="card import-stage">
+        <section className={`card import-stage${questions.length || preparedRows.some(row => row.warnings.some(w => w.includes("unreadable date"))) ? " import-date-review" : ""}`}>
           <div className="import-stage-heading">
-            <div><h2 ref={headingRef}>Review issues</h2><p>{table.fileName} · {table.rows.length.toLocaleString()} rows · {cleanRows.toLocaleString()} clean rows require no additional decision.</p></div>
+            <div><h2 ref={headingRef}>Review import</h2><p>{table.fileName} · {table.rows.length.toLocaleString()} rows · {cleanRows.toLocaleString()} ready to import.</p></div>
             <button className="text-button" type="button" onClick={reset}>Choose another file</button>
           </div>
 
+          {questions.map(check => <p key={check.header}>{check.header} · {check.sample} → {check[orders.get(check.header)!]} <button type="button" className="text-button" onClick={() => { setQuestionIndex(questions.indexOf(check)); setStage("DATES"); requestFocus("heading"); }} disabled={busy}>Change date order</button></p>)}
           {rowsWithoutContactMethod > 0 && (
             <Notice type="info">
               <strong>{contactMethodSummary}.</strong> Those people will be saved with names only, so Today cannot prepare a call or message for them. If the file has phone or email columns, check that they are mapped. <button className="button small" type="button" onClick={openMappingEditor}>Check field mapping</button>
@@ -549,7 +595,7 @@ export function ContactImportWizardV2({
             return <article className="import-dedupe-card" key={row.record.rowId}><div className="import-dedupe-source"><span className="status-pill">Row {row.record.sourceRow}</span><h3>{contactNameForImport(row.record)}</h3><p>{row.record.company || row.record.emails[0]?.value || row.record.phones[0]?.value || "No Contact method"}</p></div><div className="import-match-detail"><strong>{match.kind === "EXACT" ? "Exact duplicate" : match.kind === "AMBIGUOUS" ? "Multiple exact matches" : "Possible duplicate"}</strong>{match.candidates.length > 0 && <><select aria-label={`Existing Contact for row ${row.record.sourceRow}`} value={resolution.targetContactId ?? match.candidates[0]?.contactId ?? ""} onChange={(event) => updateResolution(row.record.rowId, { targetContactId: event.target.value })}>{match.candidates.map((candidate) => <option key={candidate.contactId} value={candidate.contactId}>{candidate.displayName}{candidate.company ? ` · ${candidate.company}` : ""}</option>)}</select><small>{match.candidates.find((candidate) => candidate.contactId === (resolution.targetContactId ?? match.candidates[0]?.contactId))?.matchReasons.join(" · ")}</small></>}</div><label className="field"><span>Decision</span><select value={resolution.action} onChange={(event) => updateResolution(row.record.rowId, { action: event.target.value as ImportResolutionAction })}>{actions.map((action) => <option key={action} value={action}>{actionLabel(action)}</option>)}</select></label></article>;
           })}</div> : <div className="empty-state compact"><h3>No issues need review</h3><p>Every row is ready to create.</p></div>}
 
-          <details><summary>Preview mapped contacts ({Math.min(5, validRows.length)} of {validRows.length})</summary>{validRows.slice(0, 5).map(row => <article className="card" key={row.record.rowId}><strong>{contactNameForImport(row.record)}</strong><p>{row.record.company || "No company"}</p><p>Email: {row.record.emails.map(item => item.value).join(", ") || "None"}</p><p>Phone: {row.record.phones.map(item => item.value).join(", ") || "None"}</p></article>)}</details>
+          <details><summary>Preview mapped contacts ({Math.min(5, validRows.length)} of {validRows.length})</summary>{validRows.slice(0, 5).map(row => <article className="card" key={row.record.rowId}><strong>{contactNameForImport(row.record)}</strong><p>{row.record.company || "No company"}</p><p>Email: {row.record.emails.map(item => item.value).join(", ") || "None"}</p><p>Phone: {row.record.phones.map(item => item.value).join(", ") || "None"}</p>{row.record.jumpDates.map(date => <p key={date.label}>{date.label} · {date.label && row.raw[date.label]} → {date.dateValue ?? `${date.month}/${date.day}`}</p>)}</article>)}</details>
           {planned.create > 0 && (mixes.length > 0 || everyoneMixes.length > 0) && <fieldset className="import-mix-choice">
             <legend>New people and Mixes</legend>
             {mixes.length > 0 && <div className="field"><label htmlFor="importMixChoice">Add the {planned.create.toLocaleString()} new {planned.create === 1 ? "person" : "people"} to a Mix</label><select id="importMixChoice" value={mixChoice} onChange={(event) => setMixChoice(event.target.value)} aria-describedby="importMixChoiceHint"><option value="">Don’t add them to a Mix</option>{mixes.map((mix) => <option key={mix.id} value={mix.id}>{mix.name}</option>)}</select><small id="importMixChoiceHint">{[stageNote, mixChoice ? (stageNote ? (mixChoice === stageMixId ? "" : "The Mix you choose here starts too, on the day they’re imported.") : "It starts for each of them on the day they’re imported.") : stageNote ? "" : "They’ll show as No Mix until you choose one."].filter(Boolean).join(" ")}</small></div>}

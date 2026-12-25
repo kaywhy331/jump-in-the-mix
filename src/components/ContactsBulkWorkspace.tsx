@@ -201,7 +201,7 @@ export function ContactsBulkWorkspace({
   return (
     <>
       <ContactDirectoryHeader query={query} filters={filterControl} actions={<>
-          {(contacts.length > 0 || query || activeFilterCount > 0) && <Link className="button primary contact-add-action" href="/contacts/new" aria-label="Add contact" onClick={saveContactListState}><AppIcon name="userPlus" />Add</Link>}
+          {(contacts.length > 0 || query || activeFilterCount > 0) && <Link className={contacts.length ? "button primary contact-add-action" : "button contact-add-action"} href="/contacts/new" aria-label="Add contact" onClick={saveContactListState}><AppIcon name="userPlus" />Add contact</Link>}
           <Sheet trigger={<button className="button mobile-header-action" type="button" aria-label="More contact tools"><AppIcon name="more" /></button>} title="Contact tools">
             <nav className="contact-tools-links">
               <Link href="/contacts/new"><AppIcon name="userPlus" />Add a contact</Link>

@@ -34,7 +34,7 @@ const registration = cache(async (token: string) => {
     : null;
   const paused = Boolean(invite) && (await getAdmissionPolicy()).redemptionPaused;
   const title = !pilotOpen && !invite
-    ? token ? "This invitation isn’t available" : "An invitation from someone you know"
+    ? token ? "This invitation isn’t available" : "Join by invitation"
     : paused ? "Account creation is temporarily paused" : "Create your free account";
   return { invite, paused, pilotOpen, title };
 });
@@ -58,7 +58,7 @@ export default async function RegisterPage({ searchParams }: RegistrationParams)
   return <AuthCard>
     {!pilotOpen && !invite ? <>
       <div><h1>{title}</h1>
-      <p>{token ? "This link is invalid, revoked, or already used. If you already created your account, sign in below." : "Accounts are by invitation. Each member has three invitations to share with contacts by text or email, so someone in your network can invite you. You can also join the waitlist: we send invitations from it in small groups as space opens, so we can’t promise a date."}</p></div>
+      <p>{token ? "This link is invalid, revoked, or already used. If you already created your account, sign in below." : "Open your invitation link to create an account. You can also join the waitlist. We send invitations as space opens and can’t promise a date."}</p></div>
       <Link className="button primary" href="/waitlist">Join the waitlist</Link>
       <p>Have a unique invitation link? Open it to create your free account. Already a member? <Link className="text-link" href="/login">Sign in</Link>.</p>
     </> : paused ? <>

@@ -194,9 +194,9 @@ test("overlapping tags count one recipient and only that audience's missing meth
   expect(response.status).toBe(200);
   expect(response.data).toEqual({ total: 1, missingEmail: 0, missingPhone: 1 });
   await page.goto("/templates/mix_relationship_next_verse/use");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Choose people", exact: true }).click();
   for (const id of groups) await page.locator(`input[name="groupIds"][value="${id}"]`).check();
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Review Mix", exact: true }).click();
   await expect(page.locator(".import-summary-grid > div").first()).toHaveText("1people");
 });
 
@@ -204,8 +204,8 @@ test("a template can be saved as a draft before choosing people", async ({ page 
   await page.goto("/templates/mix_relationship_next_verse/use");
   await page.getByLabel("Mix name", { exact: true }).fill(`Audience-free draft ${suffix}`);
   await page.getByLabel("After setup", { exact: true }).selectOption("DRAFT");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Choose people", exact: true }).click();
+  await page.getByRole("button", { name: "Review Mix", exact: true }).click();
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
   await page.waitForURL(/\/mixes\?mix=[^&]+&imported=1/);
   const saved = await prisma.mix.findFirstOrThrow({ where: { workspaceId, name: `Audience-free draft ${suffix}` }, include: { assignments: true } });

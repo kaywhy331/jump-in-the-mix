@@ -32,9 +32,9 @@ test("relationship Mixes can be previewed, remixed, fine-tuned, and started with
     await expect(page.locator('aside[aria-label="Ready-made Mix details"]')).toContainText("When you start it for someone.");
     await preview.getByRole("link", { name: "Use this Mix", exact: true }).click();
     await page.getByLabel("Mix name", { exact: true }).fill(name);
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page.getByRole("button", { name: "Choose people", exact: true }).click();
     await page.getByLabel("Everyone", { exact: false }).check();
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page.getByRole("button", { name: "Review Mix", exact: true }).click();
     await page.getByRole("button", { name: "Save draft", exact: true }).click();
     // Setup ends on the new Mix itself (JITM-09); its wording is one press away.
     await page.waitForURL(/\/mixes\?mix=[^&]+&imported=1/);

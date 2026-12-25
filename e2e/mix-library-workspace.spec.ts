@@ -112,7 +112,7 @@ test("directory filters and tools stay reachable by keyboard and after an empty 
   const dialog = page.getByRole("dialog"); await expect(dialog).toBeVisible();
   await dialog.getByRole("combobox", { name: "Status", exact: true }).selectOption("ACTIVE");
   await dialog.getByRole("button", { name: "Apply filters", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "No matching Mixes", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No Mixes match these filters", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Filter Mixes", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Clear filters", exact: true }).first().click();
   await expect(page.locator(".mix-library-row")).toHaveCount(20);

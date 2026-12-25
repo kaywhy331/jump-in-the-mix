@@ -172,14 +172,14 @@ test("desktop review has usable space and retains its draft when resized", async
     const field = panel.getByRole("textbox", { name: "Your message", exact: true });
     await expect(field).toBeEnabled();
     // Hover must not make the row a new positioning container for its docked editor.
-    await page.locator(".jump-task-card:has(.follow-up-review-sheet[open]) .jump-card-heading h3").hover();
+    await page.locator(".jump-task-card:has(.follow-up-review-sheet[open]) [data-review-trigger]").hover();
     const bounds = await field.boundingBox();
     expect(bounds!.width).toBeGreaterThan(300);
     expect(bounds!.y).toBeGreaterThan(0);
     const original = await field.inputValue();
     await field.fill(`${original} Browser layout check.`);
     // A page can avoid document overflow while its queue collapses completely.
-    // Measure the usable columns after the page reaches its maximum width.
+    // The outside panes stay at the edges while the editor stays readable.
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
       for (const width of [1920, 2560, 3440, 3840]) {
@@ -190,7 +190,14 @@ test("desktop review has usable space and retains its draft when resized", async
         expect(queue!.width).toBeGreaterThanOrEqual(324);
         expect(queue!.width).toBeLessThanOrEqual(440);
         expect(editor!.x).toBeGreaterThanOrEqual(queue!.x + queue!.width + 24);
-        expect(workspace!.width).toBeLessThanOrEqual(1672);
+        const main = await page.locator(".app-main").boundingBox();
+        const context = await panel.locator(".review-person-context").boundingBox();
+        expect(workspace!.x).toBeCloseTo(main!.x, 0);
+        expect(workspace!.width).toBeCloseTo(main!.width, 0);
+        expect(editor!.x).toBeCloseTo(main!.x + 440, 0);
+        expect(context!.x).toBeCloseTo(main!.x + main!.width - 340, 0);
+        expect(context!.width).toBeCloseTo(340, 0);
+        expect((await field.boundingBox())!.width).toBeLessThanOrEqual(1000);
         expect((await field.boundingBox())!.width).toBeGreaterThan(300);
         expect(await field.inputValue()).toBe(`${original} Browser layout check.`);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

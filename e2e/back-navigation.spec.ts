@@ -1131,7 +1131,7 @@ test.describe("JITM-BACK-03 origin Back on the Mixes family", () => {
       const at = await intoSetup(page, name);
       const destination = await cancelGoes(page, name);
       const step = page.getByRole("progressbar", { name: "Mix setup progress", exact: true }), people = page.getByRole("heading", { name: "Choose people", exact: true });
-      await page.getByRole("button", { name: "Continue", exact: true }).click();
+      await page.getByRole("button", { name: "Choose people", exact: true }).click();
       await expect(people, name).toBeVisible();
       await expect(step, name).toHaveAttribute("aria-valuetext", "Step 2 of 3: People");
       // The inner step Back keeps its behaviour: one step back, on the same page and history entry.
@@ -1141,7 +1141,7 @@ test.describe("JITM-BACK-03 origin Back on the Mixes family", () => {
       await expect(step, name).toHaveAttribute("aria-valuetext", "Step 1 of 3: Name");
       await expect(page, name).toHaveURL(atSetup());
       expect(await historyIndex(page), `${name}: the step Back adds and removes no entry`).toBe(index);
-      await page.getByRole("button", { name: "Continue", exact: true }).click();
+      await page.getByRole("button", { name: "Review Mix", exact: true }).click();
       await expect(people, name).toBeVisible();
       // At the later step the outer Back still leaves the setup.
       await expect(markedControl(page), name).toBeVisible();

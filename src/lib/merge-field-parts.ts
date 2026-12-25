@@ -17,12 +17,13 @@ export function serializeMergeFields(parts: MergeFieldPart[]): string {
 export function mergeFieldOptions(includePrivate = false): MergeFieldOption[] {
   return APPROVED_PLACEHOLDERS.filter(token => !token.includes(".") &&
     (includePrivate || !(PRIVATE_NOTE_PLACEHOLDERS as readonly string[]).includes(token)))
-    .map(token => ({ token, label: parseMergeFields(token).find(part => part.field)!.field! }));
+    .map(token => ({ token, label: token === "{{SMS Signature}}" ? "Text signature" : parseMergeFields(token).find(part => part.field)!.field! }));
 }
 
 export function mergeFieldLabel(part: MergeFieldPart, fields: MergeFieldOption[] = []): string {
   const known = fields.find(field => field.token === part.value);
   if (known) return known.label;
+  if (part.field === "SMS Signature") return "Text signature";
   if (part.field?.startsWith("contact.custom.")) return "Custom field";
   return (part.field ?? "").replace(/^contact\./, "").replace(/^my\./, "My ")
     .replace(/^appointment\./, "Appointment ").replaceAll("_", " ");

@@ -31,7 +31,7 @@ export function MixLibraryHeader({ current, demo, add, quiet = false, addExtra, 
         {children}
         <details className="workflow-options"><summary>What these words mean</summary><BrandTerms /></details>
       </Sheet>
-      {add && <Sheet trigger={<button className={`button${quiet ? "" : " primary"}`} type="button" aria-label="Add a Mix"><AppIcon name="plus" />Add</button>} title="Add a Mix">
+      {add && <Sheet trigger={<button className={`button${quiet ? "" : " primary"}`} type="button" aria-label="Add a Mix"><AppIcon name="plus" />Add a Mix</button>} title="Add a Mix">
         {links(add)}
         {addExtra}
       </Sheet>}

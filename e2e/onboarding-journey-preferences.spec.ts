@@ -81,8 +81,8 @@ test("individual Mix setup adds a selected library Mix without requiring a perso
   await page.getByRole("link", { name: "Use this Mix", exact: true }).first().click();
   await expect(page.getByRole("heading", { name: "Set up your Mix" })).toBeVisible();
   await page.getByLabel("Mix name").fill("My chosen check-in");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Choose people", exact: true }).click();
+  await page.getByRole("button", { name: "Review Mix", exact: true }).click();
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
   await expect(page).toHaveURL(/\/mixes\?mix=[^&]+&imported=1/);
   expect(await prisma.mix.findFirst({ where: { workspaceId, name: "My chosen check-in" } })).toMatchObject({ status: "DRAFT" });

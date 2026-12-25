@@ -100,7 +100,7 @@ export function inferQuickAddCapture(input: string, now = new Date(), timezone?:
   const phone = original.match(/(?:\+?1[\s.-]?)?(?:\(?\d{3}\)?[\s.-]?)\d{3}[\s.-]\d{4}\b/)?.[0]?.trim() ?? null;
   const email = original.match(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i)?.[0]?.toLowerCase() ?? null;
   const timingLookahead = `today|tomorrow|next|in\\s+\\d+|${weekday}|${month}\\s+\\d+|on|about|regarding|at|with`;
-  const name = original.match(new RegExp(`(?:follow up with|call|text|email|add|i met|met)\\s+(.+?)(?=\\s+(?:${timingLookahead})\\b|\\s+\\+?\\d|\\s+[A-Z0-9._%+-]+@|$)`, "i"))?.[1]?.trim() ?? null;
+  const name = original.match(new RegExp(`(?:follow up with|spoke with|talked to|talked with|call|text|email|add|i met|met)\\s+(.+?)(?=\\s+(?:${timingLookahead})\\b|\\s+\\+?\\d|\\s+[A-Z0-9._%+-]+@|$)`, "i"))?.[1]?.trim() ?? null;
   const statedReason = original.match(/\b(?:about|regarding)\s+(.+?)[.!?]*$/i)?.[1]?.trim();
   const meetingContext = /\b(?:i met|met)\b/i.test(original)
     ? original.match(/\bat\s+(.+?)[.!?]*$/i)?.[1]?.trim()

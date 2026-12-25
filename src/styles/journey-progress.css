@@ -145,14 +145,14 @@
     & .route-header:has(> .button) .route-search { display: none; }
     & .route-header select { order: 3; }
     & .route-search { order: 4; width: 100%; }
-    & .route-search input { flex: 1; }
+    & .route-search input { flex: 1; font-size: var(--type-body); }
     & .route-start { position: fixed; z-index: 3; bottom: calc(80px + env(safe-area-inset-bottom)); right: 16px; left: 16px; }
     & .route-start .sheet-trigger { display: block; width: 100%; }
     & .route-start .button { width: 100%; }
     & .route-tools { gap: 8px; }
     & .route-tools > span, & .route-tools > .button svg { display: none; }
     & .route-tools > .button, & .route-insights { display: none; }
-    & .route-header > .button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+    & .route-header > .button { min-height: 48px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
     & .route-header > .sheet-trigger { margin-left: auto; }
     & .flow-tabs :is(a,button) { padding-inline: 10px; }
     & .route-list-toggle { display: grid; }
