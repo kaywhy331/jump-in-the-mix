@@ -11,6 +11,8 @@ export async function cleanupOperationalData(now = new Date()) {
   const failedJobsBefore = new Date(now.getTime() - 90 * DAY);
   const heartbeatBefore = new Date(now.getTime() - 30 * DAY);
   const results = await prisma.$transaction([
+    prisma.phoneReview.deleteMany({ where: { expiresAt: { lte: now } } }),
+    prisma.phoneConnection.deleteMany({ where: { expiresAt: { lte: now } } }),
     prisma.reportExport.deleteMany({ where: { expiresAt: { lte: now } } }),
     prisma.reportDailySnapshot.deleteMany({ where: { day: { lt: new Date(now.getTime() - 400 * DAY) } } }),
     prisma.reportStorageObservation.deleteMany({ where: { day: { lt: new Date(now.getTime() - 400 * DAY) } } }),

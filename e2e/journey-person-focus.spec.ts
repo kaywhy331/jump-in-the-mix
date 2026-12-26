@@ -141,3 +141,55 @@ test("Journey overview opens a Mix, a Beat, its person and the same follow-up on
   await expect(page.locator(".route-person")).toHaveCount(0);
   await expect(page.locator("main")).not.toContainText("Foreign person");
 });
+
+test("Journey previews a connection without starting work and returns to the chosen view", async ({ page }) => {
+  await page.goto("/journey?view=list");
+  const list = page.locator(".route-list");
+  await list.getByRole("link").filter({ hasText: "Past work" }).click();
+  await expect(page.locator(".route-options")).toContainText("The Mix finishes");
+  await expect(page.locator(".route-options")).toContainText("Current work");
+  await page.locator(".route-options").getByRole("link", { name: "Current work" }).click();
+  await expect(page.getByRole("heading", { name: "Current work", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Back to list" }).click();
+  await expect(list).toBeVisible();
+  await page.getByRole("link", { name: "Map", exact: true }).click();
+  await page.getByRole("button", { name: "Fit map" }).click();
+  await page.getByRole("button", { name: "Reset zoom" }).click();
+  await expect(page.getByRole("button", { name: "Reset zoom" })).toHaveText("100%");
+  await page.locator(".route-node").filter({ hasText: "Follow-up only" }).click();
+  await page.locator(".route-beats a").first().click();
+  await expect(page.locator("#in-beat")).toContainText("Pia Fixture");
+  await page.getByRole("link", { name: "Back to map" }).click();
+  await expect(page.locator(".route-scroll")).toBeVisible();
+});
+
+test("reviewing a shared reply requires a person and confirmation and supports Undo", async ({ page }) => {
+  const app = new URL(process.env.APP_URL!).origin;
+  const response = await page.request.post("/jumps/share", {
+    form: { text: "Please send the estimate Friday morning." },
+    headers: { Origin: app }, maxRedirects: 0
+  });
+  expect(response.status()).toBe(303);
+  const destination = new URL(response.headers().location);
+  expect(destination.origin).toBe(app);
+  expect(destination.pathname).toBe("/jumps/capture");
+  expect([...destination.searchParams.keys()]).toEqual(["review"]);
+  await page.goto(destination.href);
+  await expect(page.locator("#phone-note")).toHaveValue("Please send the estimate Friday morning.");
+  const open = () => prisma.jump.count({ where: { workspaceId: f.workspaceId, contactId: f.contactId, status: "PENDING" } });
+  const before = await open();
+  await page.getByRole("button", { name: "Find contact" }).click();
+  await page.getByLabel("Name, phone or email", { exact: true }).fill("Pia");
+  await page.locator(".phone-matches").getByRole("button", { name: /Pia Fixture/ }).click();
+  await expect(page.locator(".phone-review input[type=time]")).toHaveValue("09:00");
+  await page.locator(".phone-review input[type=date]").fill("2031-05-23");
+  expect(await open()).toBe(before);
+  await page.getByRole("button", { name: "Save reminder", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Reminder saved" })).toBeVisible();
+  expect(await open()).toBe(before + 1);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.getByText("Reminder canceled.")).toBeVisible();
+  expect(await open()).toBe(before);
+  await page.reload();
+  await expect(page.getByText(/already opened/)).toBeVisible();
+});

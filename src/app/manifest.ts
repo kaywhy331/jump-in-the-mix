@@ -17,7 +17,12 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icon-512.png?v=4", sizes: "512x512", type: "image/png", purpose: "any" },
       { src: "/icon-maskable-512.png?v=4", sizes: "512x512", type: "image/png", purpose: "maskable" }
     ],
+    share_target: {
+      action: "/jumps/share", method: "POST", enctype: "application/x-www-form-urlencoded",
+      params: { text: "text", title: "title", url: "url" }
+    },
     shortcuts: [
+      { name: "Quick Add", short_name: "Quick Add", url: "/jumps/capture", icons: [{ src: "/icon-192.png?v=4", sizes: "192x192" }] },
       { name: "Today", short_name: "Today", url: "/jumps", icons: [{ src: "/icon-192.png?v=4", sizes: "192x192" }] },
       { name: "Add a person", short_name: "Add", url: "/contacts/new", icons: [{ src: "/icon-192.png?v=4", sizes: "192x192" }] }
     ]

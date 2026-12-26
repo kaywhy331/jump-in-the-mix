@@ -58,6 +58,7 @@ export default async function SettingsPage() {
     ] },
     { id: "you", title: "You", rows: [
       { href: "/account/preferences", title: "Personal preferences", value: impersonation ? privateValue : `${user.name} · ${zoneLabel(display.timeZone)}`, icon: "filter" },
+      { href: "/settings/phone", title: "Phone & assistants", value: "Voice, shared replies and connections", icon: "phone" },
       { href: "/settings/notifications", title: "Notifications", value: `Morning email ${notifications?.emailDigestEnabled ? "on" : "off"} · Weekly report ${notifications?.weeklyReportEnabled ? "on" : "off"}`, icon: "bell" }
     ] },
     { id: "account", title: "Account", rows: [

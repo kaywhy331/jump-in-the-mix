@@ -4,6 +4,7 @@ import { z } from "zod";
 import { NextResponse } from "next/server";
 import { timezoneForUser } from "@/lib/display-preferences";
 import type { Channel, ContactActivityVisibility, JumpOutcome, Prisma } from "@/generated/prisma/client";
+import { browserScope } from "@/lib/browser-scope";
 import { getCurrentSession } from "@/lib/auth";
 import { attachAttemptOutcome, parseAttemptPayload, recordJumpAttempt } from "@/lib/jump-attempts";
 import { logicalDateKey, zonedDateTimeToUtc } from "@/lib/jump-schedule";
@@ -39,6 +40,7 @@ const COMPLETE_OUTCOMES: JumpOutcome[] = [
 ];
 
 type OutcomePayload = {
+  review?: unknown;
   outcome?: string;
   note?: string;
   visibility?: string;
@@ -151,6 +153,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ jum
   const outcome = clean(payload?.outcome, 40).toUpperCase() as JumpOutcome;
   if (!OUTCOMES.includes(outcome)) return NextResponse.json({ error: "Choose a valid outcome." }, { status: 400 });
 
+  const parsedReview = z.object({
+    scope: z.string(), version: z.string().datetime(), contactId: z.string(), revision: z.number().int().optional()
+  }).strict().optional().safeParse(payload?.review);
+  if (!parsedReview.success || (parsedReview.data && (parsedReview.data.scope !== browserScope(session) ||
+    !["COMPLETED", "REOPENED"].includes(outcome)))) {
+    return NextResponse.json({ error: "Open this follow-up again in your account." }, { status: 409 });
+  }
+  const review = parsedReview.data;
   const note = clean(payload?.note, 4000) || null;
   const visibility: ContactActivityVisibility = payload?.visibility === "PRIVATE" ? "PRIVATE" : "WORKSPACE";
   const requestId = clean(payload?.requestId, 120) || randomUUID();
@@ -234,10 +244,24 @@ export async function POST(request: Request, { params }: { params: Promise<{ jum
       const duplicate = jsonResponse(already?.response ?? null);
       if (duplicate) return duplicate;
 
+      const checked = review ? {
+        updatedAt: new Date(review.version), contactId: review.contactId,
+        contact: { workspaceId: membership.workspaceId, archivedAt: null,
+          OR: [{ relationshipState: null }, { relationshipState: { doNotContact: false } }] }
+      } : {};
+      if (review) {
+        if (!jump.workflowInstanceId || review.revision === undefined || (outcome === "COMPLETED" && decisions.length !== 1)) {
+          throw new Error("Reopen the active Beat to review its choices.");
+        }
+        const current = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM "MixWorkflowInstance"
+          WHERE id = ${jump.workflowInstanceId} AND "workspaceId" = ${membership.workspaceId}
+          AND "contactId" = ${review.contactId} AND revision = ${review.revision} AND status = 'ACTIVE' FOR UPDATE`;
+        if (!current.length) throw new Error("This Journey changed. Review the latest Beat in Today.");
+      }
       let nextStatus: StoredResponse["status"];
       if (outcome === "REOPENED") {
         const updated = await tx.jump.updateMany({
-          where: { id: jump.id, workspaceId: membership.workspaceId, status: { in: ["DONE", "SKIPPED"] } },
+          where: { id: jump.id, workspaceId: membership.workspaceId, ...checked, status: { in: ["DONE", "SKIPPED"] } },
           data: { status: "PENDING", completedAt: null, completionMethod: null }
         });
         if (updated.count !== 1) throw new Error("This follow-up is not available to reopen.");
@@ -258,7 +282,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ jum
         nextStatus = "SKIPPED";
       } else {
         const updated = await tx.jump.updateMany({
-          where: { id: jump.id, workspaceId: membership.workspaceId, status: "PENDING" },
+          where: { id: jump.id, workspaceId: membership.workspaceId, ...checked, status: "PENDING" },
           data: { status: "DONE", completedAt: new Date(), completionMethod: `outcome:${outcome.toLowerCase()}` }
         });
         if (updated.count !== 1 || !COMPLETE_OUTCOMES.includes(outcome)) throw new Error("This follow-up is no longer pending.");

@@ -67,7 +67,9 @@ describe("settings and profile design boundaries", () => {
   it("groups all destinations under D81 headings and displays saved values", async () => {
     const html = renderToStaticMarkup(await SettingsPage());
     expect([...html.matchAll(/<h2[^>]*>([^<]+)<\/h2>/g)].map(match => match[1])).toEqual(["Your business", "People and leads", "You", "Account"]);
-    expect(html.match(/class="settings-hub-card"/g)).toHaveLength(12);
+    expect(html.match(/class="settings-hub-card"/g)).toHaveLength(13);
+    expect(html).toContain('href="/settings/phone"');
+    expect(html).toContain("Phone &amp; assistants");
     for (const value of ["Example Plumbing", "2 calendar connections on", "Follow-ups at 1:45 PM · New York time", "3 stages · Rules paused", "Estimate follow-up", "1 connection on", "6 date types available", "Casey Example · New York time", "Morning email on · Weekly report off", "2 active sessions", "17 contacts saved"]) expect(html).toContain(value);
     expect(state.sessions).toHaveBeenCalledWith({ where: { userId: "owner-1", expiresAt: { gt: expect.any(Date) } } });
     expect(state.contacts).toHaveBeenCalledWith({ where: { workspaceId: "workspace-1" } });

@@ -1,0 +1,36 @@
+/// Personal Shortcut and local assistant grants never reuse the contacts-import key.
+model PhoneConnection {
+  id          String    @id @default(cuid())
+  workspaceId String
+  userId      String
+  kind        String
+  canRead     Boolean   @default(false)
+  tokenHash   String    @unique
+  createdAt   DateTime  @default(now())
+  expiresAt   DateTime
+  lastUsedAt  DateTime?
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviews     PhoneReview[]
+
+  @@unique([workspaceId, userId, kind])
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+/// Opaque links locate an encrypted review. Authentication is still required.
+model PhoneReview {
+  id           String           @id @default(uuid())
+  workspaceId  String
+  userId       String
+  connectionId String?
+  ciphertext   String
+  expiresAt    DateTime
+  workspace    Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  connection   PhoneConnection? @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, userId])
+  @@index([connectionId])
+  @@index([expiresAt])
+}

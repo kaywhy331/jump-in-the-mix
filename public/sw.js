@@ -74,7 +74,8 @@ self.addEventListener("push", (event) => {
       await self.registration.showNotification(typeof payload.title === "string" ? payload.title.slice(0, 120) : "Jump in the Mix", {
         body: typeof payload.body === "string" ? payload.body.slice(0, 400) : "You have a follow-up ready.",
         icon: "/icon-192.png", badge: "/favicon.png", tag: typeof payload.tag === "string" ? payload.tag.slice(0, 120) : "jitm-follow-up",
-        data: { url: "/jumps?source=push", scope: payload.scope }
+        data: { url: "/jumps?source=push", scope: payload.scope,
+          ...(/^[a-f0-9]{64}$/.test(payload.reminderId) && { reminderId: payload.reminderId }) }
       });
     } catch { /* Unconfirmed identity must not display account-specific text. */ }
     finally { clearTimeout(timer); }
@@ -84,9 +85,14 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   // Notification payloads cannot send a tab to another origin or an action URL.
-  const target = new URL("/jumps?source=push", self.location.origin).href;
+  const receipt = event.notification.data?.reminderId;
+  const path = typeof receipt === "string" && /^[a-f0-9]{64}$/.test(receipt)
+    ? "/jumps/reminder?ref=" + receipt : "/jumps?source=push";
+  const target = new URL(path, self.location.origin).href;
   event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async clients => {
-    const existing = clients.find(client => new URL(client.url).origin === self.location.origin);
+    // Leave an in-progress review alone when opening a different reminder.
+    const existing = clients.find(client => new URL(client.url).origin === self.location.origin &&
+      (path === "/jumps?source=push" || client.url === target));
     if (existing) { await existing.navigate(target); return existing.focus(); }
     return self.clients.openWindow(target);
   }));

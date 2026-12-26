@@ -41,7 +41,7 @@ export async function forgetPushSubscription(subscription: Pick<PushSubscription
   });
 }
 
-export async function sendDevicePush(subscription: PushSubscription, payload: { title: string; body: string; url: string; tag: string }): Promise<boolean> {
+export async function sendDevicePush(subscription: PushSubscription, payload: { title: string; body: string; url: string; tag: string; reminderId?: string }): Promise<boolean> {
   if (!pushConfigured()) throw new Error("Push reminders are not configured.");
   if (!validPushEndpoint(subscription.endpoint)) throw new Error("Unsupported push service.");
   // Recheck the exact binding immediately before handing off to a provider.
@@ -182,7 +182,7 @@ export async function sendFollowUpPush(input: { workspaceId: string; userId: str
         continue;
       }
       const tag = createHash("sha256").update(active.map(row => row.id).sort().join(":")).digest("hex").slice(0, 24);
-      const delivered = await sendDevicePush(subscription, { title: "Follow-up reminder", body: active.length === 1 ? "1 follow-up is ready. Open Today to take care of it." : `${active.length} follow-ups are ready. Open Today to take care of them.`, url: "/jumps", tag: `jitm-due-${tag}` });
+      const delivered = await sendDevicePush(subscription, { title: "Follow-up reminder", body: active.length === 1 ? "1 follow-up is ready. Open Today to take care of it." : `${active.length} follow-ups are ready. Open Today to take care of them.`, url: "/jumps", tag: `jitm-due-${tag}`, ...(active.length === 1 && { reminderId: active[0].id }) });
       if (!delivered) {
         await prisma.followUpPushDelivery.updateMany({ where: { lockedBy: claim }, data: { lockedAt: null, lockedBy: null, attempts: { decrement: 1 } } });
         continue;
