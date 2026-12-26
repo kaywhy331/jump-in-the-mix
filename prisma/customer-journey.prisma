@@ -144,6 +144,9 @@ model CalendarConnection {
   workspaceId  String
   name         String
   urlEncrypted String?
+  provider     String?
+  groupName    String?
+  color        String?
   enabled      Boolean         @default(true)
   lastAttemptAt DateTime?
   lastSyncedAt DateTime?

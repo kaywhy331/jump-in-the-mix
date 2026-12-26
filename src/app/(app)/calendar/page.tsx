@@ -15,11 +15,11 @@ import { prisma } from "@/lib/prisma";
 import { env } from "@/lib/env";
 import { localCalendarTime } from "@/lib/calendar-time";
 import { zonedDateTimeToUtc } from "@/lib/jump-schedule";
-import { decryptIntegrationCredentials, integrationEncryptionConfigured } from "@/lib/integration-crypto";
-import { calendarConnectionAction, cancelCalendarAction, appointmentBindingDeliveryAction, appointmentBindingHoldAction, appointmentOutcomeAction } from "@/lib/calendar-actions";
+import { decryptIntegrationCredentials } from "@/lib/integration-crypto";
+import { cancelCalendarAction, appointmentBindingDeliveryAction, appointmentBindingHoldAction, appointmentOutcomeAction } from "@/lib/calendar-actions";
 import { CalendarEntryForm } from "@/components/CalendarEntryForm";
-import { CalendarConnectionForms } from "@/components/CalendarConnectionForms";
-import { CopyField } from "@/components/CopyField";
+import { CalendarConnections } from "@/components/CalendarConnections";
+import { homeSource, calendarSource, hiddenCalendars, localCalendar } from "@/lib/calendar-sources";
 import { Notice } from "@/components/Notice";
 import { UrlErrorNotice } from "@/components/UrlErrorNotice";
 import { ViewOnlySupportNotice } from "@/components/ViewOnlySupportNotice";
@@ -31,7 +31,7 @@ import { zoneLabel } from "@/lib/display-labels";
 import { calendarConnectionStage } from "@/lib/calendar-connection-stages";
 export const metadata = { title: "Calendar" };
 
-export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ returnTo?: string; view?: string; filter?: string; followups?: string; item?: string; settings?: string; new?: string; page?: string; days?: string; eventq?: string; savedEvent?: string; date?: string; contact?: string; edit?: string; q?: string; saved?: string; error?: string; at?: string; sig?: string; plan?: string; kept?: string; person?: string; ready?: string; awaitingOutcome?: string; awaitingCompletion?: string; lapsed?: string; held?: string; done?: string; event?: string; binding?: string }> }) {
+export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ returnTo?: string; view?: string; hide?: string; filter?: string; followups?: string; item?: string; settings?: string; new?: string; page?: string; days?: string; eventq?: string; savedEvent?: string; date?: string; contact?: string; edit?: string; q?: string; saved?: string; error?: string; at?: string; sig?: string; plan?: string; kept?: string; person?: string; ready?: string; awaitingOutcome?: string; awaitingCompletion?: string; lapsed?: string; held?: string; done?: string; event?: string; binding?: string }> }) {
   const [{ session, workspace, user, impersonation }, query] = await Promise.all([requireWorkspace(), searchParams]);
   const viewOnly = Boolean(impersonation);
   const returnTo = workflowContinuation(query.returnTo);
@@ -49,7 +49,16 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   // Linked records and the booking form must stay visible even after filtering.
   const booking = query.new || query.edit || query.contact;
   const filter = booking ? "events" : calendarFilter(query.filter ?? (query.item || query.saved ? "all" : preferences.get(preferenceKey + "-filter")?.value));
-  const showReminders = (filter === "all" || filter === "followups") && query.settings !== "1";
+  const connections = await prisma.calendarConnection.findMany({ where: { workspaceId: workspace.id }, orderBy: [{ createdAt: "desc" }, { id: "asc" }] });
+  const isConnected = (connection: (typeof connections)[number]) => calendarConnectionStage(connection) === "connected";
+  const sources = [homeSource, ...connections.filter(isConnected).map(calendarSource)];
+  const sourceMap = new Map(sources.map(source => [source.id, source]));
+  // Booking always checks all calendars. Unfiltered links from Journey must reveal the requested event.
+  const hidden = booking || query.saved ? [] : hiddenCalendars(query.hide ??
+    (query.item ? "" : preferences.get(preferenceKey + "-hide")?.value), sources);
+  const showLocal = !hidden.includes(localCalendar);
+  const shownIds = sources.slice(1).filter(s => !hidden.includes(s.id)).map(s => s.id);
+  const showReminders = showLocal && (filter === "all" || filter === "followups") && query.settings !== "1";
   const { start, count: span, previous, next } = calendarWindow(date, mode);
   const today = localCalendarTime(new Date(), timezone).slice(0, 10);
   const boundaries = Array.from({ length: span + 1 }, (_, i) => {
@@ -63,10 +72,14 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     workspaceId: workspace.id, canceledAt: null, startsAt: { lt: boundaries[span] }, endsAt: { gt: boundaries[0] },
     ...(filter === "blocks" && { kind: { not: "MEETING" } }),
     ...(filter === "appointments" && { kind: "MEETING" }),
-    ...(eventQuery && { OR: [{ title: match }, { contact: { displayName: match } }] })
+    ...(hidden.length > 0 && { OR: [
+      ...(showLocal ? [{ connectionId: null }] : []), { connectionId: { in: shownIds } }
+    ] }),
+    ...(eventQuery && { AND: [{ OR: [{ title: match }, { contact: { displayName: match } },
+      { connection: { workspaceId: workspace.id, OR: [{ name: match }, { groupName: match }] } }] }] })
   };
   const plans = query.edit || query.new || query.contact ? await prisma.mix.findMany({ where: { workspaceId: workspace.id, status: "ACTIVE", triggerMode: "MANUAL_START", source: { not: "ONE_TIME" } }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : [];
-  const [entries, connections, share, requestedEditing, contacts, chosen, dailyCounts] = await Promise.all([
+  const [entries, share, requestedEditing, contacts, chosen, dailyCounts] = await Promise.all([
     filter === "followups" || query.settings === "1" ? [] : prisma.calendarEntry.findMany({
       where: eventWhere,
       select: {
@@ -76,15 +89,12 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         bindings: { select: { id: true, mix: { select: { name: true } }, heldAt: true, automaticDelivery: true, lastEvaluationError: true } }
       }, orderBy: [{ startsAt: "asc" }, { id: "asc" }]
     }),
-    prisma.calendarConnection.findMany({ where: { workspaceId: workspace.id }, orderBy: { createdAt: "desc" } }),
     query.settings === "1" ? prisma.calendarPreference.findUnique({ where: { workspaceId: workspace.id } }) : null,
     query.edit ? prisma.calendarEntry.findFirst({ where: { id: query.edit, workspaceId: workspace.id, canceledAt: null, connectionId: null } }) : null,
     (query.edit || query.new || query.contact) ? prisma.contact.findMany({ where: { workspaceId: workspace.id, archivedAt: null, ...(query.q?.trim() ? { displayName: { contains: query.q.trim().slice(0,160), mode: "insensitive" } } : {}) }, select: { id: true, displayName: true }, orderBy: [{ displayName: "asc" }, { id: "asc" }], take: 200 }) : [] as { id: string; displayName: string }[],
     query.contact ? prisma.contact.findFirst({ where: { id: query.contact, workspaceId: workspace.id, archivedAt: null }, select: { id: true, displayName: true } }) : null,
     showReminders ? calendarFollowUpCounts(workspace.id, boundaries, eventQuery) : new Map<number, number>()
   ]);
-  // Only a connected calendar refreshes. Any other, such as one whose first refresh failed and could not be removed, is listed as not connected with Remove (JITM-UXS-02-FU2).
-  const isConnected = (connection: (typeof connections)[number]) => calendarConnectionStage(connection) === "connected";
   const editing = query.new || query.contact ? null : requestedEditing;
   const editorRequested = Boolean(query.new || chosen || editing);
   const contextId = editing?.contactId ?? chosen?.id;
@@ -138,9 +148,10 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       if (endMinute <= startMinute) endMinute = Math.min(1440, startMinute + Math.max(1, Math.round((+until - +from) / 60000)));
       const allDay = startMinute === 0 && endMinute === 1440;
       const startLabel = allDay ? "All day" : timeLabel(from);
-      items.push({ id: entry.id, kind: entry.kind === "MEETING" ? "appointment" : "block",
+      const source = entry.connectionId ? sourceMap.get(entry.connectionId) : undefined;
+      items.push({ id: entry.id, color: source?.color, calendar: source?.name, kind: entry.kind === "MEETING" ? "appointment" : "block",
         startMinute, endMinute, startLabel, title: entry.title,
-        detail: entry.contact?.displayName ?? entry.location ?? entry.connection?.name ?? (entry.kind === "MEETING" ? "Appointment" : "Time block"),
+        detail: source ? [source.name, source.groupName].filter(Boolean).join(" · ") : entry.contact?.displayName ?? entry.location ?? entry.connection?.name ?? (entry.kind === "MEETING" ? "Appointment" : "Time block"),
         time: allDay ? startLabel : startLabel + " – " + timeLabel(until) });
     }
     return { key: shiftDay(start, index), items, followUps: dailyCounts.get(index) ?? 0 };
@@ -164,21 +175,21 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const pageNumber = Math.max(1, Math.min(pageCount, Math.floor(Number(query.page) || 1)));
   const index = days.indexOf(selected);
   const reminders = expanded ? await calendarFollowUpPage(workspace.id, boundaries[index], boundaries[index + 1], eventQuery, pageNumber, linkedJump) : null;
-  const params = { date, view: mode, filter, ...(eventQuery && { eventq: eventQuery }) };
+  const params = { date, view: mode, filter, ...(hidden.length > 0 && { hide: hidden.join(",") }), ...(eventQuery && { eventq: eventQuery }) };
   const groupLink = (page: number) => "/calendar?" + new URLSearchParams({
     ...params, ...(page && { followups: selected.key, page: String(page) })
   }) + "#calendar-followups";
-  const settingsHref = `/calendar?date=${date}&view=${mode}&settings=1#calendar-connections`;
-  const needsCalendarReview = connections.some(connection => isConnected(connection) && (connection.lastError || !connection.lastSyncedAt || Date.now() - connection.lastSyncedAt.getTime() > 24 * 3_600_000));
+  const settingsHref = "/calendar?" + new URLSearchParams(params) + "&settings=1#calendar-connections";
+  const needsCalendarReview = connections.some(connection => isConnected(connection) && !!connection.urlEncrypted && (connection.lastError || !connection.lastSyncedAt || Date.now() - connection.lastSyncedAt.getTime() > 24 * 3_600_000));
   return <div className="page calendar-page plan-page">
-    {returnTo && returnLabel ? <BackLink href={returnTo} label={returnLabel} phoneOnly returns="address" /> : editorRequested && !chosen ? <BackLink href={`/calendar?date=${date}`} label="Calendar" phoneOnly returns="origin" /> : <BackLink href="/more" label="More" phoneOnly returns="origin" />}
+    {query.settings !== "1" && (returnTo && returnLabel ? <BackLink href={returnTo} label={returnLabel} phoneOnly returns="address" /> : editorRequested && !chosen ? <BackLink href={`/calendar?date=${date}`} label="Calendar" phoneOnly returns="origin" /> : <BackLink href="/more" label="More" phoneOnly returns="origin" />)}
     {impersonation && <ViewOnlySupportNotice message="This support session is view-only. The calendar can be read but not changed." />}
     {returnTo && <Notice type="info"><Link href={returnTo}>{query.saved ? "Return to this work and link the saved appointment" : "Return to this work"}</Link></Notice>}
     {query.saved && <Notice>{savedEntry ? `${query.person ? "Person added. " : ""}${savedEntry.title} saved for ${format(savedEntry.startsAt)}.` : query.person ? "Person added and calendar updated." : "Calendar updated."}{planNotice ? ` ${planNotice}` : ""}{query.kept ? " This person already had that plan running on its own; both continue." : ""}{query.savedEvent && <> No invitation was sent. <a className="inline-action" href={`/api/calendar/export?id=${encodeURIComponent(query.savedEvent)}`}>Download the saved event</a> and share it through your calendar provider.</>}</Notice>}{doneNotice && <Notice>{doneNotice}</Notice>}<UrlErrorNotice params={query} viewer={session} />
-    {needsCalendarReview && <Notice type="info">Some connected availability may be out of date. Review <a href={settingsHref} className="inline-action">calendar connections</a> before booking.</Notice>}
+    {needsCalendarReview && query.settings !== "1" && <Notice type="info">Some connected availability may be out of date. Review <a href={settingsHref} className="inline-action">calendar connections</a> before booking.</Notice>}
     {query.settings !== "1" && <div className="calendar-workspace" data-editing={editorRequested ? "true" : undefined}>
       <section className="calendar-directory">
-        {!editorRequested && <Planner filter={filter} activeGroup={requestedGroup?.key} overdue={overdue} mode={mode} cookie={preferenceKey} date={date} today={today} previous={previous} next={next} days={days}
+        {!editorRequested && <Planner sources={sources} hidden={hidden} filter={filter} activeGroup={requestedGroup?.key} overdue={overdue} mode={mode} cookie={preferenceKey} date={date} today={today} previous={previous} next={next} days={days}
           search={eventQuery} locale={displayPreferences.locale} zone={zoneLabel(timezone)} selection={query.item} activeItem={focus?.id} viewOnly={viewOnly} />}
         {editorRequested && <h1>Calendar</h1>}
         <section key={selected.key + (focus?.id ?? linkedJump ?? "")} id="calendar-day" className="plan-day calendar-agenda" aria-label="Selected day">
@@ -189,7 +200,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
             const entry = entries.find(e => e.id === item.id);
             const person = entry?.contactId;
             return <div key={item.id}>
-              <details className="plan-item" data-kind={item.kind} open={focus?.id === item.id}>
+              <details className="plan-item" data-cal-color={item.color} data-kind={item.kind} open={focus?.id === item.id}>
                 <summary><span><time>{item.time}</time>
                   <strong>{item.title}</strong>
                   <small>{item.detail}</small></span><AppIcon name="chevronRight" /></summary>
@@ -234,21 +245,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     </section>
     {context && <aside className="calendar-contact-context" aria-label={`About ${context.displayName}`}><h2>{context.displayName}</h2><p>{context.journey?.stage.name ?? "No stage"}</p><h3>Reach them</h3>{context.phones[0] && <p><a href={`tel:${context.phones[0].phone}`}>{context.phones[0].phone}</a></p>}{context.emails[0] && <p><a href={`mailto:${context.emails[0].email}`}>{context.emails[0].email}</a></p>}{context.publicNotes && <><h3>Last note</h3><p className="conversation-note">{context.publicNotes}</p></>}<Link className="inline-action" href={`/contacts/${context.id}`}>Open contact<AppIcon name="chevronRight" className="inline-action-icon" /></Link></aside>}
     </div>}
-    {query.settings === "1" && <>
-      <h1>Calendar settings</h1>
-      <Link className="button" href={`/calendar?date=${date}&view=${mode}`}><AppIcon name="chevronLeft" />Calendar</Link>
-    <details open className="card calendar-connections-panel" id="calendar-connections" data-review={needsCalendarReview || undefined}><summary>Calendar connections and sharing</summary><h2>Bring your calendars together</h2><p>Google Calendar, Outlook, Apple Calendar, and other iCalendar providers can share availability here. Add a subscription URL for automatic refreshes, or import an .ics file for a snapshot.</p><p className="muted-copy">Incoming calendars show busy time from the past month through the next year. Subscriptions refresh about every 15 minutes. Imported files stay as they were when uploaded. Edit external events in their original calendar.</p>
-      {connections.map(connection => {
-        const connected = isConnected(connection);
-        // Both remove the calendar through the same disconnect action; only the words differ.
-        const removal = connected
-          ? { trigger: "Disconnect…", title: `Disconnect ${connection.name}?`, description: "Its imported availability will be removed from this calendar.", action: "Disconnect calendar" }
-          : { trigger: "Remove…", title: `Remove ${connection.name}?`, description: "It isn’t connected. You can add the calendar again afterwards.", action: "Remove calendar" };
-        return <div className="connection-row" key={connection.id}><div><h3>{connection.name}</h3><p>{connection.urlEncrypted ? "Subscription" : "Imported file"} · {!connected ? "Not connected" : connection.lastSyncedAt ? `Last updated ${format(connection.lastSyncedAt)}` : "Not refreshed yet"}</p>{!connected ? <p className="muted-copy">Adding this calendar didn’t finish. Remove it, then add the calendar again.</p> : connection.lastError && <Notice type="error">{connection.lastError}</Notice>}</div><div className="form-actions">{connected && connection.urlEncrypted && <form action={calendarConnectionAction}><input type="hidden" name="id" value={connection.id} /><button className="button small" name="intent" value="sync" disabled={viewOnly}>Refresh now</button></form>}{!viewOnly && <ConfirmDialog trigger={removal.trigger} title={removal.title} description={removal.description}><form action={calendarConnectionAction}><input type="hidden" name="id" value={connection.id} /><button className="button danger" name="intent" value="disconnect">{removal.action}</button></form></ConfirmDialog>}</div></div>;
-      })}
-      <CalendarConnectionForms subscriptions={integrationEncryptionConfigured()} timezone={timezone} viewOnly={viewOnly} />
-      <p><a className="inline-action" href="/api/calendar/export">Download calendar</a></p>
-      <details><summary>Show Jump in the Mix in another calendar</summary><p>Subscribe using “Add calendar from URL” in your provider. It will show meetings and time blocks created here. Refresh timing is controlled by your provider; edits travel from Jump in the Mix to that calendar.</p>{env.privateTestMode && <Notice type="info">This private test site also requires its access credentials. Providers that cannot supply them can use the calendar download instead.</Notice>}{subscriptionUrl ? <><p>Anyone with this private link can read event titles and times. Share it only with your calendar provider.</p><CopyField label="Subscription URL" value={subscriptionUrl} /><div className="form-actions"><ConfirmDialog trigger="Replace private link…" title="Replace this calendar link?" description="Existing calendar subscriptions will need the new link."><form action={calendarConnectionAction}><button className="button" name="intent" value="rotate">Replace link</button></form></ConfirmDialog><ConfirmDialog trigger="Disable subscription…" title="Disable this calendar link?" description="Calendar apps subscribed with this link stop updating. You can create a new private link later."><form action={calendarConnectionAction}><button className="button" name="intent" value="revoke">Disable subscription</button></form></ConfirmDialog></div></> : <form action={calendarConnectionAction}><button className="button" name="intent" value="subscribe" disabled={!integrationEncryptionConfigured() || viewOnly}>Create private subscription link</button></form>}<p><a className="inline-action" href="/api/calendar/export">Download an .ics file</a> for a one-time copy instead.</p></details>
-    </details></>}
+    {query.settings === "1" && <CalendarConnections connections={connections} subscriptionUrl={subscriptionUrl}
+      format={format} timezone={timezone} viewOnly={viewOnly} review={needsCalendarReview}
+      calendarHref={"/calendar?" + new URLSearchParams(params)} />}
   </div>;
 }

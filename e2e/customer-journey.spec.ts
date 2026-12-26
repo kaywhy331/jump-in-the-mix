@@ -72,7 +72,7 @@ test("meeting booking advances the journey, retains invalid form input and expor
   await expect(form.locator('input[name="endsAt"]')).toHaveValue("2026-09-10T10:00"); await submit(page, form.getByRole("button",{ name: "Save event", exact: true }));
   await expect(page.locator(".plan-day .plan-item")).toHaveCount(2);
   // The download sits with the calendar's connections, behind the settings button.
-  await page.getByRole("link", { name: "Calendar settings", exact: true }).click(); await expect(page.getByRole("heading", { name: "Calendar settings", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: /^(Add calendar|Calendar settings)$/ }).click(); await expect(page.getByRole("heading", { name: "Calendar settings", exact: true })).toBeVisible();
   // Exercise the browser's authenticated download. Its loopback secure-cookie
   // behavior differs from Playwright's separate API client when CI uses HTTP.
   await openDetails(page.getByText("Calendar connections and sharing",{ exact: true }));
