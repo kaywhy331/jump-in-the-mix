@@ -19,6 +19,7 @@ export const steps = DEMO_BEATS.map(({ channel, day }) => {
 // The same Mix started on different days. All three methods are due on the first visit.
 export const people = HOME_DEMO_SITUATIONS.map((person, index) => ({
   ...person, ...demoContact(person), phone: `(202) 555-014${index + 2}`, displayName: person.person,
+  company: person.id === "door-repair" ? "Cedar Lane Properties" : null,
   drafts: demoDrafts(person), start: -DEMO_BEATS[index].day
 }));
 

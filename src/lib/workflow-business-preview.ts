@@ -1,3 +1,4 @@
+import { contactLabel } from "@/lib/contact-identity";
 import { prisma } from "@/lib/prisma";
 import { workflowDefinition, workflowState } from "@/lib/mix-workflow";
 import { applyBusinessUpdate } from "@/lib/workflow-business-update";
@@ -7,7 +8,7 @@ import { UserFacingError } from "@/lib/user-facing-error";
 
 export type BusinessUpdatePreview = { input: WorkflowBusinessUpdate; contactName: string; label: string; mixName: string; ends: string[]; keepsCompleted: number; independentPending: number; continues: string[]; sending: string; inFlight: number; previousMessages: number; revision: number };
 export async function previewBusinessUpdate(workspaceId: string, instanceId: string, input: WorkflowBusinessUpdate, expectedRevision: number): Promise<BusinessUpdatePreview> {
-  const instance = await prisma.mixWorkflowInstance.findFirst({ where: { id: instanceId, workspaceId }, include: { contact: { select: { displayName: true } }, jumps: true } });
+  const instance = await prisma.mixWorkflowInstance.findFirst({ where: { id: instanceId, workspaceId }, include: { contact: { select: { displayName: true, company: true } }, jumps: true } });
   if (!instance || instance.revision !== expectedRevision) throw new UserFacingError("This work changed. Refresh its progress before reviewing the update.");
   if (instance.status === "STOPPED") throw new UserFacingError("This work is stopped. Start new work deliberately from Journey.");
   const definition = workflowDefinition(instance.definition), state = workflowState(instance.state);
@@ -22,7 +23,7 @@ export async function previewBusinessUpdate(workspaceId: string, instanceId: str
   ]);
   const rule = definition.rules.find(rule => rule.id === input.ruleId);
   return {
-    input, contactName: instance.contact.displayName, label: instance.label, mixName: definition.mixes.find(mix => mix.id === run?.mixId)?.name ?? "This Mix", revision: instance.revision,
+    input, contactName: contactLabel(instance.contact), label: instance.label, mixName: definition.mixes.find(mix => mix.id === run?.mixId)?.name ?? "This Mix", revision: instance.revision,
     ends: ended.map(jump => definition.mixes.flatMap(mix => mix.steps).find(step => step.id === jump.mixStepId)?.name ?? jump.reason),
     keepsCompleted: instance.jumps.filter(jump => ["DONE", "SKIPPED"].includes(jump.status)).length,
     independentPending: instance.jumps.filter(jump => jump.status === "PENDING" && !ended.includes(jump)).length,

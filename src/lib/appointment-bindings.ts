@@ -1,3 +1,4 @@
+import { CONTACT_NAME_MAX_LENGTH, contactNameTooLongMessage } from "@/lib/field-validation";
 import type { Prisma } from "@/generated/prisma/client";
 import { assertRoomForPeople } from "@/lib/plan-limits";
 import { queueBoundReconciliation, saveCalendarEntryIn, type CalendarEntryInput } from "@/lib/calendar";
@@ -15,6 +16,7 @@ export type ScheduleVisitInput = Omit<CalendarEntryInput, "contactId"> & {
   /** One save: a new person to create and bind when no existing contact is chosen. */
   newContact?: {
     name: string;
+    company?: string | null;
     phone?: string | null;
     email?: string | null;
     /** The saved person the owner chose after an ambiguous match. It must still be one of the matches. */
@@ -24,7 +26,7 @@ export type ScheduleVisitInput = Omit<CalendarEntryInput, "contactId"> & {
   planId?: string | null;
 };
 
-export type ContactCandidate = { id: string; displayName: string; matched: Array<"phone" | "email"> };
+export type ContactCandidate = { id: string; displayName: string; company?: string | null; matched: Array<"phone" | "email"> };
 
 /**
  * More than one saved person matches the entered phone or email, so no match is unambiguous.
@@ -68,14 +70,14 @@ async function matchingContacts(tx: Prisma.TransactionClient, workspaceId: strin
     where: { workspaceId, archivedAt: null, OR: [...(phoneKeys.length ? [{ phones: { some: { normalized: { in: phoneKeys } } } }] : []), ...(email ? [{ emails: { some: { normalized: email } } }] : [])] },
     select: {
       id: true,
-      displayName: true,
+      displayName: true, company: true,
       phones: { where: { normalized: { in: phoneKeys } }, select: { id: true }, take: 1 },
       emails: { where: { normalized: email ?? "" }, select: { id: true }, take: 1 }
     },
     orderBy: [{ displayName: "asc" }, { id: "asc" }],
     take: 20
   });
-  return rows.map((row) => ({ id: row.id, displayName: row.displayName, matched: [...(row.phones.length ? ["phone" as const] : []), ...(row.emails.length ? ["email" as const] : [])] }));
+  return rows.map((row) => ({ id: row.id, displayName: row.displayName, company: row.company, matched: [...(row.phones.length ? ["phone" as const] : []), ...(row.emails.length ? ["email" as const] : [])] }));
 }
 
 /**
@@ -86,7 +88,11 @@ async function matchingContacts(tx: Prisma.TransactionClient, workspaceId: strin
  */
 async function findOrCreateContact(tx: Prisma.TransactionClient, workspaceId: string, input: NonNullable<ScheduleVisitInput["newContact"]>): Promise<{ id: string; created: boolean }> {
   const name = input.name.trim();
-  if (!name || name.length > 200) throw new UserFacingError("Enter the person's name.");
+  const company = input.company?.trim() || null;
+  if (company && company.length > CONTACT_NAME_MAX_LENGTH) throw new UserFacingError(contactNameTooLongMessage("company"));
+  const displayName = name || company;
+  if (!displayName) throw new UserFacingError("Enter a name or company.");
+  if (name.length > 200) throw new UserFacingError("Shorten the name to 200 characters or fewer.");
   const typedPhone = input.phone?.trim() ?? "";
   if (typedPhone && !normalizePhone(typedPhone)) throw new UserFacingError("Enter a phone number with 7 to 15 digits.");
   // [canonical, old key]: a new person is saved under the first; a match may still hold the second.
@@ -106,9 +112,10 @@ async function findOrCreateContact(tx: Prisma.TransactionClient, workspaceId: st
   const created = await tx.contact.create({
     data: {
       workspaceId,
-      firstName,
+      firstName: firstName || null,
       lastName,
-      displayName: name,
+      displayName,
+      company,
       phones: phone ? { create: { phone: input.phone!.trim(), normalized: phone, isPrimary: true } } : undefined,
       emails: email ? { create: { email: input.email!.trim(), normalized: email, isPrimary: true } } : undefined
     }
@@ -129,7 +136,7 @@ export async function scheduleVisit(input: ScheduleVisitInput): Promise<Schedule
   const result = await prisma.$transaction(async (tx) => {
     let contactId = input.contactId || null;
     let createdContact = false;
-    if (!contactId && input.newContact?.name?.trim()) {
+    if (!contactId && (input.newContact?.name?.trim() || input.newContact?.company?.trim())) {
       const person = await findOrCreateContact(tx, input.workspaceId, input.newContact);
       contactId = person.id;
       createdContact = person.created;

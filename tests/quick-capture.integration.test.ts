@@ -1,3 +1,4 @@
+import { calendarFollowUpCounts, calendarFollowUpPage } from "../src/lib/calendar-follow-ups";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { prisma } from "../src/lib/prisma";
@@ -71,6 +72,35 @@ describe.skipIf(!local).sequential("Reviewed Quick Add transaction", () => {
     const input = capture(); input.event = null; input.followUp = null;
     input.person = { mode: "new", name: "Existing Avery", email: "", phone: "", allowDuplicate: true };
     expect((await saveQuickCapture(context(), input)).createdPerson).toBe(true);
+  });
+  it("finds each person by company and agrees with the calendar's reminder count", async () => {
+    const input = capture();
+    input.event = null;
+    input.person = { mode: "new", name: "Morgan Vale", company: " Harbor Group ", email: "", phone: "", allowDuplicate: false };
+    const { contactId } = await saveQuickCapture(context(), input);
+    const coworker = await prisma.contact.create({ data: { workspaceId, displayName: "Sam Rivera", company: "Harbor Group" } });
+    await prisma.contact.create({ data: { workspaceId: otherWorkspace, displayName: "Another Morgan", company: "Harbor Group" } });
+    expect(await searchQuickCaptureContacts(workspaceId, "hArBoR")).toMatchObject([
+      { id: contactId, displayName: "Morgan Vale", company: "Harbor Group" },
+      { id: coworker.id, displayName: "Sam Rivera", company: "Harbor Group" }
+    ]);
+    const day = new Date("2027-02-05T08:00:00Z"), end = new Date("2027-02-06T08:00:00Z");
+    expect((await calendarFollowUpCounts(workspaceId, [day, end], "harbor")).get(0)).toBe(1);
+    expect((await calendarFollowUpPage(workspaceId, day, end, "harbor", 1)).items).toMatchObject([
+      { contactId, contact: { displayName: "Morgan Vale", company: "Harbor Group" } }
+    ]);
+  });
+  it("can save a company without using it as a first name", async () => {
+    const input = capture();
+    input.event = null;
+    input.followUp = null;
+    input.person = { mode: "new", name: "", company: "   ", phone: "", email: "", allowDuplicate: false };
+    await expect(saveQuickCapture(context(), input)).rejects.toThrow("Enter a name or company.");
+    input.person.company = "Cedar Lane";
+    const saved = await saveQuickCapture(context(), input);
+    expect(await prisma.contact.findUniqueOrThrow({ where: { id: saved.contactId } })).toMatchObject({
+      displayName: "Cedar Lane", company: "Cedar Lane", firstName: null, lastName: null
+    });
   });
   it("keeps contact search and selection inside the authenticated workspace", async () => {
     const foreign = await prisma.contact.create({ data: { workspaceId: otherWorkspace, displayName: "Foreign person" } });

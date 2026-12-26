@@ -144,7 +144,7 @@ export function Planner({ sources, hidden, mode, date, today, locale, zone, cook
           <input type="hidden" name="filter" value={filter} />
           {!!hidden.length && <input type="hidden" name="hide" value={hidden.join(",")} />}
           <label className="field"><span>Starting date</span><input type="date" name="date" defaultValue={date} required /></label>
-          <label className="field"><span>Find an event</span><input type="search" name="eventq" defaultValue={search} maxLength={160} /></label>
+          <label className="field"><span>Find an event</span><input type="search" name="eventq" placeholder="Event, name or company" defaultValue={search} maxLength={160} /></label>
           <button className="button">Show dates</button>
         </form>
       </details>

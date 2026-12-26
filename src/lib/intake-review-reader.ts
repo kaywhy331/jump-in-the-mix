@@ -18,7 +18,7 @@ type ReviewReceipt = Prisma.IntakeReceiptGetPayload<{ select: typeof reviewSelec
 export function intakeReviewWorkItem(workspaceId: string, receipt: ReviewReceipt): NextActionCandidate {
   const payload = parseIntakePayload(receipt.payload);
   return { id: `${workspaceId}:receipt:${receipt.id}`, receiptId: receipt.id, contactId: receipt.contactId,
-    contactName: payload.displayName || payload.email || payload.phone || "Incoming inquiry",
+    contactName: payload.displayName || payload.company || payload.email || payload.phone || "Incoming inquiry", company: payload.company,
     kind: "intake-review", title: "Needs review", detail: `Inquiry from ${receipt.connection.name}`,
     action: "Review inquiry", href: `/contacts/review?${new URLSearchParams({ receipt: receipt.id })}#receipt-${encodeURIComponent(receipt.id)}`,
     dueAt: null, updatedAt: receipt.createdAt.toISOString() };

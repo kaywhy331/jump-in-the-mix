@@ -1,3 +1,4 @@
+import { ContactCompany } from "@/components/ContactCompany";
 import { ContactAnchorReveal } from "@/components/ContactAnchorReveal";
 import { recordedStageChanges, sameContactSequence } from "@/lib/contact-profile-view";
 import { NextActionSummary } from "@/components/NextAction";
@@ -208,7 +209,7 @@ export async function ContactProfile({ contactId, query = {}, embedded = false, 
       {query.dncOff && <Notice type="success">Do not contact is off. Follow-ups can be prepared for them again.</Notice>}
       {state.doNotContact && !query.dncOn && <Notice type="info">Do not contact is on.</Notice>}
 
-      <ContactProfileHeader initials={initials} heading={heading}
+      <ContactProfileHeader initials={initials} heading={heading} company={<ContactCompany contact={contact} />}
         back={<ContactsBackLink className="contact-inline-action" ariaLabel="Back to contacts"><AppIcon name="chevronLeft" />Contacts</ContactsBackLink>}
         chips={<><Sheet key={contact.journey?.version ?? 0} trigger={<button type="button" className="contact-stage-chip" aria-label={`Change stage: ${contact.journey?.stage.name ?? "No stage"}`}>{contact.journey?.stage.name ?? "No stage"}<AppIcon name="chevronDown" /></button>} title={`Stage for ${contact.displayName}`}><ContactJourneyPanel workspaceId={workspace.id} contactId={contact.id} expanded returnToDirectory={embedded} /></Sheet>{mixChip}</>}>
         {/* The profile's ••• menu (D77): the person-level actions that aren't about reaching them. */}

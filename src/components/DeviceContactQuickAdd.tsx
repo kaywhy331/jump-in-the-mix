@@ -1,5 +1,6 @@
 "use client";
 
+import { ContactCompany } from "@/components/ContactCompany";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -32,6 +33,7 @@ type ContactsManager = {
 type QuickAddItem = {
   rowId: string;
   displayName: string;
+  company?: string | null;
   matchKind: "NONE" | "EXACT" | "AMBIGUOUS" | "FUZZY";
   status: "CREATED" | "MERGED" | "REPLACED" | "SKIPPED" | "FAILED";
   message: string;
@@ -237,7 +239,7 @@ export function DeviceContactQuickAdd({ onboarding = false, placement = "sheet" 
               <div>
                 {reviewItems.map((item) => (
                   <span key={item.rowId}>
-                    <strong>{item.displayName}</strong>
+                    <strong>{item.displayName}<ContactCompany contact={item} /></strong>
                     <small>{item.existingContactName ? `Possible match: ${item.existingContactName}` : item.message}</small>
                   </span>
                 ))}

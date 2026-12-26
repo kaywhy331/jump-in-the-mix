@@ -1,3 +1,4 @@
+import { contactSearchFilters } from "@/lib/contact-identity";
 import { NextResponse } from "next/server";
 import { getCurrentSession } from "@/lib/auth";
 import { phoneSearchDigits } from "@/lib/phone-dial";
@@ -12,6 +13,6 @@ export async function GET(request: Request) {
   // stored `normalized` digits are searched too, an 11-digit 1-prefixed query also tries its ten-digit
   // form, and a whole number also tries its canonical key in the workspace's region.
   const digitForms = [...new Set([...phoneSearchDigits(q), ...await phoneQueryKeys(prisma, workspaceId, q)])];
-  const contacts = await prisma.contact.findMany({ where: { workspaceId, archivedAt: null, AND: [{ OR: [{ emails: { some: {} } }, { phones: { some: {} } }] }, ...(q ? [{ OR: [{ displayName: { contains: q, mode: "insensitive" as const } }, { emails: { some: { email: { contains: q, mode: "insensitive" as const } } } }, { phones: { some: { phone: { contains: q } } } }, ...digitForms.map((digits) => ({ phones: { some: { normalized: { contains: digits } } } }))] }] : [])] }, select: { id: true, displayName: true, emails: { select: { email: true }, orderBy: { isPrimary: "desc" } }, phones: { select: { phone: true }, orderBy: { isPrimary: "desc" } } }, orderBy: [{ displayName: "asc" }, { id: "asc" }], take: 21 });
+  const contacts = await prisma.contact.findMany({ where: { workspaceId, archivedAt: null, AND: [{ OR: [{ emails: { some: {} } }, { phones: { some: {} } }] }, ...(q ? [{ OR: [...contactSearchFilters(q), { emails: { some: { email: { contains: q, mode: "insensitive" as const } } } }, { phones: { some: { phone: { contains: q } } } }, ...digitForms.map((digits) => ({ phones: { some: { normalized: { contains: digits } } } }))] }] : [])] }, select: { id: true, displayName: true, company: true, emails: { select: { email: true }, orderBy: { isPrimary: "desc" } }, phones: { select: { phone: true }, orderBy: { isPrimary: "desc" } } }, orderBy: [{ displayName: "asc" }, { id: "asc" }], take: 21 });
   return NextResponse.json({ contacts: contacts.slice(0, 20), more: contacts.length > 20 }, { headers });
 }

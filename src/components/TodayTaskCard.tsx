@@ -1,3 +1,5 @@
+import { contactLabel } from "@/lib/contact-identity";
+import { ContactCompany } from "@/components/ContactCompany";
 import type { ReactNode } from "react";
 import { AppIcon } from "@/components/AppIcon";
 import { Sheet } from "@/components/Sheet";
@@ -8,6 +10,7 @@ import { channelName } from "@/lib/display-labels";
 type Task = {
   id: string;
   name: string;
+  company?: string | null;
   portrait?: ReactNode;
   channel: string;
   directCall: boolean;
@@ -51,18 +54,20 @@ export function QueueTiming({ label }: { label: string }) {
 }
 
 export function TodayTaskCard({
-  id, name, portrait, channel, directCall, beatName, mixName, stage, phone, email, notes, reason, snippet,
+  id, name, company, portrait, channel, directCall, beatName, mixName, stage, phone, email, notes, reason, snippet,
   due, dueLabel, time, dueWhen = "", isPending, isNext, leadsList, initiallyOpen,
   metadata, related, reviewDetails, rhythm, editor, record, reminder, contactAction, contextLinks, completedActions, laterChoices, moreOptions
 }: Task) {
   const overdue = due === "overdue";
+  const contact = { displayName: name, company };
+  const label = contactLabel(contact);
   const avatar = portrait ?? name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join("");
   const channelIcon = channel === "EMAIL" ? "email" : channel === "PHONE_CALL" ? "phone" : channel === "SMS" ? "message" : null;
   return (
   <article id={`jump-${id}`} className={`jump-card jump-task-card ${isNext ? "next-follow-up" : ""} ${leadsList ? "jump-card-lead" : ""} ${isPending ? "" : "jump-task-complete"}`} data-today-due={isPending ? due : undefined}>
     <div className="jump-card-main"><span className="person-initials jump-person-avatar" aria-hidden="true">{avatar}</span>
       {isNext && <span className="eyebrow">Next up</span>}
-      <div className="jump-card-heading"><h3>{name}</h3>{(time || dueLabel !== "Today") && <span title={dueLabel} className={isPending && overdue ? "due-pill overdue" : "due-pill"}><QueueTiming label={time ?? dueLabel} /></span>}<span className="channel-pill">{channelName(channel)}</span></div>
+      <div className="jump-card-heading"><h3>{name}<ContactCompany contact={contact} /></h3>{(time || dueLabel !== "Today") && <span title={dueLabel} className={isPending && overdue ? "due-pill overdue" : "due-pill"}><QueueTiming label={time ?? dueLabel} /></span>}<span className="channel-pill">{channelName(channel)}</span></div>
       <p className="jump-task-line">
         {channelIcon && <AppIcon name={channelIcon} />}
         <span className={channelIcon ? "sr-only" : undefined}>{channelName(channel)} · </span>{!beatName ? "One-time follow-up" : <><span className="sr-only">Beat: </span>{beatName}</>}
@@ -74,9 +79,9 @@ export function TodayTaskCard({
       </div>
       <div className="jump-primary-action">
         {isPending && <TodayReviewSheet className="follow-up-review-sheet" initiallyOpen={initiallyOpen} desktopInitiallyOpen={isNext}
-          trigger={<button className="button jump-channel-action jump-open-card" type="button" data-review-trigger aria-label={`Review ${directCall ? "call" : "message"} for ${name}${dueWhen}`} />}
-          title={name} accessibleTitle={`Follow up with ${name}`}
-          description={<><span className="review-mix-name">{mixName ?? reason ?? stage ?? "Follow-up"}</span>
+          trigger={<button className="button jump-channel-action jump-open-card" type="button" data-review-trigger aria-label={`Review ${directCall ? "call" : "message"} for ${label}${dueWhen}`} />}
+          title={name} accessibleTitle={`Follow up with ${label}`}
+          description={<><ContactCompany contact={contact} /><span className="review-mix-name">{mixName ?? reason ?? stage ?? "Follow-up"}</span>
             {mixName && reason && <> · <span className="review-reason">{reason}</span></>}
           </>}
           leading={<span className="review-person-avatar" aria-hidden="true">{avatar}</span>}>
@@ -100,8 +105,8 @@ export function TodayTaskCard({
         <div className="jump-completion-actions">
           {!isPending && completedActions}
           {isPending && <Sheet
-            trigger={<button className="button small" type="button" aria-label={`More options for ${name}${dueWhen}`}><AppIcon name="more" /></button>}
-            title={`Follow up with ${name}`}
+            trigger={<button className="button small" type="button" aria-label={`More options for ${label}${dueWhen}`}><AppIcon name="more" /></button>}
+            title={`Follow up with ${label}`}
             description="Move it to a better day, or skip it."
           >
             {laterChoices}

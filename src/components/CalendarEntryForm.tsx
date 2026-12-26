@@ -1,4 +1,6 @@
 "use client";
+import { CONTACT_NAME_MAX_LENGTH } from "@/lib/field-validation";
+import { contactLabel, matchesContact, type ContactIdentity } from "@/lib/contact-identity";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { TimezonePicker } from "@/components/TimezonePicker";
@@ -27,10 +29,10 @@ function initialDuration(entry: Entry | undefined): Duration {
   return (DURATIONS as readonly number[]).includes(minutes) ? minutes as Duration : "custom";
 }
 
-export function CalendarEntryForm({ contacts, contactId = "", timezone, date, entry, locale, plans = [], returnTo, viewOnly = false }: { returnTo?: string | null; /** A support session reads the form but cannot save it. */ viewOnly?: boolean; plans?: Array<{ id: string; name: string }>; contacts: Array<{ id: string; displayName: string }>; contactId?: string; timezone: string; date: string; entry?: Entry; locale?: string }) {
+export function CalendarEntryForm({ contacts, contactId = "", timezone, date, entry, locale, plans = [], returnTo, viewOnly = false }: { returnTo?: string | null; /** A support session reads the form but cannot save it. */ viewOnly?: boolean; plans?: Array<{ id: string; name: string }>; contacts: Array<ContactIdentity & { id: string }>; contactId?: string; timezone: string; date: string; entry?: Entry; locale?: string }) {
   const starts = splitLocal(entry?.startsAt ?? "") ?? { date, time: "09:00" };
   // Every field is controlled so a returned error or an inline person choice never clears what was typed.
-  const initialValues = { title: entry?.title ?? "", kind: entry?.kind ?? "MEETING", contactId: entry?.contactId ?? contactId, date: starts.date, time: starts.time, duration: initialDuration(entry), customEnd: entry?.endsAt ?? `${date}T09:30`, timezone, allowOverlap: false, location: entry?.location ?? "", link: entry?.link ?? "", details: entry?.details ?? "", newContactName: "", newContactPhone: "", newContactEmail: "", resolvedContactId: "", planId: "" };
+  const initialValues = { title: entry?.title ?? "", kind: entry?.kind ?? "MEETING", contactId: entry?.contactId ?? contactId, date: starts.date, time: starts.time, duration: initialDuration(entry), customEnd: entry?.endsAt ?? `${date}T09:30`, timezone, allowOverlap: false, location: entry?.location ?? "", link: entry?.link ?? "", details: entry?.details ?? "", newContactName: "", newContactCompany: "", newContactPhone: "", newContactEmail: "", resolvedContactId: "", planId: "" };
   const [values, setValues] = useState(initialValues);
   const [availability, setAvailability] = useState<WhenAvailability | null>(null);
   const [newPersonOpen, setNewPersonOpen] = useState(false);
@@ -43,6 +45,7 @@ export function CalendarEntryForm({ contacts, contactId = "", timezone, date, en
   const initialContact = useRef(selectedContact.current);
   const matchingContact = contacts.find(contact => contact.id === values.contactId);
   if (matchingContact) selectedContact.current = matchingContact;
+  const selectedLabel = selectedContact.current ? contactLabel(selectedContact.current) : "";
   const contactOptions = !matchingContact && selectedContact.current?.id === values.contactId ? [selectedContact.current, ...contacts] : contacts;
   const router = useRouter(), searchParams = useSearchParams(), contactListId = useId();
   const [contactSearch, setContactSearch] = useState<string | null>(null);
@@ -52,7 +55,7 @@ export function CalendarEntryForm({ contacts, contactId = "", timezone, date, en
   const contactInput = useRef<HTMLInputElement>(null);
   const query = contactSearch?.trim() ?? searchParams.get("q")?.trim() ?? "";
   const searching = searchPending || (contactOpen && contactSearch !== null && query !== (searchParams.get("q") ?? "").trim());
-  const visibleContacts = contactOptions.filter(contact => !query || contact.displayName.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+  const visibleContacts = contactOptions.filter(contact => !query || matchesContact(contact, query));
   const highlightedContact = Math.min(activeContact, visibleContacts.length);
   useEffect(() => {
     if (contactOpen) document.getElementById(`${contactListId}-${highlightedContact}`)?.scrollIntoView({ block: "nearest" });
@@ -87,7 +90,7 @@ export function CalendarEntryForm({ contacts, contactId = "", timezone, date, en
     window.addEventListener("pointerup", ended);
     window.addEventListener("pointercancel", ended);
   };
-  const chooseContact = (contact?: { id: string; displayName: string }) => {
+  const chooseContact = (contact?: ContactIdentity & { id: string }) => {
     selectedContact.current = contact;
     setValues(current => ({ ...current, contactId: contact?.id ?? "", resolvedContactId: "" }));
     setContactSearch(""); setContactOpen(false); setNewPersonOpen(false); setChoice([]);
@@ -120,7 +123,7 @@ export function CalendarEntryForm({ contacts, contactId = "", timezone, date, en
   useEffect(() => { if (state.choice) setChoice(state.choice.candidates); }, [state]);
   useEffect(() => { if (choice.length) choiceRef.current?.focus(); }, [choice]);
   // Changing the person's details makes an earlier choice stale; the server rechecks it against the same matches anyway.
-  const updatePerson = (key: "newContactName" | "newContactPhone" | "newContactEmail", value: string) => { setChoice([]); setValues(current => ({ ...current, [key]: value, resolvedContactId: "" })); };
+  const updatePerson = (key: "newContactName" | "newContactCompany" | "newContactPhone" | "newContactEmail", value: string) => { setChoice([]); setValues(current => ({ ...current, [key]: value, resolvedContactId: "" })); };
   // FormGuard's capture listener permits this click only after any discard confirmation.
   // Reset explicitly: the agenda may keep this same event mounted after Cancel.
   const cancel = () => {
@@ -172,8 +175,8 @@ export function CalendarEntryForm({ contacts, contactId = "", timezone, date, en
       <label htmlFor={`${contactListId}-input`}>Contact (optional)</label>
       <div className="calendar-contact-picker">
         <input id={`${contactListId}-input`} ref={contactInput} role="combobox" aria-autocomplete="list" aria-expanded={contactOpen} aria-controls={contactListId} aria-describedby={`${contactListId}-hint`}
-          aria-activedescendant={contactOpen ? `${contactListId}-${highlightedContact}` : undefined} autoComplete="off" maxLength={160} placeholder="Search saved contacts"
-          value={contactOpen && contactSearch !== null ? contactSearch : values.contactId ? selectedContact.current?.displayName ?? "" : contactSearch ?? searchParams.get("q") ?? ""}
+          aria-activedescendant={contactOpen ? `${contactListId}-${highlightedContact}` : undefined} autoComplete="off" maxLength={160} placeholder="Name or company"
+          value={contactOpen && contactSearch !== null ? contactSearch : values.contactId ? selectedLabel : contactSearch ?? searchParams.get("q") ?? ""}
           onFocus={() => { setContactOpen(true); setActiveContact(0); }} onBlur={closeContacts}
           onChange={event => { setContactSearch(event.target.value); setContactOpen(true); setActiveContact(0); setNewPersonOpen(false); }}
           onKeyDown={event => {
@@ -186,20 +189,21 @@ export function CalendarEntryForm({ contacts, contactId = "", timezone, date, en
           }} />
         <ul id={contactListId} role="listbox" aria-label="Saved contacts" className="calendar-contact-options" hidden={!contactOpen}>
           {[{ id: "", displayName: "No contact" }, ...visibleContacts].map((contact, index) => <li key={contact.id} id={`${contactListId}-${index}`} role="option" aria-selected={highlightedContact === index}
-            onPointerDown={event => event.preventDefault()} onClick={() => chooseContact(contact.id ? contact : undefined)}>{contact.displayName}</li>)}
+            onPointerDown={event => event.preventDefault()} onClick={() => chooseContact(contact.id ? contact : undefined)}>{contactLabel(contact)}</li>)}
         </ul>
         <FieldError name={`${contactListId}-input`} />
-        <small id={`${contactListId}-hint`} role="status">{contactOpen && values.contactId && <>Selected: {selectedContact.current?.displayName}. </>}{searching ? "Searching contacts…" : contactOpen && query && !visibleContacts.length ? "No saved contacts match. Try another name or create a new contact." : "Search your directory by name, then choose a contact."}</small>
+        <small id={`${contactListId}-hint`} role="status">{contactOpen && values.contactId && <>Selected: {selectedLabel}. </>}{searching ? "Searching contacts…" : contactOpen && query && !visibleContacts.length ? "No saved contacts match. Try another name or create a new contact." : "Find a contact by name or company."}</small>
         {!entry && <button type="button" className="button" aria-expanded={newPersonOpen} onClick={() => { chooseContact(); setNewPersonOpen(!newPersonOpen); }}>{newPersonOpen ? "Use a saved contact" : "Create new contact"}</button>}
       </div>
     {newPersonOpen && !entry && <div className="calendar-new-contact">
       <div className="form-grid">
-        <label className="field full"><span>Name</span><input name="newContactName" maxLength={200} value={values.newContactName} onChange={event => updatePerson("newContactName", event.target.value)} placeholder="Jordan Lee" /></label>
+        <label className="field"><span>Name</span><input name="newContactName" maxLength={200} value={values.newContactName} onChange={event => updatePerson("newContactName", event.target.value)} placeholder="Jordan Lee" /></label>
+        <label className="field"><span>Company (optional)</span><input name="newContactCompany" autoComplete="organization" maxLength={CONTACT_NAME_MAX_LENGTH} value={values.newContactCompany} onChange={event => updatePerson("newContactCompany", event.target.value)} /></label>
         <label className="field"><span>Phone (optional)</span><input name="newContactPhone" inputMode="tel" autoComplete="off" value={values.newContactPhone} onChange={event => updatePerson("newContactPhone", event.target.value)} placeholder="(555) 555-0123" /></label>
         <label className="field"><span>Email (optional)</span><input name="newContactEmail" inputMode="email" autoComplete="off" value={values.newContactEmail} onChange={event => updatePerson("newContactEmail", event.target.value)} placeholder="jordan@example.com" /></label>
         {choice.length > 0 && <fieldset className="field full contact-choice"><legend ref={choiceRef} tabIndex={-1}>Which saved person is this visit with?</legend>
           <p className="muted-copy">Several contacts share these details. Choose the person for this visit or change the phone or email.</p>
-          {choice.map(candidate => <label className="checkbox-card" key={candidate.id}><input type="radio" name="resolvedContactId" value={candidate.id} checked={values.resolvedContactId === candidate.id} onChange={() => update("resolvedContactId", candidate.id)} required /><span><strong>{candidate.displayName}</strong><small>Matches the {candidate.matched.join(" and ")} you entered</small></span></label>)}
+          {choice.map(candidate => <label className="checkbox-card" key={candidate.id}><input type="radio" name="resolvedContactId" value={candidate.id} checked={values.resolvedContactId === candidate.id} onChange={() => update("resolvedContactId", candidate.id)} required /><span><strong>{contactLabel(candidate)}</strong><small>Matches the {candidate.matched.join(" and ")} you entered</small></span></label>)}
           <FieldError name="resolvedContactId" messages={{ valueMissing: "Choose the saved person this visit is with, or change the phone or email." }} />
         </fieldset>}
         <p className="muted-copy field full">Saved with the visit. A person already saved with this phone or email is used instead of a duplicate; if more than one matches, you choose which.</p>

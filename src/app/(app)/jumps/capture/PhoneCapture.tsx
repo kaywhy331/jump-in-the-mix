@@ -1,5 +1,7 @@
 "use client";
 
+import { ContactCompany } from "@/components/ContactCompany";
+import { contactLabel } from "@/lib/contact-identity";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { VoiceNoteButton } from "@/components/VoiceNoteButton";
@@ -13,10 +15,10 @@ const delayLabel = (minutes: number) => !minutes ? "On completion" :
   minutes % 1440 === 0 ? "After " + minutes / 1440 + (minutes === 1440 ? " day" : " days") :
   minutes % 60 === 0 ? "After " + minutes / 60 + (minutes === 60 ? " hour" : " hours") : "After " + minutes + " min";
 
-type Props = { scope: string; reviewId: string; paste: boolean; initialName?: string; timezone: string; locale: string };
+type Props = { scope: string; reviewId: string; paste: boolean; initialName?: string; initialCompany?: string | null; timezone: string; locale: string };
 type Receipt = { id: string; title: string; detail: string; version?: string; outcome: boolean };
 
-export function PhoneCapture({ scope, reviewId, paste, initialName, timezone, locale }: Props) {
+export function PhoneCapture({ scope, reviewId, paste, initialName, initialCompany, timezone, locale }: Props) {
   const timeLabel = (when: string) => new Date(when + ":00Z").toLocaleString(locale, {
     timeZone: "UTC", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true
   });
@@ -179,7 +181,7 @@ export function PhoneCapture({ scope, reviewId, paste, initialName, timezone, lo
     finally { setBusy(false); }
   }
 
-  const personName = person?.displayName;
+  const personName = person ? contactLabel(person) : undefined;
   const labels = ["What did you agree to?", "Who is this for?", "Review follow-up", receipt?.outcome ? "Outcome recorded" : "Reminder saved", "Change undone"];
   return <section className="card phone-flow" aria-busy={busy}>
     <div className="phone-links">
@@ -189,7 +191,7 @@ export function PhoneCapture({ scope, reviewId, paste, initialName, timezone, lo
     <progress value={Math.min(3, step)} max={3} aria-label="Review progress" />
     <h1 ref={heading} tabIndex={-1}>{labels[step - 1]}</h1>
     {step === 1 && <>
-      {initialName && <p>Reply from <strong>{initialName}</strong></p>}
+      {initialName && <p>Reply from <strong>{contactLabel({ displayName: initialName, company: initialCompany })}</strong></p>}
       {paste && <p>Sharing didn’t transfer the text. Paste the part you want to use.</p>}
       {source && <p>{source === "share" ? "Shared text" : source === "shortcut" ? "From your shortcut" : "Assistant draft"} · Check the wording before continuing.</p>}
       <label className="field"><span>Reply or note</span>
@@ -201,13 +203,13 @@ export function PhoneCapture({ scope, reviewId, paste, initialName, timezone, lo
       <button className="button primary" disabled={busy || !draft.text.trim()} onClick={review}>{busy ? "Opening draft…" : "Find contact"}</button>
     </>}
     {step === 2 && <>
-      <label className="field"><span>Name, phone or email</span>
+      <label className="field"><span>Name, company, phone or email</span>
         <input type="search" maxLength={200} autoComplete="off" value={query} onChange={e => search(e.target.value)} disabled={busy} />
       </label>
       {finding && <p role="status">Looking for contacts…</p>}
       {people.length > 0 && <div className="phone-matches">{people.map(match =>
         <button key={match.id} disabled={busy} onClick={() => select(match)}>
-          <strong>{match.displayName}</strong>
+          <strong>{match.displayName}</strong><ContactCompany contact={match} />
           <small>{match.phone || match.email || "No contact details"}</small>
         </button>)}</div>}
       {!people.length && !finding && query.trim() && !error && <p>No active match. <Link href="/contacts/new">Add a contact</Link></p>}

@@ -1,3 +1,5 @@
+import { ContactCompany } from "@/components/ContactCompany";
+import { contactLabel, contactSearchFilters } from "@/lib/contact-identity";
 import Link from "next/link";
 import { journeyMixMembers } from "@/lib/journey-view";
 import { notFound } from "next/navigation";
@@ -71,7 +73,7 @@ export async function MixWorkspace({ mixId, query = {}, libraryHref }: { mixId: 
 
 
   const [members, memberCount, stages, shareEffect, contactStages] = await Promise.all([
-    prisma.contact.findMany({ where: { AND: [{ workspaceId: workspace.id, archivedAt: null }, journeyMixMembers(workspace.id, mix.id)] }, orderBy: [{ displayName: "asc" }, { id: "asc" }], take: 20, select: { id: true, displayName: true, jumps: { where: { workspaceId: workspace.id, mixId: mix.id, status: "PENDING" }, orderBy: { scheduledAt: "asc" }, take: 1, select: { reason: true } } } }),
+    prisma.contact.findMany({ where: { AND: [{ workspaceId: workspace.id, archivedAt: null }, journeyMixMembers(workspace.id, mix.id)] }, orderBy: [{ displayName: "asc" }, { id: "asc" }], take: 20, select: { id: true, displayName: true, company: true, jumps: { where: { workspaceId: workspace.id, mixId: mix.id, status: "PENDING" }, orderBy: { scheduledAt: "asc" }, take: 1, select: { reason: true } } } }),
     prisma.contact.count({ where: { AND: [{ workspaceId: workspace.id, archivedAt: null }, journeyMixMembers(workspace.id, mix.id)] } }),
     prisma.journeyStage.findMany({ where: { workspaceId: workspace.id, planId: mix.id, isActive: true }, select: { id: true, name: true }, orderBy: { position: "asc" } }),
     impersonation ? null : archiveShareEffect(workspace.id, mix.id),
@@ -87,7 +89,7 @@ export async function MixWorkspace({ mixId, query = {}, libraryHref }: { mixId: 
   const previewSearch = typeof query.previewSearch === "string" ? query.previewSearch.trim().slice(0, 160) : "";
   const previewContactId = typeof query.previewContact === "string" ? query.previewContact : "";
   const previewPageSize = 20;
-  const previewPeople = editing ? [] : await prisma.contact.findMany({ where: { workspaceId: workspace.id, archivedAt: null, ...(previewSearch ? { displayName: { contains: previewSearch, mode: "insensitive" as const } } : {}) }, select: { id: true, displayName: true }, orderBy: [{ displayName: "asc" }, { id: "asc" }], take: previewPageSize });
+  const previewPeople = editing ? [] : await prisma.contact.findMany({ where: { workspaceId: workspace.id, archivedAt: null, ...(previewSearch ? { OR: contactSearchFilters(previewSearch) } : {}) }, select: { id: true, displayName: true, company: true }, orderBy: [{ displayName: "asc" }, { id: "asc" }], take: previewPageSize });
   let previewContext: Awaited<ReturnType<typeof readBeatPreviewContext>> | undefined;
   let previewError = "";
   if (!editing && previewContactId) {
@@ -103,7 +105,7 @@ export async function MixWorkspace({ mixId, query = {}, libraryHref }: { mixId: 
     context={<>
       <section><h3><AppIcon name="clock" />Starts</h3><p>{mix.triggerMode === "MANUAL_START" ? "When you start it or a connected path arrives." : mix.triggerMode === "BROADCAST" ? "On a scheduled date." : "When its date is added."}</p>{mix.stage?.isActive && <p>Moves people to the {mix.stage.name} stage.{contactStages?.paused ? " Automatic transitions are paused, so no one moves for now." : ""}</p>}{broadcastSchedule && <p>{localDateTimeLabel(formatDateInput(broadcastSchedule.localDate), formatTimeInput(broadcastSchedule.timeMinutes), activationPreference?.locale ?? "en-US", new Date(), broadcastSchedule.timezone)} · {zoneLabel(broadcastSchedule.timezone)}</p>}</section>
       <MixPeople count={memberCount} action={<Link className="button small" href={`/journey?mix=${mix.id}${memberCount ? "" : "&start=1"}`}><AppIcon name="people" />{memberCount ? "View people" : "Start for someone"}</Link>}>
-        {members.slice(0, 5).map(person => <li key={person.id}><Link href={`/contacts/${person.id}`}><strong>{person.displayName}</strong><small>{person.jumps[0]?.reason ?? "No pending Beat"}</small></Link></li>)}
+        {members.slice(0, 5).map(person => <li key={person.id}><Link href={`/contacts/${person.id}`}><strong>{person.displayName}<ContactCompany contact={person} /></strong><small>{person.jumps[0]?.reason ?? "No pending Beat"}</small></Link></li>)}
       </MixPeople>
       <section><h3><AppIcon name="journey" />Connections</h3>{related.length ? <ul>{related.map(rule => <li key={rule.id}><Link href={`/journey?mix=${mix.id}${memberCount ? "" : "&start=1"}`}><strong>{rule.name}</strong><small>{rule.source.mixId === mix.id ? "Continues from here" : "Connects into this Mix"}{!rule.enabled ? " · off" : ""}</small></Link></li>)}</ul> : <p>No connected paths yet.</p>}<Link className="button small" href={`/journey?mix=${mix.id}${memberCount ? "" : "&start=1"}`}><AppIcon name="journey" />Open Journey</Link>{stages.length > 0 && <details><summary>Contact stages</summary>{stages.map(stage => <p key={stage.id}>{stage.name}</p>)}</details>}</section>
       {!impersonation && <details className="mix-manage"><summary><AppIcon name="settings" />Manage Mix</summary><div>{mix.source !== "ONE_TIME" && mix.triggerMode !== "BROADCAST" && mix.steps.length > 0 && <a className="button small" href={`/api/mixes/${encodeURIComponent(mix.id)}/export`} download><AppIcon name="export" />Export file</a>}{mix.status === "ACTIVE" ? <form action={pauseMixAction}><input type="hidden" name="mixId" value={mix.id}/><button className="button small" type="submit"><AppIcon name="pause" />Pause Mix</button></form> : activationPreference?.reviewMixActivation !== false ? <Link className="button small" href={`${baseHref}&view=edit&activate=1`}><AppIcon name="play" />Review and start</Link> : <form action={activateMixAction}><input type="hidden" name="mixId" value={mix.id}/><button className="button small" type="submit"><AppIcon name="play" />Start Mix</button></form>}<ConfirmDialog trigger={<><AppIcon name="archive" />Archive Mix</>} title={`Archive ${mix.name}?`} description={archiveCopy} danger><form action={archiveMixAction}><input type="hidden" name="mixId" value={mix.id}/><button className="button danger" type="submit">Archive Mix</button></form></ConfirmDialog></div></details>}
@@ -123,7 +125,7 @@ export async function MixWorkspace({ mixId, query = {}, libraryHref }: { mixId: 
         <div className="form-stack">
         <form className="form-stack" method="get" action={baseHref.split("?")[0]}>
           {previewFields.map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
-          <label className="field"><span>Find a person for the preview</span><input type="search" name="previewSearch" defaultValue={previewSearch} maxLength={160} /></label>
+          <label className="field"><span>Find a person for the preview</span><input type="search" name="previewSearch" placeholder="Name or company" defaultValue={previewSearch} maxLength={160} /></label>
           <div><button className="button small" type="submit">Find person</button></div>
         </form>
         <form className="form-stack" method="get" action={baseHref.split("?")[0]}>
@@ -132,7 +134,7 @@ export async function MixWorkspace({ mixId, query = {}, libraryHref }: { mixId: 
           <MixPreviewPerson people={previewOptions} selected={previewContext?.contact.id ?? ""} />
           <div><button className="button small" type="submit">Update preview</button></div>
         </form>
-        <p className="muted-copy">{previewPeople.length === previewPageSize ? `Showing the first ${previewPageSize} matches. Search by name to narrow the list.` : previewPeople.length ? "Choose a saved person to check their wording." : "No matching people. Try another name or add a person in Contacts."}</p>
+        <p className="muted-copy">{previewPeople.length === previewPageSize ? `Showing the first ${previewPageSize} matches. Search by name or company.` : previewPeople.length ? "Choose a saved person to check their wording." : "No matching people. Try another name or add a person in Contacts."}</p>
         </div>
       </details>}
       {previewError && <Notice type="error">{previewError}</Notice>}
@@ -186,7 +188,7 @@ export async function MixWorkspace({ mixId, query = {}, libraryHref }: { mixId: 
             variants: step.stepVersion.variants.map((variant) => ({ family: variant.family, subject: variant.subject, body: variant.body, script: variant.script }))
           }))
         }}
-      /> : <MixBeatPreview steps={mix.steps} gatedStepIds={workflow.configuration.gatedStepIds} timezone={timezone} locale={activationPreference?.locale ?? "en-US"} triggerMode={mix.triggerMode} wording={wording} contactName={previewContext?.contact.displayName} />}
+      /> : <MixBeatPreview steps={mix.steps} gatedStepIds={workflow.configuration.gatedStepIds} timezone={timezone} locale={activationPreference?.locale ?? "en-US"} triggerMode={mix.triggerMode} wording={wording} contactName={previewContext && contactLabel(previewContext.contact)} />}
       {!editing && !ready && !impersonation && mix.status === "ACTIVE" && mix.source !== "ONE_TIME" && <div className="save-bar mix-main-action"><Link className="button primary" href={startHref}><AppIcon name="play" /><span>Start <span className="sr-only">{mix.name} </span>for someone</span></Link></div>}
   </SelectedMix>;
 }

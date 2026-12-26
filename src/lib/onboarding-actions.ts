@@ -1,5 +1,6 @@
 "use server";
 
+import { CONTACT_NAME_MAX_LENGTH, contactNameTooLongMessage } from "@/lib/field-validation";
 import { captureFormFailure, recoverableFormAction, withViewerError, type ErrorViewer, type FormResult } from "@/lib/form-errors";
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
@@ -76,6 +77,8 @@ export async function completeOnboardingAction(formData: FormData): Promise<void
   const savedContact = savedContactId ? await prisma.contact.findFirst({ where: { id: savedContactId, workspaceId: workspace.id, archivedAt: null } }) : null;
   if (savedContactId && !savedContact) fail(path, "Choose an active person from your contacts.", session);
   const contactName = value(formData, "contactName");
+  const contactCompany = savedContact ? "" : value(formData, "contactCompany");
+  if (contactCompany.length > CONTACT_NAME_MAX_LENGTH) fail(path, contactNameTooLongMessage("company"), session);
   const { firstName, lastName } = splitContactName(contactName);
   const contactEmail = value(formData, "contactEmail").toLowerCase();
   const contactPhone = value(formData, "contactPhone");
@@ -121,6 +124,7 @@ export async function completeOnboardingAction(formData: FormData): Promise<void
         id: contactId,
         workspaceId: workspace.id,
         displayName,
+        company: contactCompany || null,
         firstName,
         lastName: lastName || null,
         privateNotes: privateContext || null,

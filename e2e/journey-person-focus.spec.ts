@@ -179,7 +179,9 @@ test("reviewing a shared reply requires a person and confirmation and supports U
   const open = () => prisma.jump.count({ where: { workspaceId: f.workspaceId, contactId: f.contactId, status: "PENDING" } });
   const before = await open();
   await page.getByRole("button", { name: "Find contact" }).click();
-  await page.getByLabel("Name, phone or email", { exact: true }).fill("Pia");
+  await prisma.contact.update({ where: { id: f.contactId }, data: { company: "Harbor Group" } });
+  await page.getByLabel("Name, company, phone or email", { exact: true }).fill("harbor");
+  await expect(page.locator(".phone-matches .contact-company")).toHaveText("Harbor Group");
   await page.locator(".phone-matches").getByRole("button", { name: /Pia Fixture/ }).click();
   await expect(page.locator(".phone-review input[type=time]")).toHaveValue("09:00");
   await page.locator(".phone-review input[type=date]").fill("2031-05-23");

@@ -56,8 +56,9 @@ test("onboarding offers business follow-ups, keeps the business name, and starts
   await page.getByText("Have a list? Import a file", { exact: true }).click();
   await expect(page.getByRole("link", { name: "Import contacts from a file" })).toHaveAttribute("href", "/contacts/import?onboarding=1");
   await page.getByLabel("Mobile phone").fill("+1 (555) 010-0142");
-  const contact = await prisma.contact.create({ data: { workspaceId: workspace.id, displayName: "Imported Friend", firstName: "Imported", source: "CSV", emails: { create: { email: "friend@example.test", normalized: "friend@example.test", isPrimary: true } } } });
+  const contact = await prisma.contact.create({ data: { workspaceId: workspace.id, displayName: "Imported Friend", company: "Harbor Group", firstName: "Imported", source: "CSV", emails: { create: { email: "friend@example.test", normalized: "friend@example.test", isPrimary: true } } } });
   await page.getByRole("button", { name: "Refresh imported contacts" }).click();
+  await expect(page.getByRole("option", { name: "Imported Friend · Harbor Group" })).toHaveCount(1);
   await page.getByLabel("Choose a saved person").selectOption(contact.id);
   await setupStep(page, "Your business");
   await page.getByRole("textbox", { name: "Business name optional" }).fill("Saved Business");
@@ -86,20 +87,21 @@ test("three mixed-channel invitations become Today reminders with single-use lin
   await expect(page.getByRole("heading", { name: "3 of 3 invitations remaining" })).toBeVisible();
   const suffix = randomUUID().slice(0, 8);
   const email = `guest-${suffix}@example.test`;
-  await prisma.contact.create({ data: { workspaceId: workspace.id, displayName: "Email Guest", emails: { create: [{ email: `primary-${suffix}@example.test`, normalized: `primary-${suffix}@example.test`, isPrimary: true }, { email, normalized: email, isPrimary: false }] } } });
+  await prisma.contact.create({ data: { workspaceId: workspace.id, displayName: "Email Guest", company: "Cedar Studio", emails: { create: [{ email: `primary-${suffix}@example.test`, normalized: `primary-${suffix}@example.test`, isPrimary: true }, { email, normalized: email, isPrimary: false }] } } });
   const phone = "+1555" + String(Date.now()).slice(-7);
-  // A saved contact is found by name and chosen by the address to use; new people are typed as an address.
-  await page.getByRole("combobox", { name: "Person 1: name, email, or phone" }).fill("Email Guest");
+  // A saved contact is found by company and chosen by the address to use; new people are typed as an address.
+  await page.getByRole("combobox", { name: "Person 1: name, company, email or phone" }).fill("Cedar Studio");
+  await expect(page.getByRole("option", { name: new RegExp(email) })).toContainText("Email Guest · Cedar Studio");
   await expect(page.getByRole("option", { name: new RegExp(email) })).toBeVisible();
   await page.screenshot({ path: `.artifacts/invitations-suggestions-${test.info().project.name}.png` });
   await page.getByRole("option", { name: new RegExp(email) }).click();
   await expect(page.getByRole("button", { name: "Change person 1: Email Guest" })).toBeVisible();
   await page.getByRole("button", { name: "Add another person" }).click();
-  await page.getByRole("combobox", { name: "Person 2: name, email, or phone" }).fill(phone);
+  await page.getByRole("combobox", { name: "Person 2: name, company, email or phone" }).fill(phone);
   await expect(page.getByText("New contact · invited by text message")).toBeVisible();
   await page.getByRole("textbox", { name: "Person 2: their name (optional)" }).fill("Text Guest");
   await page.getByRole("button", { name: "Add another person" }).click();
-  await page.getByRole("combobox", { name: "Person 3: name, email, or phone" }).fill(`third-${suffix}@example.test`);
+  await page.getByRole("combobox", { name: "Person 3: name, company, email or phone" }).fill(`third-${suffix}@example.test`);
   await page.getByRole("textbox", { name: "Person 3: their name (optional)" }).fill("Third Guest");
   await expect(page.getByRole("button", { name: "Add another person" })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);

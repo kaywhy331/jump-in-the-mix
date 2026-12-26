@@ -1,3 +1,4 @@
+import { contactLabel } from "@/lib/contact-identity";
 import { readIntakeReviewWorkItems } from "@/lib/intake-review-reader";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -45,7 +46,7 @@ export async function readNextActionSnapshot(db: Prisma.TransactionClient, works
   const jumps = await allPages(after => db.jump.findMany({
     where: { workspaceId, status: "PENDING", contact: activeContact, ...(after ? { id: { gt: after } } : {}) },
     select: { id: true, contactId: true, reason: true, scheduledAt: true, updatedAt: true, mixId: true,
-      workflowInstanceId: true, workflowVisitId: true, contact: { select: { displayName: true } }, mix: { select: { source: true } } },
+      workflowInstanceId: true, workflowVisitId: true, contact: { select: { displayName: true, company: true } }, mix: { select: { source: true } } },
     orderBy: { id: "asc" }, take: PAGE_SIZE
   }));
   const matching = options.followUpWhere ? new Set((await allPages(after => db.jump.findMany({
@@ -54,7 +55,7 @@ export async function readNextActionSnapshot(db: Prisma.TransactionClient, works
   }))).map(item => item.id)) : null;
   const candidates: NextActionCandidate[] = jumps.map(jump => ({
     id: jump.workflowInstanceId && jump.workflowVisitId ? `${workspaceId}:visit:${jump.workflowInstanceId}:${jump.workflowVisitId}` : `${workspaceId}:jump:${jump.id}`,
-    contactId: jump.contactId, contactName: jump.contact.displayName, kind: "follow-up", title: jump.reason,
+    contactId: jump.contactId, contactName: jump.contact.displayName, company: jump.contact.company, kind: "follow-up", title: jump.reason,
     detail: "Prepared follow-up", action: jump.mix.source === "ONE_TIME" ? "Review message" : "Review", href: `/jumps?jump=${encodeURIComponent(jump.id)}&range=all`,
     dueAt: jump.scheduledAt.toISOString(), updatedAt: jump.updatedAt.toISOString(), jumpId: jump.id, mixId: jump.mixId, inView: !matching || matching.has(jump.id),
     ...(jump.workflowInstanceId ? { workId: jump.workflowInstanceId } : {})
@@ -64,7 +65,7 @@ export async function readNextActionSnapshot(db: Prisma.TransactionClient, works
   {
     const instances = await allPages(after => db.mixWorkflowInstance.findMany({
       where: { workspaceId, status: "ACTIVE", contact: activeContact, ...(after ? { id: { gt: after } } : {}) },
-      select: { id: true, contactId: true, label: true, state: true, definition: true, updatedAt: true, contact: { select: { displayName: true } } },
+      select: { id: true, contactId: true, label: true, state: true, definition: true, updatedAt: true, contact: { select: { displayName: true, company: true } } },
       orderBy: { id: "asc" }, take: PAGE_SIZE
     }));
     for (const instance of instances) {
@@ -74,7 +75,7 @@ export async function readNextActionSnapshot(db: Prisma.TransactionClient, works
         || !Array.isArray(state.transitions) || !Array.isArray(definition.rules)) throw new Error("Unreadable next action source");
       if (state.commitments?.some(item => item.status === "OPEN" && !Number.isFinite(Date.parse(item.dueAt)))) throw new Error("Unreadable commitment date");
       const href = `/journey?${new URLSearchParams({ contactId: instance.contactId, work: instance.id })}`;
-      const base = { contactId: instance.contactId, contactName: instance.contact.displayName, title: instance.label,
+      const base = { contactId: instance.contactId, contactName: instance.contact.displayName, company: instance.contact.company, title: instance.label,
         href, updatedAt: instance.updatedAt.toISOString(), workId: instance.id };
       const reasons = workflowAttentionReasons(definition, state, options.now);
       // The legacy digest groups identical repair text; Next keeps each distinct blocked obligation.
@@ -108,7 +109,7 @@ export async function readNextActionSnapshot(db: Prisma.TransactionClient, works
         OR: page.map(instance => ({ payload: { path: ["instanceId"], equals: instance.id }, failedAt: { gt: instance.updatedAt } })) }, select: { payload: true } });
       for (const failure of failures) {
         const instance = page.find(item => item.id === (failure.payload as { instanceId?: string })?.instanceId);
-        if (instance) other.push({ id: `${workspaceId}:work:${instance.id}:preparation-failed`, contactId: instance.contactId, contactName: instance.contact.displayName,
+        if (instance) other.push({ id: `${workspaceId}:work:${instance.id}:preparation-failed`, contactId: instance.contactId, contactName: instance.contact.displayName, company: instance.contact.company,
           kind: "repair", title: instance.label, detail: "Follow-up preparation needs another try.", action: "Review progress",
           href: `/journey?${new URLSearchParams({ contactId: instance.contactId, work: instance.id })}`, dueAt: null, updatedAt: instance.updatedAt.toISOString(), workId: instance.id });
       }
@@ -118,21 +119,21 @@ export async function readNextActionSnapshot(db: Prisma.TransactionClient, works
         ...instances.map(instance => ({ payload: { path: ["instanceId"], equals: instance.id } }))] } : {}) }, select: { id: true } }));
     const commitments = await allPages(after => db.contactRelationshipState.findMany({
       where: { workspaceId, nextCommitmentAt: { not: null }, contact: activeContact, ...(after ? { id: { gt: after } } : {}) },
-      select: { id: true, contactId: true, nextCommitmentAt: true, updatedAt: true, contact: { select: { displayName: true } } }, orderBy: { id: "asc" }, take: PAGE_SIZE
+      select: { id: true, contactId: true, nextCommitmentAt: true, updatedAt: true, contact: { select: { displayName: true, company: true } } }, orderBy: { id: "asc" }, take: PAGE_SIZE
     }));
     for (const commitment of commitments) other.push({ id: `${workspaceId}:commitment:${commitment.id}:${commitment.nextCommitmentAt!.toISOString()}`,
-      contactId: commitment.contactId, contactName: commitment.contact.displayName, kind: "commitment", title: "Your next commitment", detail: "Check the commitment you saved.",
+      contactId: commitment.contactId, contactName: commitment.contact.displayName, company: commitment.contact.company, kind: "commitment", title: "Your next commitment", detail: "Check the commitment you saved.",
       action: "Review commitment", href: `/contacts/${encodeURIComponent(commitment.contactId)}#dates-and-mixes`, dueAt: commitment.nextCommitmentAt!.toISOString(), updatedAt: commitment.updatedAt.toISOString() });
     const appointments = await allPages(after => db.calendarEntry.findMany({
       where: { workspaceId, kind: "MEETING", canceledAt: null, outcome: null, contact: activeContact,
         OR: [{ endsAt: { gt: options.now } }, { bindings: { some: { heldAt: null, assignment: { isActive: true }, mix: { status: "ACTIVE" } } } }],
         ...(after ? { id: { gt: after } } : {}) },
-      select: { id: true, contactId: true, title: true, startsAt: true, endsAt: true, updatedAt: true, contact: { select: { displayName: true } } }, orderBy: { id: "asc" }, take: PAGE_SIZE
+      select: { id: true, contactId: true, title: true, startsAt: true, endsAt: true, updatedAt: true, contact: { select: { displayName: true, company: true } } }, orderBy: { id: "asc" }, take: PAGE_SIZE
     }));
     for (const appointment of appointments) {
       if (!appointment.contactId || !appointment.contact) continue;
       const needsOutcome = appointment.endsAt <= options.now;
-      other.push({ id: `${workspaceId}:appointment:${appointment.id}`, contactId: appointment.contactId, contactName: appointment.contact.displayName,
+      other.push({ id: `${workspaceId}:appointment:${appointment.id}`, contactId: appointment.contactId, contactName: appointment.contact.displayName, company: appointment.contact.company,
         kind: needsOutcome ? "outcome" : "appointment", title: appointment.title, detail: needsOutcome ? "Record what happened at this appointment." : "Scheduled appointment",
         action: needsOutcome ? "Record outcome" : "View appointment", href: `/calendar?${new URLSearchParams({ edit: appointment.id, date: logicalDateKey(logicalDateInTimezone(appointment.startsAt, options.timeZone)) })}#schedule-event`,
         dueAt: needsOutcome ? null : appointment.startsAt.toISOString(), updatedAt: appointment.updatedAt.toISOString() });
@@ -140,7 +141,7 @@ export async function readNextActionSnapshot(db: Prisma.TransactionClient, works
   }
   if (!contactIds) other.push(...await readIntakeReviewWorkItems(db, workspaceId));
   const query = options.query?.toLocaleLowerCase();
-  candidates.push(...other.map(item => ({ ...item, inView: options.includeOtherActions !== false && (!query || `${item.contactName} ${item.title} ${item.detail}`.toLocaleLowerCase().includes(query))
+  candidates.push(...other.map(item => ({ ...item, inView: options.includeOtherActions !== false && (!query || `${contactLabel(item)} ${item.title} ${item.detail}`.toLocaleLowerCase().includes(query))
     && (!options.overdueOnly || item.dueAt !== null && new Date(item.dueAt) < options.now)
     && (!item.dueAt || ((!options.from || new Date(item.dueAt) >= options.from) && (!options.before || new Date(item.dueAt) < options.before))) })));
   return resolveNextActions(candidates, { ...options, state: preparation.state === "failed" ? "failed" : preparing ? "preparing" : "ready" });
@@ -162,7 +163,7 @@ export function nextActionAttention(projection: NextActionProjection, offset = 0
   const future = upcomingProjection.items.filter(item => item.kind !== "follow-up" && item.timing === "future");
   offset = current.length ? Math.max(0, Math.min(offset, Math.floor((current.length - 1) / 30) * 30)) : 0;
   futureOffset = future.length ? Math.max(0, Math.min(futureOffset, Math.floor((future.length - 1) / 30) * 30)) : 0;
-  const view = (item: typeof projection.items[number]) => ({ id: item.id, contactId: item.contactId, contactName: item.contactName,
+  const view = (item: typeof projection.items[number]) => ({ id: item.id, contactId: item.contactId, contactName: contactLabel(item),
     label: item.title, reason: item.detail, action: item.action, href: item.href, nextAction: item });
   return { items: current.slice(offset, offset + 30).map(view), total: current.length, offset,
     preparing: projection.state === "preparing", future: future.slice(futureOffset, futureOffset + 30).map(item => ({ ...view(item), dueAt: item.dueAt!, timezone: item.dueTimeZone ?? upcomingProjection.timeZone })), futureTotal: future.length, futureOffset };
