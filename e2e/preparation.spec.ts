@@ -52,9 +52,9 @@ test("preparation refresh keeps an unsaved note, keyboard focus and reading posi
   await queued(); await page.reload();
   const notice = page.getByRole("complementary", { name: "Follow-up preparation" });
   await expect(notice).toContainText("Preparing your follow-ups");
-  // The preparation notice replaces the empty Next section until the first follow-up is ready.
+  // The notice says it once: the next follow-up line waits until there is something to show.
   await expect(page.getByRole("region", { name: "Next follow-up" })).toHaveCount(0);
-  await expect(page.getByText("Nothing scheduled", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Nothing scheduled")).toHaveCount(0);
   // The note composer stays folded away until the profile's Note action opens it.
   await page.getByRole("navigation", { name: "Contact Preparation sample" }).getByRole("link", { name: "Note", exact: true }).click();
   const note = page.getByRole("textbox", { name: "Add a note", exact: true });

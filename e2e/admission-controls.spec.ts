@@ -2,6 +2,7 @@ import { applyRenderedTheme } from "./theme-fixture";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { expect, test, type Page } from "@playwright/test";
+import { openSection } from "./open-section";
 import AxeBuilder from "@axe-core/playwright";
 import { prisma } from "../src/lib/prisma";
 import { openTestAdmission } from "../tests/helpers/admission-fixture";
@@ -57,6 +58,9 @@ test("administrator saves limits and manual batches respect them, with accessibl
   }
   await page.getByLabel("Total account and reservation limit").fill(String(baseline.committed + 2));
   await page.getByLabel("Outstanding invitation limit").fill(String(baseline.outstanding + 1));
+  // Enter in a limit field opens the folded section and points to the missing reason.
+  await page.getByLabel("Outstanding invitation limit").press("Enter");
+  await expect(page.getByLabel("Reason for admission change")).toBeFocused();
   await page.getByLabel("Reason for admission change").fill("Start with one pending customer invitation");
   await page.getByLabel("Your administrator password").fill(password);
   await save(page);
@@ -130,6 +134,7 @@ test("emergency pause preserves a recipient link and stale or removed staff auth
   await page.goto("/admin/admission");
   const revision = (await prisma.admissionPolicy.findUniqueOrThrow({ where: { id: "default" } })).revision;
   await prisma.admissionPolicy.update({ where: { id: "default" }, data: { revision: { increment: 1 } } });
+  await openSection(page, "Confirm changes");
   await page.getByLabel("Reason for admission change").fill("Stale browser form should not overwrite");
   await page.getByLabel("Your administrator password").fill(password);
   await page.getByRole("button", { name: "Save admission controls" }).click();
@@ -138,6 +143,7 @@ test("emergency pause preserves a recipient link and stale or removed staff auth
   await page.getByText("Emergency account-creation control", { exact: true }).click();
   await page.getByLabel("Emergency: pause account creation from invitations").check();
   await page.getByLabel("Pause new waitlist requests").check();
+  await openSection(page, "Confirm changes");
   await page.getByLabel("Reason for admission change").fill("Emergency admission rehearsal with existing links");
   await page.getByLabel("Your administrator password").fill(password);
   await page.getByLabel("I reviewed the current saved settings").check();
@@ -155,6 +161,7 @@ test("emergency pause preserves a recipient link and stale or removed staff auth
     await expect(publicPage.getByRole("status")).toContainText("New waitlist requests are paused");
     await expect(publicPage.getByRole("button", { name: "Join the waitlist" })).toHaveCount(0);
     await page.getByLabel("Emergency: pause account creation from invitations").uncheck();
+    await openSection(page, "Confirm changes");
     await page.getByLabel("Reason for admission change").fill("Resume signup with the preserved invitation");
     await page.getByLabel("Your administrator password").fill(password);
     await save(page);
@@ -163,6 +170,7 @@ test("emergency pause preserves a recipient link and stale or removed staff auth
   } finally { await recipientContext.close(); }
   await prisma.staffMembership.update({ where: { userId: fixture.user.id }, data: { denies: ["settings.manage"] } });
   const prior = await prisma.admissionPolicy.findUniqueOrThrow({ where: { id: "default" } });
+  await openSection(page, "Confirm changes");
   await page.getByLabel("Reason for admission change").fill("Revoked authority should not save this form");
   await page.getByLabel("Your administrator password").fill(password);
   await page.getByRole("button", { name: "Save admission controls" }).click();

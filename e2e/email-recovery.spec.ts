@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openSection } from "./open-section";
 import AxeBuilder from "@axe-core/playwright";
 import { prisma } from "../src/lib/prisma";
 import { createEmailReviewFixture } from "../tests/helpers/email-review-fixture";
@@ -29,6 +30,7 @@ async function reviewForm(page: import("@playwright/test").Page) {
   await page.getByRole("textbox", { name: "Reason for clearance", exact: true }).fill("The recipient requested email again after the delivery problem was resolved.");
   await page.getByRole("textbox", { name: /^Provider review reference/ }).fill("Provider review OP-100");
   await page.getByRole("textbox", { name: /^Recipient request reference/ }).fill("Support case OP-101");
+  await openSection(page, "Verify consent and clear blocks");
   await page.getByRole("checkbox", { name: /I reviewed the cause/ }).check();
   await page.getByRole("checkbox", { name: /The recipient explicitly requested/ }).check();
   await page.getByLabel("Current administrator password", { exact: true }).fill(f.password);

@@ -2,6 +2,7 @@ import { applyRenderedTheme } from "./theme-fixture";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { expect, test, type Page } from "@playwright/test";
+import { openSection } from "./open-section";
 import AxeBuilder from "@axe-core/playwright";
 import { prisma } from "../src/lib/prisma";
 
@@ -25,6 +26,7 @@ async function createDraft(page: Page, title: string) {
   await page.goto("/admin/templates/new");
   await page.getByLabel("Title", { exact: true }).fill(title);
   await page.getByLabel("Description", { exact: true }).fill("A thoughtful check-in after meeting someone new.");
+  await openSection(page, "Beat 1:");
   await page.getByLabel("Message", { exact: true }).fill("Hi {{First Name}}, how did your event go?");
   await page.getByLabel("Reason for draft change").fill("Prepare the first reviewed relationship Mix");
   await page.getByRole("button", { name: "Save draft for review" }).click();
@@ -85,6 +87,7 @@ test("staff drafts, previews, publishes and rolls back while customers retain re
     await expect(customerPage.locator('input[name="expectedVersion"]')).toHaveValue("1");
     await openDraft(page);
     await page.getByLabel("Title", { exact: true }).fill("Library browser second edition");
+    await openSection(page, "Beat 1:");
     await page.getByRole("textbox", { name: "Message", exact: true }).fill("Second edition prepared message.");
     await page.getByLabel("Reason for draft change").fill("Improve the second edition message");
     await page.getByRole("button", { name: "Save draft for review" }).click();
@@ -141,6 +144,7 @@ test("editors can save drafts while stale forms and removed publication rights a
   await expect(page.getByRole("button", { name: "Publish version 1", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Save draft for review" })).toBeVisible();
   const firstBeat = page.locator(".admin-beat-editor").nth(0);
+  await openSection(page, "Beat 1:");
   await firstBeat.getByRole("textbox", { name: "Message", exact: true }).fill("Keep these first-beat edits through reordering.");
   await page.getByRole("button", { name: "Add Beat", exact: true }).click();
   const secondBeat = page.locator(".admin-beat-editor").nth(1);

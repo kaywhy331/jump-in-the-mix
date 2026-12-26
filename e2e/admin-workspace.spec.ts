@@ -142,8 +142,8 @@ test("desktop primary controls fit above the fold and editor focus stays visible
     await expect(page.getByText(ADMIN_LOADING_TITLE, { exact: true })).toBeHidden();
     await expect(page.locator("h1")).toBeVisible();
     const controls = path === "/admin/reports" ? page.locator(".admin-report-domain dl")
-      : path === "/admin/settings" ? page.getByRole("button", { name: "Save options", exact: true })
-      : path === "/admin/admission" ? page.getByRole("button", { name: "Save admission controls", exact: true })
+      : path === "/admin/settings" ? page.locator('details[name="library-setting"] > summary').first()
+      : path === "/admin/admission" ? page.getByText("Confirm changes", { exact: true })
       : page.locator("meter");
     expect(await controls.count(), path).toBeGreaterThan(0);
     for (const control of await controls.all()) {
@@ -153,11 +153,19 @@ test("desktop primary controls fit above the fold and editor focus stays visible
       expect(box!.y, path).toBeGreaterThanOrEqual(0);
       expect(box!.y + box!.height, `${path}: primary content below fold`).toBeLessThanOrEqual(768);
     }
+    if (path === "/admin/settings" || path === "/admin/admission") {
+      await controls.first().click();
+      const save = page.getByRole("button", { name: path === "/admin/settings" ? "Save options" : "Save admission controls", exact: true });
+      await expect(save).toBeVisible();
+      await expect(save, path).toBeInViewport({ ratio: 1 });
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(1366);
   }
   await page.goto("/admin/templates/new");
   await page.waitForLoadState("networkidle");
+  await page.locator(".admin-beat-editor > summary").first().click();
   await page.locator('textarea[name="stepBody"]').focus();
+  await expect(page.locator('textarea[name="stepBody"]')).toBeFocused();
   for (let step = 0; step < 6; step++) {
     await page.keyboard.press("Tab");
     await expect.poll(() => page.evaluate(() => {

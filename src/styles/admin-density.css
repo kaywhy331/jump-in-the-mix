@@ -189,10 +189,10 @@
 .staff-shell .admin-report-toolbar > nav { min-height: 36px; align-items: center; }
 .staff-shell .admin-report-export { margin: 0; padding: 0 10px; border-radius: 6px; }
 .staff-shell .admin-report-export[open] { flex-basis: 100%; padding: 10px; }
-.staff-shell .admin-report-highlights { margin-block: 12px; padding-block: 4px; }
+.staff-shell .admin-report-highlights { margin-block: 4px; padding-block: 0; }
 .staff-shell .admin-report-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(260px,.5fr); gap: 16px; align-items: start; margin-bottom: 12px; }
 .staff-shell .admin-report-grid .card { margin: 0; }
-.staff-shell .admin-report-domain { display: grid; gap: 12px; min-width: 0; }
+.staff-shell .admin-report-domain { display: grid; gap: 8px; min-width: 0; }
 .staff-shell .admin-report-trend { min-width: 0; }
 .staff-shell .admin-report-note { margin-bottom: 8px; }
 @media(max-width:1000px) { .staff-shell .admin-report-grid { grid-template-columns: minmax(0,1fr); } }
@@ -309,8 +309,24 @@
   & :is(small, .muted-copy, .admin-setting-card summary) { font-size: var(--type-meta); }
   & .admin-setting-card > summary { min-height: 44px; gap: var(--space-2); cursor: pointer; }
   & .admin-setting-card[open] > summary { margin-bottom: var(--space-3); }
-  & .admin-setting-card .admin-options-list { max-height: 15rem; overflow-y: auto; }
+  & .admin-setting-card .admin-options-list { max-height: clamp(10rem, 25svh, 15rem); overflow-y: auto; }
   & .admin-option-row .button { min-width: 44px; }
+}
+/* Keep the consequence and save action together on laptop screens. */
+@media (min-width: 1200px) {
+  .staff-shell .admin-admission-form {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2);
+    & > * { grid-column: 1 / -1; }
+    & > .admin-release-confirmation:not([open]):has(+ .notice details:not([open])),
+    & > .admin-release-confirmation:not([open]) + .notice:has(details:not([open])) {
+      grid-column: span 1; align-content: center;
+    }
+    & > details > .form-stack {
+      display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2);
+      & > .form-grid, & > label { grid-column: 1 / -1; }
+      & > p { margin: 0; font-size: var(--type-meta); }
+    }
+  }
 }
 @media (pointer: coarse), (max-width: 900px) {
   .staff-shell :is(input:not([type=checkbox],[type=radio]), select, textarea) { min-height: 44px; font-size: var(--type-body); }
