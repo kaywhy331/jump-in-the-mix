@@ -38,7 +38,7 @@ export function NewContactsPlacementForm({ placement: savedPlacement, chosen, mi
     {!viewOnly && <FormGuard guardOtherForms />}
     {error && <p ref={errorRef} id="newContactSaveError" tabIndex={-1} role="alert" className="notice error">{error}{error !== UNCONFIRMED_SAVE && " Your choices are kept."}</p>}
     <fieldset className="form-stack" disabled={viewOnly || pending}><legend>Where new contacts go</legend>
-      {option("NONE", "Save without a default Mix", "No Mix starts from this setting. Contact stage and Everyone rules still apply.")}
+      {option("NONE", "Let other rules decide", "Your contact stage and Everyone rules still apply.")}
       {option("MIX", "Add them to a Mix automatically", "Start the chosen Mix on the day the person is added. You still review and send every message.")}
       {placement === "MIX" && <div className="field new-contacts-mix">
         <label htmlFor="newContactMixId">Mix for new contacts</label>
@@ -48,6 +48,6 @@ export function NewContactsPlacementForm({ placement: savedPlacement, chosen, mi
       </div>}
       {option("ASK", "Choose when adding", "Add a contact and Quick Add offer a choice. Phone and connected contacts wait on Today’s No Mix line unless another rule starts a Mix.")}
     </fieldset>
-    <SaveBar cancelHref="/settings" disabled={viewOnly || pending} />
+    <SaveBar saveLabel="Save contact defaults" cancelHref="/settings" disabled={viewOnly || pending} />
   </form>;
 }

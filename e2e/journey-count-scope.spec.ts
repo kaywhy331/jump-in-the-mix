@@ -35,7 +35,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => { if (workspaceId) await prisma.workspace.delete({ where: { id: workspaceId } }); if (userId) await prisma.user.delete({ where: { id: userId } }); });
 test.beforeEach(async ({ page, context }) => {
   await context.addCookies([{ name: "jitm_session", value: token, url: process.env.APP_URL!, httpOnly: true, sameSite: "Strict" }]);
-  await page.goto("/journey", { waitUntil: "networkidle" });
+  await page.goto("/journey?tools=progress", { waitUntil: "networkidle" });
 });
 async function people(page: Page) {
   const panes = page.getByRole("navigation", { name: "Journey workspace panels", exact: true });
@@ -70,7 +70,7 @@ test("separate work and people totals stay truthful through map and roster filte
   await roster(page).getByRole("button", { name: "Search", exact: true }).click();
   await expect(roster(page)).toContainText("People list: All Mixes · Waiting · Estimate requested · Name contains “Alex”");
   await expect(roster(page).locator("article")).toHaveCount(1);
-  await page.goto(`/journey?mix=${mixId}`, { waitUntil: "networkidle" });
+  await page.goto(`/journey?tools=progress&mix=${mixId}`, { waitUntil: "networkidle" });
   await people(page);
   await expect(roster(page)).toContainText("People list: Estimate follow-through · All statuses");
   await map(page);

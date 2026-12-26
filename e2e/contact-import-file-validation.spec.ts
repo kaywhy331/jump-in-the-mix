@@ -59,11 +59,30 @@ async function openWizard(page: Page, options: { queueFails?: boolean } = {}) {
   return requests;
 }
 
+test("check ambiguous dates before matching, then show interpreted and skipped dates", async ({ page }) => {
+  const requests = await openWizard(page);
+  const csv = "Name,Email,Visit Date\nAvery,avery@example.test,03/04/26\nCasey,casey@example.test,2026-12-233";
+  await page.locator('input[type="file"]').setInputFiles({ name: "visits.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await expect(page.getByRole("heading", { name: /Check dates in/ })).toBeVisible();
+  expect(requests).toHaveLength(0);
+  await page.getByRole("radio", { name: /April 3 · Day first/ }).check();
+  await page.getByRole("button", { name: "Review contacts" }).click();
+  await expect(page.getByText(/1 date could not be read/)).toBeVisible();
+  await page.getByText(/Preview mapped contacts/).click();
+  await expect(page.getByText(/03\/04\/26 → 2026-04-03/)).toBeVisible();
+  expect(requests).toHaveLength(1);
+  await page.getByRole("button", { name: "Change date order" }).click();
+  await page.getByRole("radio", { name: /March 4 · Month first/ }).check();
+  await page.getByRole("button", { name: "Review contacts" }).click();
+  await page.getByText(/Preview mapped contacts/).click();
+  await expect(page.getByText(/03\/04\/26 → 2026-03-04/)).toBeVisible();
+});
+
 async function expectRejected(page: Page) {
   await expect(page.getByRole("alert")).toHaveText(message);
   await expect(page.getByRole("heading", { name: "Choose a Contact file" })).toBeVisible();
   await expect(page.getByText("Review or adjust field mapping")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Review issues" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Review import" })).toHaveCount(0);
   await expect(page.locator('input[type="file"]')).toBeEnabled();
 }
 
@@ -82,7 +101,7 @@ test("picker rejects PNG and binary files before reading or mapping, then recove
   expect(await page.evaluate(() => (window as Window & { fileReads?: number }).fileReads)).toBe(0);
   expect(requests).toEqual([]);
   await input.setInputFiles({ name: "contacts.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
-  await expect(page.getByRole("heading", { name: "Review issues" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Review import" })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
   expect(requests).toHaveLength(1);
   expect(requests[0].records?.[0].displayName).toBe("Synthetic Example");
@@ -95,7 +114,7 @@ test("binary contents with a CSV extension never reach mapping or matching", asy
   expect(requests).toEqual([]);
   // The corrected export can keep the same filename after a rejection.
   await page.locator('input[type="file"]').setInputFiles({ name: "disguised.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
-  await expect(page.getByRole("heading", { name: "Review issues" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Review import" })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
   expect(requests).toHaveLength(1);
 });
@@ -115,7 +134,7 @@ test("dropping an unsupported file rejects it before reading and allows retry", 
     transfer.items.add(new File([contents], "synthetic.vcf", { type: "text/vcard" }));
     element.dispatchEvent(new DragEvent("drop", { dataTransfer: transfer, bubbles: true }));
   }, vcard);
-  await expect(page.getByRole("heading", { name: "Review issues" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Review import" })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
@@ -129,7 +148,7 @@ for (const [name, mimeType, contents] of [
   test(`${name} with MIME ${mimeType || "missing"} reaches preview`, async ({ page }) => {
     const requests = await openWizard(page);
     await page.locator('input[type="file"]').setInputFiles({ name, mimeType, buffer: Buffer.from(contents) });
-    await expect(page.getByRole("heading", { name: "Review issues" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Review import" })).toBeVisible();
     await page.getByText("Review or adjust field mapping").click();
     await expect(page.locator(".import-mapping-list")).toContainText("Synthetic Example");
     expect(requests).toHaveLength(1);
@@ -180,7 +199,7 @@ const nameOnly = { name: "contacts.csv", mimeType: "text/csv", buffer: Buffer.fr
 test("each import step moves focus to its heading and the next Tab continues from it", async ({ page }) => {
   const requests = await openWizard(page);
   await chooseByKeyboard(page, nameOnly);
-  await expect(page.getByRole("heading", { name: "Review issues" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Review import" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Choose another file" })).toBeFocused();
   await page.keyboard.press("Tab");
@@ -213,7 +232,7 @@ test("Choose another file and Back return focus to the first heading", async ({ 
   await openWizard(page);
   for (const label of ["Choose another file", "Back"]) {
     await chooseByKeyboard(page, nameOnly);
-    await expect(page.getByRole("heading", { name: "Review issues" })).toBeFocused();
+    await expect(page.getByRole("heading", { name: "Review import" })).toBeFocused();
     await tabTo(page, new RegExp(`^${label}$`));
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { name: "Choose a Contact file" })).toBeFocused();
@@ -236,7 +255,7 @@ test("a rejected file moves focus to the error, and the corrected file moves it 
   await expect(page.getByRole("alert")).toBeFocused();
   await expect(page.getByRole("alert")).toHaveText(message);
   await chooseByKeyboard(page, nameOnly);
-  await expect(page.getByRole("heading", { name: "Review issues" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Review import" })).toBeFocused();
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
@@ -253,7 +272,7 @@ test("a repeated rejection moves focus back to the error", async ({ page }) => {
 test("an import that cannot start moves focus to its error and keeps the review", async ({ page }) => {
   await openWizard(page, { queueFails: true });
   await chooseByKeyboard(page, nameOnly);
-  await expect(page.getByRole("heading", { name: "Review issues" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Review import" })).toBeFocused();
   await tabTo(page, /^Import 1 person$/);
   await page.keyboard.press("Enter");
   // The name-only file asks first (the Cancel button has focus); the keyboard confirms it.
@@ -262,7 +281,7 @@ test("an import that cannot start moves focus to its error and keeps the review"
   await page.keyboard.press("Enter");
   await expect(page.getByRole("alert")).toBeFocused();
   await expect(page.getByRole("alert")).toHaveText(startFailure);
-  await expect(page.getByRole("heading", { name: "Review issues" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Review import" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Import 1 person" })).toBeEnabled();
 });
 
@@ -299,7 +318,7 @@ for (const theme of ["light", "dark"] as const) {
       await openWizard(page);
       await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
       await page.locator('input[type="file"]').setInputFiles(wide);
-      await expect(page.getByRole("heading", { name: "Review issues" })).toBeFocused();
+      await expect(page.getByRole("heading", { name: "Review import" })).toBeFocused();
       await page.emulateMedia({ reducedMotion: motion });
       const button = page.getByRole("button", { name: "Check field mapping" });
       const details = page.locator("details").first();

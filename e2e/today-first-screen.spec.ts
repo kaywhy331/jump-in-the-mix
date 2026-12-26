@@ -74,8 +74,10 @@ test("at 375x667 the first follow-up card starts on the first screen, with nothi
   expect(facts.cardTop).toBeGreaterThanOrEqual(0);
   expect(facts.cardTop).toBeLessThan(facts.viewport);
   expect(facts).toMatchObject({ nextRepeatsACard: false, emptyNeedsReview: false, sideways: false });
-  // S4's headline and category line stay first (JITM-05 §4).
+  // Keep one visible summary. The count breakdown stays available from progress.
   await expect(page.locator(".today-page-header p").first()).toHaveText(/(follow-up|action)s? needs? your attention/);
+  await expect(page.locator(".today-work-categories")).toBeHidden();
+  await page.locator(".today-progress summary").press("Enter");
   await expect(page.locator(".today-work-categories")).toBeVisible();
   // A bare "Review" means one thing on Today: open a follow-up's review. Other actions say what they do (JITM-10 §2.14).
   const bare = page.locator("a:visible, button:visible").filter({ hasText: /^\s*Review\s*$/ });

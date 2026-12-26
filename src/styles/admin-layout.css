@@ -22,8 +22,8 @@
 /* Overview uses a few aggregate signals; detailed diagnostics stay in their areas. */
 .admin-overview-page, .admin-library-page { display: grid; gap: 22px; align-content: start; }
 .admin-overview-page > .page-header, .admin-library-page > .page-header { margin: 0; }
-.page-header .admin-eyebrow { margin-bottom: 8px; color: var(--brand-dark); font-size: .78rem; font-weight: 700; }
-.admin-updated { max-width: 190px; color: var(--muted); font-size: .78rem; line-height: 1.5; text-align: right; }
+.page-header .admin-eyebrow { margin-bottom: 8px; color: var(--brand-dark); font-size: var(--type-meta); font-weight: 700; }
+.admin-updated { max-width: 190px; color: var(--muted); font-size: var(--type-meta); line-height: 1.5; text-align: right; }
 .admin-pulse { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); }
 .admin-pulse-item { display: grid; gap: 8px; padding: 22px; }
 .admin-pulse-item + .admin-pulse-item { border-left: 1px solid var(--line); }
@@ -35,7 +35,7 @@
 .admin-panel-heading { display: flex; align-items: start; justify-content: space-between; gap: 12px; padding: 20px; }
 .admin-panel-heading h2 { margin: 0; font-size: 1.05rem; }
 .admin-panel-heading p { margin: 6px 0 0; color: var(--muted); font-size: .84rem; }
-.admin-count { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; min-width: 28px; padding: 4px 8px; border-radius: 8px; color: var(--muted); background: var(--surface-soft); font-size: .78rem; font-weight: 700; }
+.admin-count { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; min-width: 28px; padding: 4px 8px; border-radius: 8px; color: var(--muted); background: var(--surface-soft); font-size: var(--type-meta); font-weight: 700; }
 .admin-action-list { list-style: none; padding: 0; margin: 0; }
 .admin-action-list > li { border-top: 1px solid var(--line); }
 .admin-action-list a { display: flex; gap: 12px; align-items: center; padding: 16px 20px; }
@@ -45,7 +45,7 @@
 .admin-action-copy { flex: 1; min-width: 0; display: grid; gap: 4px; }
 .admin-action-copy > strong { font-size: .9rem; line-height: 1.4; }
 .admin-action-list svg, .admin-work-link > svg, .admin-menu-toggle svg { width: 20px; height: 20px; }
-.admin-panel-footnote { padding: 0 20px 16px; margin: 12px 0 0; color: var(--muted); font-size: .78rem; }
+.admin-panel-footnote { padding: 0 20px 16px; margin: 12px 0 0; color: var(--muted); font-size: var(--type-meta); }
 .admin-calm-state { padding: 26px 20px; text-align: center; }
 .admin-calm-state > svg { width: 28px; height: 28px; color: var(--brand-dark); }
 .admin-calm-state h3, .admin-calm-state h2 { margin: 12px 0 6px; font-size: 1rem; }
@@ -62,23 +62,23 @@
 .admin-content-tabs a { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; padding: 8px 12px; border-radius: 10px; color: var(--muted); font-size: .86rem; font-weight: 700; }
 @media (hover: hover) and (pointer: fine) { .admin-content-tabs a:hover { background: var(--raised); } }
 .admin-content-tabs a[aria-current="page"] { background: var(--brand-soft); color: var(--brand-dark); }
-.admin-content-tabs a > span { font-size: .75rem; }
+.admin-content-tabs a > span { font-size: var(--type-meta); }
 .admin-library-search { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .admin-library-search input[type="search"] { flex: 1 1 260px; width: auto; min-width: 0; }
 .admin-library-search select { width: auto; max-width: 100%; }
 .admin-library-search > a { min-height: 44px; display: flex; align-items: center; font-size: .86rem; }
 .admin-library-results { overflow: hidden; }
 .admin-library-column-head, .admin-library-row { display: grid; grid-template-columns: minmax(0, 1fr) 112px 60px 76px; align-items: center; gap: 18px; padding: 16px 20px; }
-.admin-library-column-head { color: var(--muted); background: var(--surface-soft); font-size: .75rem; font-weight: 700; }
+.admin-library-column-head { color: var(--muted); background: var(--surface-soft); font-size: var(--type-meta); font-weight: 700; }
 .admin-library-row { border-top: 1px solid var(--line); }
 @media (hover: hover) and (pointer: fine) { .admin-library-row:hover { background: var(--surface-soft); } }
 .admin-library-row h2 { font-size: .95rem; margin: 0; line-height: 1.45; }
 .admin-library-title { min-width: 0; }
 .admin-library-title p { margin: 5px 0; color: var(--muted); font-size: .83rem; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.admin-library-title small { color: var(--muted); font-size: .75rem; }
+.admin-library-title small { color: var(--muted); font-size: var(--type-meta); }
 .admin-library-visibility { display: grid; gap: 5px; justify-items: start; }
-.admin-library-visibility small { color: var(--muted); font-size: .75rem; }
-.admin-content-status { padding: 4px 8px; border-radius: 7px; background: var(--surface-muted); font-size: .75rem; font-weight: 700; }
+.admin-library-visibility small { color: var(--muted); font-size: var(--type-meta); }
+.admin-content-status { padding: 4px 8px; border-radius: 7px; background: var(--surface-muted); font-size: var(--type-meta); font-weight: 700; }
 .admin-content-status.published { background: var(--status-success-bg); color: var(--status-success-ink); }
 .admin-library-copies { color: var(--muted); font-size: .83rem; }
 .admin-mobile-copy-label { display: none; }
@@ -115,9 +115,9 @@
   .admin-overview-page > .page-header, .admin-library-page > .page-header { padding: 0; border: 0; background: transparent; }
   .admin-updated { max-width: none; text-align: left; }
   .admin-pulse-item { padding: 16px 12px; }
-  .admin-pulse-item > span { font-size: .78rem; }
+  .admin-pulse-item > span { font-size: var(--type-meta); }
   .admin-pulse-item > strong { font-size: 1.65rem; }
-  .admin-pulse-item > small { font-size: .75rem; }
+  .admin-pulse-item > small { font-size: var(--type-meta); }
   .admin-library-column-head { display: none; }
   .admin-library-row { grid-template-columns: minmax(0, 1fr) auto auto; padding: 16px; }
   .admin-library-row:first-of-type { border-top: 0; }

@@ -25,7 +25,7 @@ let workspaceId: string, userId: string;
 const token = randomUUID();
 test.beforeAll(async () => {
   userId = (await prisma.user.create({ data: { email: `card-list-alignment-${randomUUID()}@example.invalid`, name: "Alignment owner", emailVerifiedAt: new Date() } })).id;
-  // A finished setup, so /onboarding shows the "Setup is complete" card.
+  // A finished setup, so /onboarding shows the "Your follow-ups are in Today" card.
   workspaceId = (await prisma.workspace.create({ data: { ownerId: userId, name: "Alignment", slug: randomUUID(), members: { create: { userId, role: "OWNER" } }, profile: { create: { onboardingDone: true, onboardingStep: 5 } } } })).id;
   await prisma.userPreference.create({ data: { userId, timezone: "UTC" } });
   await prisma.session.create({ data: { userId, tokenHash: createHash("sha256").update(token).digest("hex"), expiresAt: new Date(Date.now() + 3_600_000) } });
@@ -191,7 +191,7 @@ test("actions in the 404, onboarding and account-gate cards line up with the tex
 
   await signIn(page);
   await page.goto("/onboarding");
-  await expect(page.getByRole("heading", { level: 1, name: "Setup is complete" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Your follow-ups are in Today" })).toBeVisible();
   await review(page, testInfo, "onboarding-complete", label => expectActionsAligned(page, ".onboarding-card", label));
   await atEveryWidth(page, "onboarding-complete", label => expectActionsAligned(page, ".onboarding-card", label));
 

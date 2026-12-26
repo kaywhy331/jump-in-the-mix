@@ -185,7 +185,7 @@ export function ProductDemo({ scenarioId, heading = "Try a 3-step Mix", workspac
         const draft = practice.drafts[index];
         const nativeUrl = ready && draft.message.trim() && (beat.channel !== "email" || draft.subject.trim()) ? demoActionUrl(beat.channel, draft.subject, draft.message, apple, contact) : null;
         const canPreview = reply && beat.channel === "text";
-        const handoffStyle = canPreview ? "button" : "button primary";
+        const handoffStyle = canPreview || (scenarioId && !practices[key]) ? "button" : "button primary";
         const scan = desktop && beat.channel !== "email";
         const hint = scan ? "Scan with your phone" : beat.channel === "phone" ? "Notes stay here" : "Opens in your app";
         const destination = beat.channel === "email" ? contact.email : contact.phone;
@@ -209,7 +209,7 @@ export function ProductDemo({ scenarioId, heading = "Try a 3-step Mix", workspac
                 ? <a className={handoffStyle} href={nativeUrl} data-demo-native={beat.channel} onClick={handOff}><AppIcon name={beat.icon} />{beat.action}</a>
                 : <button className={handoffStyle} type="button" disabled><AppIcon name={beat.icon} />{beat.action}</button>}
               {beat.channel !== "phone" && ready && draft.message.trim() && <CopyExample key={`${key}:${draft.message}`} message={draft.message} />}
-              {canPreview && <button type="button" className="button primary" disabled={!nativeUrl} onClick={() => go("reply")}>Preview reply <AppIcon name="chevronRight" /></button>}
+              {canPreview && <button type="button" className={scenarioId && !practices[key] ? "button" : "button primary"} disabled={!nativeUrl} onClick={() => go("reply")}>Preview reply <AppIcon name="chevronRight" /></button>}
             </div>
             <p className="mix-preview-hint">{hint} <span>{destination}</span></p>
           </>}

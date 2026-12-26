@@ -43,7 +43,7 @@ test.beforeAll(async () => {
 });
 test.beforeEach(async ({ page, context }) => {
   await context.addCookies([{ name: "jitm_session", value: token, url: process.env.APP_URL!, httpOnly: true, sameSite: "Strict" }]);
-  await page.setViewportSize({ width: 1440, height: 1050 }); await page.goto("/journey", { waitUntil: "networkidle" });
+  await page.setViewportSize({ width: 1440, height: 1050 }); await page.goto("/journey?tools=progress", { waitUntil: "networkidle" });
 });
 test.afterAll(async () => { if (workspaceId) await prisma.workspace.delete({ where: { id: workspaceId } }); if (userId) await prisma.user.delete({ where: { id: userId } }); });
 const roster = (page: import("@playwright/test").Page) => page.getByRole("region", { name: "Journey people", exact: true });
@@ -154,7 +154,7 @@ test("Journey pane boundaries match Contacts and Mixes, and narrow panes keep se
     const contacts = await page.locator(".contacts-directory").boundingBox();
     await page.goto("/mixes", { waitUntil: "networkidle" });
     const mixesPane = await page.getByRole("complementary", { name: "Mix library", exact: true }).boundingBox();
-    await page.goto("/journey", { waitUntil: "networkidle" });
+    await page.goto("/journey?tools=progress", { waitUntil: "networkidle" });
     const directory = await page.getByRole("complementary", { name: "Journey directory", exact: true }).boundingBox();
     const map = await page.getByRole("region", { name: "Mix and Beat journey", exact: true }).boundingBox();
     const details = await page.getByRole("complementary", { name: "Journey details", exact: true }).boundingBox();

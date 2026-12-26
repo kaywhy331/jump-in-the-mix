@@ -8,7 +8,7 @@ import { FormSubmitButton } from "@/components/FormSubmitButton";
  * The footer of an existing form; saving and validation stay with that form. On phones Save alone stays above the
  * navigation, at full width in thumb reach, and Cancel waits as a text link at the end of the form (JITM-08 §2.23).
  */
-export function SaveBar({ cancelHref, saveLabel = "Save", label = "Save", pendingLabel = "Saving…", disabled = false, describedBy }: {
+export function SaveBar({ cancelHref, saveLabel = "Save", label = saveLabel, pendingLabel = "Saving…", disabled = false, describedBy }: {
   cancelHref: string; saveLabel?: string; label?: string; pendingLabel?: string; disabled?: boolean; describedBy?: string;
 }) {
   const bar = useRef<HTMLDivElement>(null);

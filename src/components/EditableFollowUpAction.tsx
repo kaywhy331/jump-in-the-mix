@@ -468,7 +468,7 @@ export function EditableFollowUpAction({
                 ? <p className="muted-copy" data-follow-up-held="saving">Saving your edit… it holds automatic sending once saved.</p>
                 : automaticLine)}
       </div>}
-      <FollowUpActions hint={<>{url ? `To ${channel === "EMAIL" ? email : phone}. ` : ""}Open your app to send, then record what happened.</>}
+      <FollowUpActions hint={url ? (family === "CALL" ? phone : `To ${channel === "EMAIL" ? email : phone} · Send from your app.`) : "Add contact details to continue."}
         prompt={family !== "CALL" && copiedContent === copyContent && <p className="review-copy-question" role="status">Did you send the message to {contactName}?</p>}>
         {url ? <JumpActionLink
           jumpId={jumpId}

@@ -228,7 +228,7 @@ test("each preferences screen warns before its draft is left, and its save touch
   await page.locator('.page-back-link').click();
   await page.getByRole('link', { name: /^Working hours and scheduling/ }).click();
   await page.locator('input[name="defaultFollowUpTime"]').fill('11:25');
-  await page.getByRole('button', { name: 'Save scheduling defaults', exact: true }).click();
+  await page.getByRole('button', { name: 'Save schedule', exact: true }).click();
   await expect(page).toHaveURL(/schedulingSaved=1/);
   await expect.poll(() => page.evaluate(() => { const event = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; })).toBe(false);
   await page.getByRole('link', { name: /^Profile/ }).click();

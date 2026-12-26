@@ -223,7 +223,7 @@ test("saved rules name the entry Mix and controls explain stage consequences", a
 test("new-contact modes save with a required picker only for MIX and preserve toggled choices", async ({ page }) => {
   const mix = await newContactSettings(page);
   const picker = page.getByLabel("Mix for new contacts", { exact: true });
-  const saveButton = page.getByRole("button", { name: "Save", exact: true });
+  const saveButton = page.getByRole("button", { name: "Save contact defaults", exact: true });
   await expect(picker).toHaveCount(0);
   await page.getByRole("radio", { name: /^Add them to a Mix automatically/ }).check();
   await expect(picker).toHaveAttribute("required", "");
@@ -232,7 +232,7 @@ test("new-contact modes save with a required picker only for MIX and preserve to
   expect(await picker.evaluate((element: HTMLSelectElement) => element.validity.valueMissing)).toBe(true);
   expect((await prisma.workspacePreference.findUniqueOrThrow({ where: { workspaceId } })).newContactPlacement).toBe("NONE");
   await picker.selectOption(mix.id);
-  for (const label of [/^Choose when adding/, /^Save without a default Mix/]) {
+  for (const label of [/^Choose when adding/, /^Let other rules decide/]) {
     await page.getByRole("radio", { name: label }).check();
     await expect(picker).toHaveCount(0);
     await page.getByRole("radio", { name: /^Add them to a Mix automatically/ }).check();
@@ -261,7 +261,7 @@ test("a refused new-contact Mix save keeps the chosen mode and unavailable Mix",
     const picker = page.getByLabel("Mix for new contacts", { exact: true });
     await picker.selectOption(mix.id);
     await prisma.mix.update({ where: { id: mix.id }, data: { status: "PAUSED" } });
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByRole("button", { name: "Save contact defaults", exact: true }).click();
     const error = page.locator("form").getByRole("alert");
     await expect(error).toContainText("Choose a Mix that is on");
     await expect(error).toBeFocused();
@@ -269,7 +269,7 @@ test("a refused new-contact Mix save keeps the chosen mode and unavailable Mix",
     await expect(picker).toHaveValue(mix.id);
     await expect(picker.locator("option:checked")).toHaveText("Discovery follow-up (not available)");
     await picker.selectOption(replacement.id);
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByRole("button", { name: "Save contact defaults", exact: true }).click();
     await expect(page.locator(".notice.success")).toHaveText("New contacts setting saved.");
     await expect(error).toHaveCount(0);
     expect((await prisma.workspacePreference.findUniqueOrThrow({ where: { workspaceId } })).newContactMixId).toBe(replacement.id);
@@ -285,13 +285,13 @@ test("an unconfirmed new-contact save keeps its draft for retry", async ({ page 
   const picker = page.getByLabel("Mix for new contacts", { exact: true });
   await picker.selectOption(mix.id);
   await page.route("**/settings/new-contacts*", route => route.request().method() === "POST" ? route.abort("failed") : route.continue());
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save contact defaults", exact: true }).click();
   await expect(page.locator("form").getByRole("alert")).toContainText("couldn’t confirm this save");
   await expect(page.locator("form").getByRole("alert")).toBeFocused();
   await expect(picker).toHaveValue(mix.id);
   await expect(page.getByRole("radio", { name: /^Add them to a Mix automatically/ })).toBeChecked();
   await page.unroute("**/settings/new-contacts*");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save contact defaults", exact: true }).click();
   await expect(page.locator(".notice.success")).toHaveText("New contacts setting saved.");
   await expect(page.locator("form").getByRole("alert")).toHaveCount(0);
 });
@@ -304,10 +304,10 @@ test("no eligible Mix keeps NONE and ASK saveable and explains source overrides"
     await visit(page, "/settings/new-contacts");
     await page.getByRole("radio", { name: /^Add them to a Mix automatically/ }).check();
     await expect(page.getByRole("link", { name: "Create a Mix", exact: true })).toHaveAttribute("href", "/mixes/new?custom=1");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByRole("button", { name: "Save contact defaults", exact: true }).click();
     await expect(page.getByLabel("Mix for new contacts", { exact: true })).toBeFocused();
     await page.getByRole("radio", { name: /^Choose when adding/ }).check();
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByRole("button", { name: "Save contact defaults", exact: true }).click();
     await expect(page.locator(".notice.success")).toBeVisible();
     await expect(page.getByLabel("Mix for new contacts", { exact: true })).toHaveCount(0);
     await expect(page.getByText("Contact stage and Everyone rules still apply.", { exact: false })).toBeVisible();

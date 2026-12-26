@@ -59,11 +59,11 @@ export default async function MixesPage({ searchParams }: { searchParams: Promis
             </form>
           </Sheet>
         </div>
-        <div className="mix-library-total"><span role="status">{total} {total === 1 ? "Mix" : "Mixes"}</span>{(q || status || favorites) && <Link className="mix-clear-filters" href="/mixes"><AppIcon name="close" />Clear filters</Link>}</div>
-        {mixes.length ? <MixLibraryNav mixes={mixes.map(mix => ({ ...mix, favorite: mix.favorites.length > 0 }))} selected={selected} href={id => `${href({ mix: id })}#selected-mix`} canEdit={!impersonation} /> : <p className="muted-copy">{favorites ? "Favorite a Mix to find it here." : "No Mixes found."}</p>}
+        <div className="mix-library-total"><span role="status">{total} {total === 1 ? "Mix" : "Mixes"}</span>{mixes.length > 0 && (q || status || favorites) && <Link className="mix-clear-filters" href="/mixes"><AppIcon name="close" />Clear filters</Link>}</div>
+        {mixes.length ? <MixLibraryNav mixes={mixes.map(mix => ({ ...mix, favorite: mix.favorites.length > 0 }))} selected={selected} href={id => `${href({ mix: id })}#selected-mix`} canEdit={!impersonation} /> : null}
         {pages > 1 && <nav className="mix-library-pagination" aria-label="Mix result pages">{page > 1 && <Link className="icon-button" href={href({ page: String(page - 1) })} aria-label="Previous Mixes"><AppIcon name="arrowLeft" /></Link>}<span>{page} / {pages}</span>{page < pages && <Link className="icon-button" href={href({ page: String(page + 1) })} aria-label="Next Mixes"><AppIcon name="arrowLeft" style={{ transform: "rotate(180deg)" }} /></Link>}</nav>}
       </aside>
-      {selected ? <MixWorkspace key={selected} mixId={selected} embedded query={params} libraryHref={href({ mix: selected })} /> : <EmptyState title={q || status || favorites ? "No matching Mixes" : "Create your first Mix"} description={q || status || favorites ? "Try another search or clear your filters." : "Choose a ready-made Mix or create your own."} actionHref={q || status || favorites ? "/mixes" : "/templates"} actionLabel={q || status || favorites ? "Clear filters" : "Browse ready-made Mixes"} />}
+      {selected ? <MixWorkspace key={selected} mixId={selected} embedded query={params} libraryHref={href({ mix: selected })} /> : <EmptyState title={q || status || favorites ? "No Mixes match these filters" : "Create your first Mix"} description={q || status || favorites ? "Try a different search." : "Choose a ready-made Mix or create your own."} actionHref={q || status || favorites ? "/mixes" : "/templates"} actionLabel={q || status || favorites ? "Clear filters" : "Browse ready-made Mixes"} />}
     </MixLibraryShell>
   </div>;
 }

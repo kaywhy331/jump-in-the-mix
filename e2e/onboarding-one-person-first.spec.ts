@@ -302,7 +302,7 @@ test("Start waits while new dates load, and Enter in the signature then stays pu
 test("Enter in a field moves to the next one and never starts the follow-up", async ({ page }) => {
   await account(page);
   await page.goto("/onboarding");
-  await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Set up business details", exact: true })).toBeEnabled();
   const name = page.getByLabel("Name", { exact: true });
   await name.fill("Riley Example");
   await name.press("Enter");
@@ -370,10 +370,10 @@ test.describe("on a device whose timezone differs from the account's", () => {
     // the messages it will start, so Start is within two. A new account starts in UTC, so that step also shows the
     // device's timezone note, as here.
     const bottom = (name: string | RegExp) => page.getByRole("button", { name, exact: true }).evaluate(button => button.getBoundingClientRect().bottom + scrollY);
-    expect(await bottom("Continue")).toBeLessThanOrEqual(844);
+    expect(await bottom("Set up business details")).toBeLessThanOrEqual(844);
     await page.getByLabel("Name", { exact: true }).fill("Riley Example");
     await setupStep(page, "Your business");
-    expect(await bottom("Continue")).toBeLessThanOrEqual(844);
+    expect(await bottom("Review first follow-up")).toBeLessThanOrEqual(844);
     await setupStep(page, "The follow-up");
     await expect(page.getByRole("button", { name: "Start Riley’s follow-up", exact: true })).toBeEnabled();
     expect(await bottom("Start Riley’s follow-up")).toBeLessThanOrEqual(1_688);
@@ -394,10 +394,10 @@ test.describe("on a device whose timezone differs from the account's", () => {
   test("an untouched form reports no unsaved changes and leaves without asking", async ({ page }) => {
     await account(page);
     await page.goto("/onboarding");
-    const form = page.locator("form").filter({ has: page.getByRole("button", { name: "Continue", exact: true }) });
+    const form = page.locator("form").filter({ has: page.getByRole("button", { name: "Set up business details", exact: true }) });
     // The page fills in the device timezone, today's date there and the starter preview; none of that is the person's change.
     await expect(form.getByText("Detected from this device for follow-up times.", { exact: false })).toBeAttached();
-    await expect(form.getByRole("button", { name: "Continue", exact: true })).toBeEnabled();
+    await expect(form.getByRole("button", { name: "Set up business details", exact: true })).toBeEnabled();
     const unsaved = form.getByRole("status").filter({ hasText: "Unsaved changes" });
     await expect(unsaved).toHaveCount(0);
     const prompts: string[] = [];

@@ -115,7 +115,9 @@ test("empty, preparing, unreadable and Do not contact states remain distinct", a
   await visit(page, `/contacts/${contact.id}`);
   await expect(next(page)).toContainText("Nothing scheduled.");
   const job = await prisma.job.create({ data: { workspaceId, task: "generate-jumps", payload: { contactId: contact.id } } });
-  await page.reload(); await expect(next(page)).toContainText("Your follow-ups are being prepared.");
+  await page.reload();
+  await expect(page.getByLabel("Follow-up preparation")).toContainText(/Preparing your follow-ups|Follow-ups are taking longer/);
+  await expect(next(page)).toHaveCount(0);
   await prisma.job.delete({ where: { id: job.id } });
   const work = await outcome(contact.id);
   await prisma.mixWorkflowInstance.update({ where: { id: work.id }, data: { state: { unreadable: true } } });

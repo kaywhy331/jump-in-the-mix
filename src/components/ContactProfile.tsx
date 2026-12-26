@@ -241,7 +241,8 @@ export async function ContactProfile({ contactId, query = {}, embedded = false, 
         <ContactNotes publicNotes={contact.publicNotes} privateNotes={contact.privateNotes} edit={<Link className="contact-inline-action" href={`/contacts/${contact.id}/edit#contact-notes`} aria-label={contact.publicNotes || contact.privateNotes ? "Edit notes to remember" : "Add notes to remember"}><AppIcon name="edit" />{contact.publicNotes || contact.privateNotes ? "Edit" : "Add"}</Link>} />
 
       {/* Right after saving, the card above already says nothing is planned; anything else waiting still shows here. */}
-      {!(query.created && !nextFollowUp && nextActions.state === "ready" && !nextActions.items.length) && <NextActionSummary projection={nextActions} displayPreferences={displayPreferences} restricted={state.doNotContact} retryHref={`/contacts/${contact.id}`} sequenceJumpId={nextFollowUp?.id}>
+      {!(query.created && !nextFollowUp && nextActions.state === "ready" && !nextActions.items.length) && <NextActionSummary projection={nextActions} displayPreferences={displayPreferences}
+        preparationShown={!state.doNotContact && preparation.state !== "ready"} restricted={state.doNotContact} retryHref={`/contacts/${contact.id}`} sequenceJumpId={nextFollowUp?.id}>
         {nextFollowUp && nextFollowUp.mix.source !== "ONE_TIME" && <><span className="next-action-sequence-label">Beat {currentBeat} of {sequenceSteps.length}</span>
           <ol className="contact-beat-track" aria-label={`Beats in ${nextFollowUp.mix.name}`}>{sequenceSteps.map(step => {
             const beat = sequence.find(item => item.mixStepId === step.id);

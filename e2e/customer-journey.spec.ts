@@ -51,9 +51,7 @@ test("owners configure stages, custom triggers, order and individual pauses", as
   await submit(page, sheet.getByRole("button",{ name: "Pause transitions for this person" }));
   sheet = await stageSheet(); await expect(sheet.locator(".contact-journey-panel")).toContainText("Automatic transitions are paused"); await expect(sheet.getByRole("button",{ name: "Record a sale", exact: true })).toHaveCount(0);
   await submit(page, sheet.getByRole("button",{ name: "Resume transitions for this person" }));
-  await page.goto("/journey");
-  // Below 1200 px the Journey workspace opens on its Map pane; the people are listed under People.
-  if ((page.viewportSize()?.width ?? 1200) < 1200) { await expect(page.locator("[data-browser-scope]")).not.toHaveAttribute("inert", ""); await page.getByRole("navigation",{ name: "Journey workspace panels", exact: true }).getByRole("button",{ name: "People", exact: true }).click(); }
+  await page.goto("/journey?view=people");
   await expect(page.getByRole("link",{ name: /Jordan Sample/ })).toBeVisible();
 });
 
@@ -64,7 +62,7 @@ test("meeting booking advances the journey, retains invalid form input and expor
   await form.getByLabel("Title",{ exact: true }).fill("Discovery with Jordan"); await pickStart("9:00 AM"); await form.getByRole("button", { name: "30 min", exact: true }).click();
   await expect(form.locator('input[name="startsAt"]')).toHaveValue("2026-09-10T09:00"); await expect(form.locator('input[name="endsAt"]')).toHaveValue("2026-09-10T09:30");
   await submit(page, form.getByRole("button",{ name: "Save event", exact: true })); await expect(page.getByRole("status").filter({ hasText: "Discovery with Jordan saved for" })).toContainText("No invitation was sent.");
-  await expect(page.locator(".calendar-event")).toContainText("Discovery with Jordan");
+  await expect(page.locator(".plan-day .plan-item")).toContainText("Discovery with Jordan");
   expect((await prisma.contactJourney.findUniqueOrThrow({ where: { contactId }, include: { stage: true } })).stage.name).toBe("Prospect");
   // After a save the agenda shows the saved event; a second event starts from New event.
   await page.getByRole("link",{ name: "New event", exact: true }).click(); await expect(form.getByRole("button",{ name: "Save event", exact: true })).toBeVisible();
@@ -72,8 +70,10 @@ test("meeting booking advances the journey, retains invalid form input and expor
   await expect(form.getByRole("alert")).toContainText("overlaps"); await expect(form.getByLabel("Title",{ exact: true })).toHaveValue("Conflicting block");
   await form.locator(".when-trigger.time").click(); await expect(page.getByRole("dialog", { name: "Starts", exact: true }).getByRole("button", { name: /^9:00 AM, taken by Discovery with Jordan/ })).toBeDisabled(); await page.getByRole("dialog", { name: "Starts", exact: true }).getByRole("button", { name: "9:30 AM", exact: true }).click();
   await expect(form.locator('input[name="endsAt"]')).toHaveValue("2026-09-10T10:00"); await submit(page, form.getByRole("button",{ name: "Save event", exact: true }));
-  await expect(page.locator(".calendar-event")).toHaveCount(2);
-  // The download sits with the calendar's connections. Exercise the browser's authenticated download. Its loopback secure-cookie
+  await expect(page.locator(".plan-day .plan-item")).toHaveCount(2);
+  // The download sits with the calendar's connections, behind the settings button.
+  await page.getByRole("link", { name: "Calendar settings", exact: true }).click(); await expect(page.getByRole("heading", { name: "Calendar settings", exact: true })).toBeVisible();
+  // Exercise the browser's authenticated download. Its loopback secure-cookie
   // behavior differs from Playwright's separate API client when CI uses HTTP.
   await openDetails(page.getByText("Calendar connections and sharing",{ exact: true }));
   const downloaded = page.waitForEvent("download");

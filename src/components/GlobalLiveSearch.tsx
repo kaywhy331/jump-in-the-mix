@@ -51,6 +51,8 @@ export function GlobalLiveSearch() {
       const timer = timers.current.get(form);
       if (timer) window.clearTimeout(timer);
       timers.current.delete(form);
+      // The user may already have left the results while the search was waiting.
+      if (!form.isConnected || !shouldEnhance(form)) return;
       const href = targetHref(form);
       if (href === `${window.location.pathname}${window.location.search}`) return;
       if (!allowFormNavigation(href)) {

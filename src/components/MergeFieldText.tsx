@@ -8,7 +8,7 @@ export const MERGE_FIELD_TITLE = "Filled in from the person or your business det
 export function MergeFieldText({ text, title = MERGE_FIELD_TITLE }: { text: string; title?: string }) {
   const parts = parseMergeFields(text);
   return <>{parts.map((part, index) => {
-    const field = part.field;
+    const field = part.field === "SMS Signature" ? "Text signature" : part.field;
     return field ? <span className="merge-field-chip" key={index} title={title}>{field}</span> : <Fragment key={index}>{part.value}</Fragment>;
   })}</>;
 }

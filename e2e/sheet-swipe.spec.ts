@@ -325,7 +325,9 @@ test.describe("on a touch phone", () => {
         expect(await swipeState(panel)).toBe("");
         await watchForMoves(panel);
         const point = await place(panel);
-        expect(await landsOn(sheet, point)).toBe(landing === "inside the panel" ? "panel" : "backdrop");
+        // A phone review at rest fills the screen, so every point is on its panel until a pull moves it down.
+        const fills = (await panel.boundingBox())!.y <= 0;
+        expect(await landsOn(sheet, point)).toBe(fills || landing === "inside the panel" ? "panel" : "backdrop");
         // The other finger lifts first, so the pull is the last touch on the screen.
         await pull.add(point, 0);
         expect(await contacts(page)).toEqual(QA_TRACE);

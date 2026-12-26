@@ -1,5 +1,6 @@
 "use client";
 import { AppIcon } from "@/components/AppIcon";
+import { RecordFollowUp, type RecordValues } from "@/components/TodayReviewPanel";
 import { WorkflowChoicesStatus, WorkflowOutcomeFields, useWorkflowChoices } from "@/components/WorkflowOutcomeFields";
 
 import type { ReactNode, Ref } from "react";
@@ -230,7 +231,7 @@ function ConfirmationView({ ref, entry, undoing, error, onUndo }: { ref: Ref<HTM
     <div ref={ref} className={styles.cardWrapper} data-jump-workflow={entry.jumpId} data-follow-up-undo="true">
       <div className={styles.completedPlaceholder}>
         <span role="status">
-          <strong>{entry.status === "SKIPPED" ? "Follow-up skipped" : "Follow-up completed"}</strong>
+          <strong><AppIcon name={entry.status === "SKIPPED" ? "skip" : "check"} />{entry.status === "SKIPPED" ? "Follow-up skipped" : "Follow-up completed"}</strong>
           {entry.notice && <small>{entry.notice}</small>}
           <small>{entry.contactName} · you can undo this for a moment</small>
           {entry.nextFollowUpAt ? <small>Next follow-up: {formatDateTime(entry.nextFollowUpAt, entry.displayPreferences)}</small> : entry.nextScheduledLabel ? <small>Next scheduled: {entry.nextScheduledLabel}</small> : !entry.nextStepNotice && <small>Next date: not known yet.</small>}
@@ -434,6 +435,43 @@ export function JumpOutcomeButton({
       {confirmDialog}
     </span>
   );
+}
+
+/** Explicit recording without a handoff. The return tray still owns device attempts. */
+export function RecordJumpOutcome({ jumpId, call, timeZone }: { jumpId: string; call: boolean; timeZone: string }) {
+  const workflow = useWorkflowChoices(jumpId);
+  const [decisions, setDecisions] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const ids = useOutcomeRequestIds();
+
+  async function record({ outcome, ...values }: RecordValues) {
+    if (saving || workflow.status !== "ready") return;
+    const details = { ...values, workflowDecisions: Object.entries(decisions).filter(([, value]) => value).map(([ruleId, outcome]) => ({ ruleId, outcome })) };
+    const key = outcomeRequestKey(jumpId, outcome, details);
+    setSaving(true);
+    setError("");
+    try {
+      const result = await saveOutcome(jumpId, outcome, ids.claim(key), details, undefined, "review", nextStepNotice(workflow, decisions));
+      ids.release(key);
+      if (!result.recorded) {
+        dispatchJumpState({ jumpId, status: result.status, updatedAt: result.updatedAt, notice: alreadyRecordedCopy(result.status) });
+      } else if (result.response.status === "PENDING") {
+        setNotice("Follow-up rescheduled.");
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "The outcome could not be saved.");
+    } finally {
+      setSaving(false);
+    }
+  }
+  if (notice) return <p className="notice success" role="status">{notice}</p>;
+  return <RecordFollowUp call={call} timeZone={timeZone} privateNotes onSave={record} saving={saving} ready={workflow.status === "ready"}>
+    <WorkflowChoicesStatus {...workflow} />
+    <WorkflowOutcomeFields choices={workflow.choices} values={decisions} onChange={setDecisions} />
+    {error && <p className={styles.error} role="alert">{error}</p>}
+  </RecordFollowUp>;
 }
 
 export function JumpReturnTray() {

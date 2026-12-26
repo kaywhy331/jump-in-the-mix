@@ -221,7 +221,7 @@ test("global Quick Add previews natural-language capture before continuing", asy
   const dialog = page.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("What do you want to remember?").fill("Follow up with Jordan next Monday about the proposal");
-  await dialog.getByRole("button", { name: "Continue", exact: true }).click();
+  await dialog.getByRole("button", { name: "Review updates", exact: true }).click();
   await expect(dialog.getByText(/Check each item/)).toBeVisible();
   await expect(dialog.getByRole("textbox", { name: "Name or search for someone" })).toHaveValue("Jordan");
   await expect(dialog.getByRole("checkbox", { name: "Follow-up" })).toBeChecked();

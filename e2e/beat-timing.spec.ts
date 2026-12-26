@@ -3,6 +3,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { APPOINTMENT_HOLD_METHODS, reconcileJumps } from "../src/lib/jump-engine";
 import { prisma } from "../src/lib/prisma";
 import { axeInPage } from "./axe-in-page";
+import { openMixSection } from "./mix-editor";
 
 test.skip(!/^postgres(?:ql)?:\/\/[^@]*@(?:localhost|127\.0\.0\.1):\d+\/jitm_design_/.test(process.env.DATABASE_URL ?? ""), "Requires isolated local fixtures.");
 test.use({ screenshot: "off", video: "off", trace: "off", actionTimeout: 15_000 });
@@ -40,6 +41,7 @@ test("a Beat is timed as a positive duration before or after the visit, or after
   await page.goto("/mixes/new?custom=1"); await ready(page);
   await page.getByLabel("Mix name").fill(name);
   await page.getByLabel("When should it start?").selectOption("MANUAL_START");
+  await openMixSection(page, "beats");
   const beat = page.getByRole("group", { name: "Beat 1" });
   const dayField = beat.getByRole("spinbutton", { name: "Days after start", exact: true });
   await expect(dayField).toBeVisible();
@@ -101,6 +103,7 @@ test("an appointment-based Mix starts with no one enrolled, attaches to the visi
   await page.getByLabel("Mix name").fill(name);
   await page.getByLabel("When should it start?").selectOption("MANUAL_START");
   await page.getByLabel("After saving").selectOption("ACTIVE");
+  await openMixSection(page, "beats");
   const first = page.getByRole("group", { name: "Beat 1" });
   await first.getByLabel("Options for Beat 1", { exact: true }).click();
   await first.getByText("Appointment timing (optional)", { exact: true }).click();
@@ -177,8 +180,8 @@ test("an appointment-based Mix starts with no one enrolled, attaches to the visi
   // Recording that the visit happened releases the beat after it and starts the completion beat's clock; the preparation lapses.
   await page.goto(`/calendar?date=${visitDate}`); await ready(page);
   // The visit's outcome and plan controls sit under its "Event details and actions".
-  const visit = page.locator("article.calendar-event", { hasText: "Roof estimate" });
-  const eventOptions = visit.locator("details.calendar-event-options");
+  const visit = page.locator("details.plan-item", { hasText: "Roof estimate" });
+  const eventOptions = visit;
   const openEventOptions = async () => { if (!await eventOptions.evaluate(element => (element as HTMLDetailsElement).open)) await eventOptions.locator("summary").click(); };
   await openEventOptions();
   await expect(visit.locator(".calendar-binding")).toContainText("Follow-ups after the visit wait until you record how it went.");

@@ -40,7 +40,7 @@ const showAs = (page: Page, name: "Map" | "List") => page.getByRole("group", { n
 const panels = (page: Page) => page.getByRole("navigation", { name: "Journey workspace panels" });
 async function openJourney(page: Page, width: number, height: number) {
   await page.setViewportSize({ width, height });
-  await page.goto("/journey", { waitUntil: "networkidle" });
+  await page.goto("/journey?tools=progress", { waitUntil: "networkidle" });
   // The text checks read inside <main>, so Journey must be there.
   await expect(page.locator("main h1")).toHaveText("Journey");
 }
@@ -63,7 +63,7 @@ async function clippedMapText(page: Page) {
 }
 
 test("pages say where you are: Journey, Page not found and You’re offline", async ({ page }) => {
-  await page.goto("/journey", { waitUntil: "networkidle" });
+  await page.goto("/journey?tools=progress", { waitUntil: "networkidle" });
   await expect(page).toHaveTitle("Journey | Jump in the Mix");
   // The title's page part matches the H1 (JITM-10 §2.22); on phones the H1 sits in the People pane, out of view.
   await expect(page.locator("main h1")).toHaveText("Journey");

@@ -24,7 +24,7 @@ export const people = HOME_DEMO_SITUATIONS.map((person, index) => ({
 
 export type Person = typeof people[number];
 export type Draft = Person["drafts"][number];
-export type Change = { draft?: Draft; status?: "done" | "skipped"; day?: number };
+export type Change = { draft?: Draft; status?: "done" | "skipped"; day?: number; time?: string; note?: string };
 export type Changes = Record<string, Change>;
 
 export const tasks = people.flatMap(person => steps.map((step, index) => ({
@@ -34,7 +34,7 @@ export const tasks = people.flatMap(person => steps.map((step, index) => ({
 export function projectTasks(changes: Changes) {
   return tasks.map(task => {
     const change = changes[task.id];
-    return { ...task, day: change?.day ?? task.day, draft: change?.draft ?? task.original, status: change?.status };
+    return { ...task, day: change?.day ?? task.day, draft: change?.draft ?? task.original, status: change?.status, time: change?.time, note: change?.note };
   }).filter(task => task.day >= 0).sort((a, b) => a.day - b.day);
 }
 

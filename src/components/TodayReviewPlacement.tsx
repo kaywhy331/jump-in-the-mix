@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { Sheet } from "@/components/Sheet";
+import { lostTopLayer, reopenSheet } from "@/lib/sheet-layout";
 import type { TodayReviewPin } from "@/lib/today-review-placement";
 
 const ReviewPlacement = createContext<{ pin: TodayReviewPin | null; opened: boolean; settle: () => void }>({ pin: null, opened: false, settle: () => undefined });
@@ -25,6 +26,8 @@ export function TodayReviewPlacement({ root, viewKey, children }: { root: RefObj
     if (!element) return;
     const sync = () => {
       const review = element.querySelector<HTMLDialogElement>(".follow-up-review-sheet[open]");
+      // A fresh read can move the person's card in the list while their review is open.
+      if (review && lostTopLayer(review)) reopenSheet(review);
       const person = review?.closest<HTMLElement>("[data-today-contact]");
       const section = person?.closest<HTMLElement>("[data-today-section]");
       const jumpId = review?.closest<HTMLElement>("[data-jump-workflow]")?.dataset.jumpWorkflow;

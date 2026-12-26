@@ -27,7 +27,7 @@ test.afterAll(async () => {
 async function disclosureRows(page: Page) {
   return page.locator("details > summary").evaluateAll(rows => rows.filter(row => row.getClientRects().length).map(row => {
     const after = getComputedStyle(row, "::after");
-    const icon = row.querySelector(':scope > svg[data-icon="chevronDown"], :scope > svg[data-icon="more"]');
+    const icon = row.querySelector(':scope > svg[data-icon="chevronDown"], :scope > svg[data-icon="more"], :scope > svg[data-icon="search"]');
     return {
       text: row.textContent?.trim().slice(0, 40), height: row.getBoundingClientRect().height,
       marker: getComputedStyle(row).listStyleType,

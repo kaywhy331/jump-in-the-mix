@@ -60,7 +60,7 @@ test("dictated text stays editable and is saved only when the user explicitly sa
   const input = dialog.getByLabel("What do you want to remember?");
   await expect(input).toHaveValue("Typed note.\nAdd MistakenName sam@example.test about a private estimate");
   await input.fill("Add Sam sam@example.test about a private estimate");
-  await dialog.getByRole("button", { name: "Continue", exact: true }).click();
+  await dialog.getByRole("button", { name: "Review updates", exact: true }).click();
   // The review keeps the private wording inside the dialog: nothing is saved yet and the address bar carries none of it.
   await expect(dialog.getByText("Saving as", { exact: true })).toBeVisible();
   await expect(dialog.getByLabel("Name or search for someone", { exact: true })).toHaveValue("Sam");
@@ -116,7 +116,7 @@ test("typing works without speech support and blocked browser storage keeps the 
   await expect(dialog.getByText("Type here, or use your keyboard’s dictation.")).toBeVisible();
   await dialog.getByLabel("What do you want to remember?").fill("Call Sam tomorrow about the estimate");
   await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error("Blocked storage"); }; });
-  await dialog.getByRole("button", { name: "Continue", exact: true }).click();
+  await dialog.getByRole("button", { name: "Review updates", exact: true }).click();
   // The review needs no browser storage; going back returns the typed text unchanged and the page never leaves Today.
   await expect(dialog.getByText("Saving as", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Edit capture", exact: true }).click();
@@ -164,7 +164,7 @@ test("voice capture and its review fit phone and desktop layouts in both themes"
     expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
     expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
   }
-  await dialog.getByRole("button", { name: "Continue", exact: true }).click();
+  await dialog.getByRole("button", { name: "Review updates", exact: true }).click();
   await expect(dialog.getByText("Saving as", { exact: true })).toBeVisible();
   await expect(dialog.getByLabel("Name or search for someone", { exact: true })).toHaveValue("Sam");
   for (const colorScheme of ["light", "dark"] as const) for (const width of [320, 1440]) {

@@ -39,11 +39,11 @@ test("review then handoff then outcome stays attached to the correct person", as
     }
     await expect(card.getByRole("textbox")).toHaveCount(0);
     await expect(card.getByRole("button")).toHaveCount(2);
-    // The next person's card has one wide button under the message, with More at the top right, clear of it.
+    // Review is easy to hit, and More sits inside the row, clear of it.
     const [a, b, whole] = await Promise.all([review.boundingBox(), more.boundingBox(), card.boundingBox()]);
-    expect(b!.y + b!.height).toBeLessThanOrEqual(a!.y + 1);
+    expect(b!.y + b!.height <= a!.y + 1 || a!.y + a!.height <= b!.y + 1 || a!.x + a!.width <= b!.x + 1 || b!.x + b!.width <= a!.x + 1).toBe(true);
     expect(b!.x + b!.width).toBeLessThanOrEqual(whole!.x + whole!.width + 1);
-    expect(a!.width).toBeGreaterThanOrEqual(whole!.width - 48);
+    expect(a!.width).toBeGreaterThanOrEqual(44);
     expect(a!.height).toBeGreaterThanOrEqual(44);
     await review.click();
     const dialog = page.getByRole("dialog", { name: "Follow up with Clarity Person" });
@@ -75,8 +75,8 @@ test("quick add separates capture and review and retains text when going back", 
   const capture = dialog.getByRole("textbox", { name: "What do you want to remember?" });
   await capture.fill("Text Maria Friday about the estimate");
   // Capture first: the only way forward is Continue, and the review heading appears after it.
-  await expect(dialog.getByRole("button", { name: "Continue", exact: true })).toBeEnabled();
-  await dialog.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(dialog.getByRole("button", { name: "Review updates", exact: true })).toBeEnabled();
+  await dialog.getByRole("button", { name: "Review updates", exact: true }).click();
   await expect(capture).not.toBeVisible();
   await expect(dialog.getByText("Saving as", { exact: true })).toBeVisible();
   await expect(dialog.getByText("Saving as", { exact: true })).toBeFocused();
@@ -126,12 +126,12 @@ test("a ready-made plan guides setup and saves a draft without scheduling", asyn
     await expect(page.getByRole("heading", { name: "Name your Mix" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Choose people" })).not.toBeVisible();
     await page.getByLabel("Mix name", { exact: true }).fill(name);
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page.getByRole("button", { name: "Choose people", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Choose people" })).toBeVisible();
     await page.getByRole("button", { name: "Back", exact: true }).click();
     await expect(page.getByLabel("Mix name", { exact: true })).toHaveValue(name);
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page.getByRole("button", { name: "Choose people", exact: true }).click();
+    await page.getByRole("button", { name: "Review Mix", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Review your Mix" })).toBeVisible();
     await page.getByRole("button", { name: "Save draft", exact: true }).click();
     await expect.poll(async () => prisma.mix.count({ where: { workspaceId: "demo_workspace", name, status: "DRAFT" } })).toBe(1);

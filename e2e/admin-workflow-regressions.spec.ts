@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { expect, test } from "@playwright/test";
+import { openSection } from "./open-section";
 import { prisma } from "../src/lib/prisma";
 import { createSupportFixture } from "../tests/helpers/support-fixture";
 import { encryptIntegrationCredentials } from "../src/lib/integration-crypto";
@@ -62,7 +63,7 @@ test("support reply survives triage, requires template replacement confirmation 
     await expect.poll(() => conversation.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeLessThanOrEqual(1);
     await expect.poll(() => conversation.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
     if (info.project.name === "desktop-chromium") {
-      for (const name of ["Save reply and resolve", "Save triage", "Close ticket"]) {
+      for (const name of ["Save reply and resolve", "Close ticket"]) {
         const button = await page.getByRole("button", { name, exact: true }).boundingBox();
         expect(button!.y + button!.height, name).toBeLessThanOrEqual(768);
       }
@@ -70,8 +71,9 @@ test("support reply survives triage, requires template replacement confirmation 
     const body = "Keep this prepared response while updating the ticket priority.";
     await page.locator('textarea[name="body"]').fill(body);
     expect(await page.evaluate(() => { const event = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; })).toBe(true);
+    await openSection(page, "Category and priority");
     await page.getByRole("combobox", { name: "Priority", exact: true }).selectOption("URGENT");
-    await page.getByRole("button", { name: "Save triage" }).click();
+    await page.getByRole("button", { name: "Save category and priority", exact: true }).click();
     await expect(page).toHaveURL(/triageSaved=1/);
     await expect(page.locator('textarea[name="body"]')).toHaveValue(body);
     await expect.poll(() => conversation.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeLessThanOrEqual(1);
@@ -142,7 +144,8 @@ test("library options retain a stale selection for explicit review and provide a
   try {
     await context.addCookies([{ name: "jitm_session", value: f.admin.token, url: info.project.use.baseURL!, httpOnly: true, sameSite: "Strict" }]);
     await page.goto("/admin/settings");
-    const form = page.locator("form").filter({ has: page.getByRole("button", { name: "Save options", exact: true }) }).first();
+    await openSection(page, "Mix categories");
+    const form = page.locator('details[name="library-setting"][open] form').first();
     await form.getByRole("checkbox").first().uncheck();
     const expected = (await form.locator('input[name="options"]').inputValue()).split("\n");
     const altered = [...expected].reverse();

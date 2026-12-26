@@ -81,8 +81,8 @@ test("individual Mix setup adds a selected library Mix without requiring a perso
   await page.getByRole("link", { name: "Use this Mix", exact: true }).first().click();
   await expect(page.getByRole("heading", { name: "Set up your Mix" })).toBeVisible();
   await page.getByLabel("Mix name").fill("My chosen check-in");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Choose people", exact: true }).click();
+  await page.getByRole("button", { name: "Review Mix", exact: true }).click();
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
   await expect(page).toHaveURL(/\/mixes\?mix=[^&]+&imported=1/);
   expect(await prisma.mix.findFirst({ where: { workspaceId, name: "My chosen check-in" } })).toMatchObject({ status: "DRAFT" });
@@ -120,7 +120,7 @@ test("onboarding reflows in both themes and supports keyboard and enlarged text"
 test("Mix selection preserves scroll and zoom while revealing incoming and outgoing lines", async ({ page }) => {
   await installMegaMix({ workspaceId, actorUserId: userId, blueprintId: "contractor", expectedVersion: 1, setup: initialJourneySetup(null, "UTC") });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/journey");
+  await page.goto("/journey?tools=progress");
   const canvas = page.getByRole("region", { name: /Scrollable journey diagram/ });
   await expect(canvas).toBeVisible();
   // The Mix's own heading button: at 100% in Setup, connection points come first in each card (D75).

@@ -11,12 +11,16 @@ function pageHref(viewHref: string, name: string, value: number, hash = "") {
   return `${url.pathname}${url.search}${hash}`;
 }
 
-export function WorkflowAttention({ attention, projection, displayPreferences, viewHref = "/jumps" }: { attention: Attention<string | null> | null; projection?: NextActionProjection; displayPreferences?: DisplayFormatPreferences; viewHref?: string }) {
+export function WorkflowAttention({ attention, projection, displayPreferences, viewHref = "/jumps", preparationShown }: { attention: Attention<string | null> | null; projection?: NextActionProjection; displayPreferences?: DisplayFormatPreferences; viewHref?: string; preparationShown?: boolean }) {
   if (attention && !attention.total && !attention.preparing) return null;
+  // Keep the refresh signal while there are no decisions for the owner yet.
+  if (attention?.preparing && !attention.total) return <div data-workflow-refresh="true" hidden={preparationShown}>
+    <p role="status" className="muted-copy">Updating your follow-ups…</p>
+  </div>;
   return <section id="needs-your-input" aria-labelledby="needs-your-input-heading" data-workflow-refresh="true">
     <div className="section-label"><h2 id="needs-your-input-heading">Needs your input</h2>{attention && <span>{attention.total}</span>}</div>
     {!attention && <p role="status" className="notice">Couldn't check your next steps. <TodayLink href="/jumps">Retry Today</TodayLink></p>}
-    {attention?.preparing && <p role="status" className="muted-copy">Your recorded updates are being prepared. This list will refresh.</p>}
+    {attention?.preparing && !preparationShown && <p role="status" className="muted-copy">Updating your follow-ups…</p>}
     {attention?.items.map(item => item.nextAction && projection && displayPreferences
       ? <NextActionRow key={item.id} item={{ ...item.nextAction, title: item.contactName, detail: `${item.action} · ${item.label} · ${item.reason}` }} projection={projection} displayPreferences={displayPreferences} today />
       : <div className="contact-method-row" key={item.id}>

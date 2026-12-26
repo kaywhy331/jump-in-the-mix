@@ -4,6 +4,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { prisma } from "../src/lib/prisma";
 import { axeInPage } from "./axe-in-page";
 import { applyRenderedTheme } from "./theme-fixture";
+import { openMixSection } from "./mix-editor";
 
 // A Mix sets the Contact stage of the people who start it, and a Mega-Mix can add its stage labels (JITM-09 §2.79).
 test.skip(!/^postgres(?:ql)?:\/\/[^@]*@(?:localhost|127\.0\.0\.1):\d+\/jitm_design_/.test(process.env.DATABASE_URL ?? ""), "Requires isolated local fixtures.");
@@ -60,7 +61,7 @@ for (const width of [390, 1280]) test(`a Mix's stage moves the person who starts
 
   // The editor offers the business's stages; choosing one is saved with the Mix.
   await page.goto(`/mixes?mix=${mix.id}&view=edit`);
-  await page.locator("summary").filter({ hasText: "Name and start" }).click();
+  await openMixSection(page, "audience");
   const stage = page.getByRole("combobox", { name: "Contact stage", exact: true });
   await expect(stage).toHaveValue("");
   await stage.selectOption({ label: "Prospect" });
@@ -167,7 +168,7 @@ test("ticking Everyone on an active Mix that names a stage says who moves before
   await prisma.mix.update({ where: { id: mix.id }, data: { stageId: prospect.id } });
 
   await page.goto(`/mixes?mix=${mix.id}&view=edit`);
-  await page.locator("summary").filter({ hasText: "Name and start" }).click();
+  await openMixSection(page, "audience");
   await page.getByRole("checkbox", { name: /^Everyone/ }).check();
   await page.getByRole("checkbox", { name: /VIP list/ }).check();
   // The review preference is off for this owner; the save still opens a review of the people it adds (COPY-02).
@@ -198,8 +199,9 @@ test("a tag added while a Mix is paused is reviewed when the Mix starts again, w
 
   // Adding the tag while the Mix stays paused moves no one yet.
   await page.goto(`/mixes?mix=${mix.id}&view=edit`);
-  await page.locator("summary").filter({ hasText: "Name and start" }).click();
+  await openMixSection(page, "start");
   await expect(page.getByRole("combobox", { name: "After saving", exact: true })).toHaveValue("PAUSED");
+  await openMixSection(page, "audience");
   await page.getByRole("checkbox", { name: /Referrals/ }).check();
   await page.getByRole("button", { name: "Save Mix", exact: true }).click();
   await expect(page.getByText("Mix saved.")).toBeVisible();
@@ -263,7 +265,7 @@ test("the stage choices fit 320px with 200% text and work from the keyboard (EVD
   await prisma.mix.update({ where: { id: mix.id }, data: { stageId: prospect.id } });
 
   await page.goto(`/mixes?mix=${mix.id}&view=edit`);
-  await page.locator("summary").filter({ hasText: "Name and start" }).click();
+  await openMixSection(page, "audience");
   const stage = page.getByRole("combobox", { name: "Contact stage", exact: true });
   await expect(stage).toHaveValue(prospect.id);
   await stage.focus();

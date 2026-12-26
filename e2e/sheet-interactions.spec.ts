@@ -218,7 +218,7 @@ test("short-screen Quick Add keeps every reviewed field reachable above its acti
   await page.getByRole("button", { name: "Quick Add", exact: true }).click();
   const popup = page.getByRole("dialog", { name: "Quick Add", exact: true });
   await popup.locator("#quick-add-capture").fill("Meet Morgan Friday at 2pm, then text them Monday about the estimate");
-  await popup.getByRole("button", { name: "Continue", exact: true }).click();
+  await popup.getByRole("button", { name: "Review updates", exact: true }).click();
   await popup.locator("details").evaluateAll(elements => elements.forEach(element => { (element as HTMLDetailsElement).open = true; }));
   for (const control of await popup.locator('input:not([type=hidden]),textarea,select,summary,button').filter({ visible: true }).all()) {
     await control.focus();
@@ -265,7 +265,7 @@ test("Quick Add focuses a failed save and preserves edits and retry identity", a
   await page.getByRole("button", { name: "Quick Add", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Quick Add", exact: true });
   await dialog.getByLabel("What do you want to remember?").fill("Add Fictional Error Review. " + "Details to keep for our next conversation. ".repeat(30));
-  await dialog.getByRole("button", { name: "Continue", exact: true }).click();
+  await dialog.getByRole("button", { name: "Review updates", exact: true }).click();
   await dialog.getByLabel("Name or search for someone", { exact: true }).fill("Fictional retained name");
   const save = dialog.getByRole("button", { name: "Save all 2", exact: true });
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -283,7 +283,7 @@ test("Calendar reveals invalid collapsed fields and focuses returned errors with
   await page.setViewportSize({ width: 320, height: 568 }); await page.goto("/calendar?new=1&date=2026-10-15"); await ready(page);
   const form = page.locator(".calendar-entry-form");
   await form.getByRole("textbox", { name: "Title", exact: true }).fill("Retained calendar draft");
-  const details = form.locator(".calendar-extra-details");
+  const details = form.locator(".calendar-extra-details").filter({ hasText: "More event details" });
   await details.locator("summary").click();
   const url = form.getByLabel("Link to join or find it (optional)"); await url.fill("invalid link");
   await details.locator("summary").click();
@@ -388,6 +388,7 @@ test("Calendar directs focus to an ambiguous person choice and saves the reviewe
   await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/calendar?new=1&date=2026-10-15"); await ready(page);
   const form = page.locator(".calendar-entry-form");
   await form.getByRole("textbox", { name: "Title", exact: true }).fill("Visit with reviewed person");
+  await form.getByText("Contact, location and follow-up", { exact: true }).click();
   await form.getByRole("button", { name: "Create new contact", exact: true }).click();
   await form.getByLabel("Name", { exact: true }).fill("Keep this entered name");
   await form.getByLabel("Phone (optional)", { exact: true }).fill("+15550101991");

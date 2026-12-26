@@ -246,13 +246,16 @@ export function ContactForm({
       </section>}
 
       {mode === "edit" && <section className="card contact-editor-section">
-        <div className="card-header"><div><h2>Email addresses</h2><p>Optional. Choose the address used for email follow-ups.</p></div><button type="button" className="button small" onClick={() => setEmails((current) => [...current, { value: "", label: "" }])}>+ Add email</button></div>
+        <div className="card-header"><div><h2>Email addresses</h2>{emails.length > 1 && <p>Choose the primary address for follow-ups.</p>}</div><button type="button" className="button small" onClick={() => setEmails((current) => [...current, { value: "", label: "" }])}>+ Add email</button></div>
         <div className="repeatable-list">
           {emails.map((item, index) => (
-            <div className="repeatable-row" key={`email-${index}`}>
-              <label className="primary-choice"><input type="radio" name="emailPrimaryIndex" value={index} checked={primaryEmail === index} onChange={() => setPrimaryEmail(index)} /><span>Primary</span></label>
-              <input name="emailLabel" value={item.label} onChange={(event) => setEmails((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, label: event.target.value } : row))} placeholder="Work" aria-label={`Email ${index + 1} label`} />
+            <div className={emails.length > 1 ? "repeatable-row" : "repeatable-row single-method"} key={`email-${index}`}>
+              {emails.length > 1 ? <>
+                <label className="primary-choice"><input type="radio" name="emailPrimaryIndex" value={index} checked={primaryEmail === index} onChange={() => setPrimaryEmail(index)} /><span>Primary</span></label>
+                <input name="emailLabel" value={item.label} onChange={(event) => setEmails((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, label: event.target.value } : row))} placeholder="Work" aria-label={`Email ${index + 1} label`} />
+              </> : <input type="hidden" name="emailPrimaryIndex" value="0" />}
               <input name="emailValue" type="email" inputMode="email" value={item.value} onChange={(event) => setEmails((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, value: event.target.value } : row))} placeholder="person@example.com" aria-label={`Email ${index + 1}`} {...invalid(`emailValue:${index}`)} />
+              {emails.length === 1 && <details className="method-label"><summary>{item.label || "Add label"}</summary><input name="emailLabel" value={item.label} onChange={(event) => setEmails((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, label: event.target.value } : row))} placeholder="Work" aria-label={`Email ${index + 1} label`} /></details>}
               <button type="button" className="button small danger" onClick={() => removeEmail(index)} aria-label={`Remove email ${index + 1}`}>Remove</button>
             </div>
           ))}
@@ -260,13 +263,16 @@ export function ContactForm({
       </section>}
 
       {mode === "edit" && <section className="card contact-editor-section">
-        <div className="card-header"><div><h2>Phone numbers</h2><p>Optional. Choose the best number to reach this person.</p></div><button type="button" className="button small" onClick={() => setPhones((current) => [...current, { value: "", label: "" }])}>+ Add phone</button></div>
+        <div className="card-header"><div><h2>Phone numbers</h2>{phones.length > 1 && <p>Choose the primary number for follow-ups.</p>}</div><button type="button" className="button small" onClick={() => setPhones((current) => [...current, { value: "", label: "" }])}>+ Add phone</button></div>
         <div className="repeatable-list">
           {phones.map((item, index) => (
-            <div className="repeatable-row" key={`phone-${index}`}>
-              <label className="primary-choice"><input type="radio" name="phonePrimaryIndex" value={index} checked={primaryPhone === index} onChange={() => setPrimaryPhone(index)} /><span>Primary</span></label>
-              <input name="phoneLabel" value={item.label} onChange={(event) => setPhones((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, label: event.target.value } : row))} placeholder="Mobile" aria-label={`Phone ${index + 1} label`} />
+            <div className={phones.length > 1 ? "repeatable-row" : "repeatable-row single-method"} key={`phone-${index}`}>
+              {phones.length > 1 ? <>
+                <label className="primary-choice"><input type="radio" name="phonePrimaryIndex" value={index} checked={primaryPhone === index} onChange={() => setPrimaryPhone(index)} /><span>Primary</span></label>
+                <input name="phoneLabel" value={item.label} onChange={(event) => setPhones((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, label: event.target.value } : row))} placeholder="Mobile" aria-label={`Phone ${index + 1} label`} />
+              </> : <input type="hidden" name="phonePrimaryIndex" value="0" />}
               <input name="phoneValue" type="tel" inputMode="tel" value={item.value} onChange={(event) => setPhones((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, value: event.target.value } : row))} placeholder="+1 555 123 4567" aria-label={`Phone ${index + 1}`} {...invalid(`phoneValue:${index}`)} />
+              {phones.length === 1 && <details className="method-label"><summary>{item.label || "Add label"}</summary><input name="phoneLabel" value={item.label} onChange={(event) => setPhones((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, label: event.target.value } : row))} placeholder="Mobile" aria-label={`Phone ${index + 1} label`} /></details>}
               <button type="button" className="button small danger" onClick={() => removePhone(index)} aria-label={`Remove phone ${index + 1}`}>Remove</button>
             </div>
           ))}

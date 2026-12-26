@@ -7,13 +7,14 @@ import { useTodayReviewPlacement } from "@/components/TodayReviewPlacement";
 import { placeTodayGroups, type TodayDueGroup } from "@/lib/today-review-placement";
 import { nextActionEmptyText, withoutSettledActions, type NextActionProjection } from "@/lib/next-action";
 import { todayWorkCategories } from "@/lib/today-work-categories";
+import { AppIcon } from "@/components/AppIcon";
 
 type Section = "overdue" | "today" | "upcoming";
 type Counts = Record<Section | "done", number>;
 type Moved = { section: Section; overdue: boolean; skipped: boolean };
 
-type DueGroup = TodayDueGroup & { content: ReactNode };
-const CountsContext = createContext<{ counts: Counts; overdue: number; zero: string; groups: { overdue: DueGroup[]; today: DueGroup[] }; nextActions?: NextActionProjection; categoryActions?: NextActionProjection } | null>(null);
+type DueGroup = TodayDueGroup & { content: ReactNode; name?: string };
+const CountsContext = createContext<{ counts: Counts; overdue: number; zero: string; groups: { overdue: DueGroup[]; today: DueGroup[] }; next?: { id: string; name?: string }; nextActions?: NextActionProjection; categoryActions?: NextActionProjection } | null>(null);
 const DUE_CARDS = '[data-today-section="overdue"] [data-jump-workflow], [data-today-section="today"] [data-jump-workflow]';
 // The card's own Review button; the review's "open your app" link records a handoff and is never clicked.
 const REVIEW_TRIGGER = ".sheet-trigger > [data-review-trigger]";
@@ -83,7 +84,12 @@ export function TodayLiveCounts({ initial, overdue, readAt, doneCounts, zero, du
       if (item.skipped ? doneCounts.skipped : doneCounts.done) counts.done += 1;
     }
     const settled = new Set(items.keys());
-    return { counts, overdue: overdueLeft, zero, groups, nextActions: nextActions && withoutSettledActions(nextActions, settled), categoryActions: categoryActions && withoutSettledActions(categoryActions, settled) };
+    let next;
+    for (const group of [...groups.overdue, ...groups.today]) {
+      const id = group.jumpIds.find(id => !settled.has(id));
+      if (id) { next = { id, name: group.name }; break; }
+    }
+    return { counts, overdue: overdueLeft, zero, groups, next, nextActions: nextActions && withoutSettledActions(nextActions, settled), categoryActions: categoryActions && withoutSettledActions(categoryActions, settled) };
   }, [initial, overdue, items, doneCounts.done, doneCounts.skipped, zero, groups, nextActions, categoryActions]);
   return <CountsContext.Provider value={value}>{children}</CountsContext.Provider>;
 }
@@ -93,9 +99,44 @@ export function TodayDueSections() {
   const live = useContext(CountsContext);
   if (!live) return null;
   return <>{(["overdue", "today"] as const).map(name => live.groups[name].length > 0 && <LiveSection key={name} name={name} aria-labelledby={`${name}-follow-ups`}>
-    <div className={`section-label${name === "overdue" ? " urgent" : ""}`}><h2 id={`${name}-follow-ups`}>{name === "overdue" ? "Overdue" : "Today"}</h2><span><LiveCount name={name} /></span></div>
+    <div className={`section-label${live.counts.overdue && live.counts.today && (name === "today" || live.counts.overdue > 1) ? "" : " sr-only"}`}>
+      <h2 id={`${name}-follow-ups`}>{name === "overdue" ? "Overdue" : "Today"}</h2><span><LiveCount name={name} /></span>
+    </div>
     <div className="jump-list">{live.groups[name].map(group => <Fragment key={group.contactId}>{group.content}</Fragment>)}</div>
   </LiveSection>)}</>;
+}
+
+/** Only the unfiltered day has comparable completed and remaining counts. */
+export function DailyProgress({ locale, completedToday }: { locale: string; completedToday?: number }) {
+  const live = useContext(CountsContext);
+  if (!live) return null;
+  const { today, overdue } = live.counts;
+  const done = completedToday ?? live.counts.done;
+  const total = done + today + overdue;
+  if (!total) return null;
+  // A long queue gets one continuous meter instead of hundreds of tiny segments.
+  return <details className="today-progress">
+    <summary>
+      <strong>{done.toLocaleString(locale)} of {total.toLocaleString(locale)} {total === 1 ? "follow-up" : "follow-ups"} complete</strong>
+      <span className="today-meter" role="progressbar" aria-label="Follow-ups completed today" aria-valuenow={done} aria-valuemin={0} aria-valuemax={total}>
+        {total <= 12
+          ? Array.from({ length: total }, (_, index) => <span key={index} data-filled={index < done} />)
+          : <span><i style={{ width: `${100 * done / total}%` }} /></span>}
+      </span>
+    </summary>
+    <LiveWorkCategories locale={locale} />
+  </details>;
+}
+
+/** Reuse the row trigger so starting never sends a message or bypasses review. */
+export function TodayStart() {
+  const live = useContext(CountsContext);
+  const next = live?.next;
+  if (!next) return null;
+  return <div className="today-start"><button type="button" className="button primary"
+    onClick={() => cardOf(next.id)?.querySelector<HTMLElement>(REVIEW_TRIGGER)?.click()}>
+    <span>{next.name ? live.counts.done ? `Next up · ${next.name}` : `Start with ${next.name}` : "Start follow-up"}</span> <AppIcon name="chevronRight" />
+  </button></div>;
 }
 
 /** One of Today's live counts. */
@@ -146,7 +187,7 @@ export function LiveAttentionSummary() {
   return <>{`${attention.toLocaleString("en-US")} follow-up${attention === 1 ? " needs" : "s need"} your attention${overdue ? ` · ${overdue.toLocaleString("en-US")} overdue` : ""}.`}</>;
 }
 
-/** Separate from the established headline so it remains a complete sentence. */
+/** On the daily queue, the progress disclosure owns the detailed counts. */
 export function LiveWorkCategories({ locale }: { locale: string }) {
   const live = useContext(CountsContext);
   if (!live) return null;
@@ -188,8 +229,7 @@ export function TodayMomentum() {
     // whose choices are open, so opened choices are brought into view once.
     const restingHeights = new WeakMap<HTMLElement, number>();
     const choicesOpen = new WeakSet<HTMLElement>();
-    // The highest point a scroll may bring a control to: the bottom of the sheet's header while it sticks, or the sheet's
-    // top where the header scrolls with the review, on screens 480px high or less (A11Y-07).
+    // A scrolling header leaves the whole panel available to the active field (A11Y-07).
     const stuckHeader = (sheet: HTMLElement) => {
       const header = sheet.querySelector<HTMLElement>(".sheet-header");
       return header && getComputedStyle(header).position === "sticky" ? header : null;
@@ -233,7 +273,16 @@ export function TodayMomentum() {
       if (choices) choicesOpen.add(bar);
       const resting = restingHeights.get(bar) ?? height;
       const confirmed = confirmations?.getBoundingClientRect().height ?? 0;
-      const flows = header + resting > panel.clientHeight / 2 || panel.clientHeight - header - height - confirmed < (field?.getBoundingClientRect().height ?? 0) + 24;
+      const message = field?.getBoundingClientRect().height ?? 0;
+      const crowded = panel.clientHeight - header - height - confirmed < message + 24;
+      // A phone's heading sticks only where it and the bar, which rests on the sheet's bottom padding, leave room for the
+      // message, its 6px ring and 8px on either side. Otherwise it scrolls away first, before the bar has to. Neither
+      // choice changes a size measured here, so they can't feed back on each other.
+      const between = panel.clientHeight - header - height - parseFloat(getComputedStyle(panel).paddingBottom);
+      panel.toggleAttribute("data-review-header-sticks", !crowded && between >= message + 28 && resting + header <= panel.clientHeight / 2);
+      // Count the whole heading for initial fit. Only a sticky heading permanently takes up space while editing.
+      const fixedHeight = resting + (stuckHeader(panel) ? header : 0);
+      const flows = crowded || fixedHeight > panel.clientHeight / 2;
       const started = flows && !panel.hasAttribute("data-review-bar-flows");
       panel.toggleAttribute("data-review-bar-flows", flows);
       const sheet = panel;
@@ -265,7 +314,7 @@ export function TodayMomentum() {
       }
     });
     const watchBar = () => {
-      const next = document.querySelector<HTMLElement>(".follow-up-review-sheet[open]:modal .review-action-bar");
+      const next = document.querySelector<HTMLElement>(".follow-up-review-sheet[open]:modal .review-draft-pane:not([hidden]) .review-action-bar");
       // The message's bubble is what the owner sees, and it draws the field's focus ring.
       const message = next?.closest(".sheet-panel")?.querySelector<HTMLElement>("textarea") ?? null;
       const nextField = message?.closest<HTMLElement>(".speech-bubble--compose") ?? message;
@@ -291,7 +340,7 @@ export function TodayMomentum() {
       setOpenReviewSlot(slot);
     };
     const changes = new MutationObserver(sync);
-    changes.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["open"] });
+    changes.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["open", "hidden"] });
     const onState = (event: Event) => {
       const detail = (event as CustomEvent<JumpStateDetail>).detail;
       const jumpId = detail?.jumpId;

@@ -19,7 +19,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => { await f?.cleanup(); });
 test.beforeEach(async ({ page, context }) => {
   await context.addCookies([{ name: "jitm_session", value: token, url: process.env.APP_URL!, httpOnly: true, sameSite: "Strict" }]);
-  await page.goto("/journey", { waitUntil: "networkidle" });
+  await page.goto("/journey?tools=progress", { waitUntil: "networkidle" });
 });
 function mixRow(page: Page, id: string, view: "List" | "Map") {
   return view === "List" ? page.locator("article").filter({ has: page.locator(`[data-list-mix="${id}"]`) }) : page.locator(`[data-workflow-node="${id}"]`);

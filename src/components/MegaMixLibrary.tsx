@@ -21,7 +21,7 @@ export function MegaMixLibrary({ selectedId, installed, added, canEdit, initialS
   const entryMix = installation?.mixes.find(mix => mix.status === "ACTIVE");
   return <div className={styles.workspace} data-pane={pane}>
     <h1 className="sr-only">Mega-Mixes</h1>
-    <nav className={styles.panes} aria-label="Mega-Mix workspace panels">{([['library', 'Mega-mixes'], ['preview', 'Preview'], ['setup', installation ? 'My setup' : 'Add Mega-Mix']] as const).map(([value, label]) => <button type="button" key={value} aria-pressed={pane === value} onClick={() => setPane(value)}>{label}</button>)}</nav>
+    <nav className={styles.panes} aria-label="Mega-Mix workspace panels">{([['library', 'Mega-Mixes'], ['preview', 'Preview'], ['setup', installation ? 'My setup' : 'Add Mega-Mix']] as const).map(([value, label]) => <button type="button" key={value} aria-pressed={pane === value} onClick={() => setPane(value)}>{label}</button>)}</nav>
     <aside className={styles.directory} aria-label="Mega-Mix library"><h2>Mega-Mixes</h2><p>Choose a complete Mega-Mix for your work.</p><Link data-back-link className={styles.back} href="/templates"><AppIcon name="chevronLeft" />Ready-made Mixes</Link>
       <nav aria-label="Choose a Mega-Mix">{MEGA_MIXES.map(item => <Link className={styles.choice} href={`/templates/journeys?journey=${item.id}`} key={item.id} aria-current={item.id === blueprint.id ? "page" : undefined}><AppIcon name="journey" /><span><strong>{item.name}</strong><small>{item.nodes.length} connected mixes{installed.some(row => row.blueprintId === item.id) ? " · Added" : ""}</small></span></Link>)}</nav>
     </aside>

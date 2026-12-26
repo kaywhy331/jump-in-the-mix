@@ -51,9 +51,9 @@ export function IntakeReviewPanel({ review, viewOnly, basePath = "/contacts/revi
         </div>
       </form>
     </article>; })}
-    <nav className="pagination-bar" aria-label="Review pages"><span>Page {review.page} of {review.pages}</span>
+    {review.pages > 1 && <nav className="pagination-bar" aria-label="Review pages"><span>Page {review.page} of {review.pages}</span>
       {review.page > 1 && <Link className="button" href={href(review.page - 1)}>Previous reviews</Link>}
       {review.page < review.pages && <Link className="button" href={href(review.page + 1)}>Next reviews</Link>}
-    </nav>
+    </nav>}
   </section>;
 }

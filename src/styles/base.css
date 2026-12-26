@@ -60,6 +60,10 @@ img, svg { max-width: 100%; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+  /* The duration below would give every element a transition of all properties. Inherited text colour then
+     waits for each level above it, so a theme change showed the old colour for several frames. Only elements
+     that declare a transition keep one. */
+  *, *::before, *::after { transition-property: none; }
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   /* The rule above doesn't reach View Transition pseudo-elements (JITM-10 §2.26). */
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .01ms !important; }

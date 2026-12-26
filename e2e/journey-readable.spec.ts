@@ -56,7 +56,7 @@ async function mixInView(page: Page, mixId: string) {
 
 test("from 768px the map opens at 100%, scrolled to the first numbered Mix, and Fit map is the overview", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/journey", { waitUntil: "networkidle" });
+  await page.goto("/journey?tools=progress", { waitUntil: "networkidle" });
   await expect(page.getByRole("button", { name: "Reset zoom to 100%", exact: true })).toHaveText("100%");
   await expect(canvas(page).locator(`[data-workflow-node="${firstMixId}"]`)).toContainText("A1");
   // Scrolled to A1, in the middle of its column, not to the end of the map.
@@ -78,7 +78,7 @@ test("from 768px the map opens at 100%, scrolled to the first numbered Mix, and 
 
 test("on a phone Journey opens on People, its Mixes as a short list, with the numbers and the map behind Options", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/journey", { waitUntil: "networkidle" });
+  await page.goto("/journey?tools=progress", { waitUntil: "networkidle" });
   await expect(page.getByRole("region", { name: "Journey people", exact: true })).toBeVisible();
   await openMixes(page);
   // The list comes first: names without Journey numbers, and no counts or views above them (JITM-07 §2.20).
@@ -102,7 +102,7 @@ test("on a phone Journey opens on People, its Mixes as a short list, with the nu
 
 test("choosing a Mix in the list shows its details, by touch and by keyboard", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/journey", { waitUntil: "networkidle" });
+  await page.goto("/journey?tools=progress", { waitUntil: "networkidle" });
   await openMixes(page);
   await openMapOptions(page);
   // The view switches by keyboard as well.
@@ -131,7 +131,7 @@ test("a tablet that opens on Details shows the map at 100% on the first numbered
 
 test("\"Needs attention\" is shown in the danger colour only above 0", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/journey", { waitUntil: "networkidle" });
+  await page.goto("/journey?tools=progress", { waitUntil: "networkidle" });
   const strip = page.getByLabel("People by workflow status");
   const colour = (status: string) => strip.locator(status ? `button[data-status="${status}"] strong` : "button:not([data-status]) strong").evaluate(element => getComputedStyle(element).color);
   await expect(strip.locator('button[data-status="attention"] strong')).toHaveText("0");
@@ -152,18 +152,18 @@ test("with a person chosen, the map opens on their first active Mix from 768px, 
   await prisma.job.updateMany({ where: { workspaceId, completedAt: null }, data: { completedAt: new Date() } });
   await page.setViewportSize({ width: 1440, height: 900 });
   // Chosen after the map has opened on the first Mix: once their work has loaded, the map goes to it.
-  await page.goto("/journey", { waitUntil: "networkidle" });
+  await page.goto("/journey?tools=progress", { waitUntil: "networkidle" });
   await expect.poll(() => firstMixInView(page)).toBe("in view");
   expect(await mixInView(page, mixIds.Papa)).not.toBe("in view");
   await page.getByRole("button", { name: "View Pia Papa's journey", exact: true }).click();
   await expect.poll(() => mixInView(page, mixIds.Papa)).toBe("in view");
   // A link that names them opens there.
-  await page.goto(`/journey?contactId=${pia.id}`, { waitUntil: "networkidle" });
+  await page.goto(`/journey?tools=progress&contactId=${pia.id}`, { waitUntil: "networkidle" });
   await expect(page.getByRole("button", { name: "Reset zoom to 100%", exact: true })).toHaveText("100%");
   await expect.poll(() => mixInView(page, mixIds.Papa)).toBe("in view");
   // On a phone the list marks Pia's Mix, and only hers, and brings it into view.
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`/journey?contactId=${pia.id}`, { waitUntil: "networkidle" });
+  await page.goto(`/journey?tools=progress&contactId=${pia.id}`, { waitUntil: "networkidle" });
   await openMixes(page);
   const papa = page.getByRole("button", { name: /^Papa follow-up/ }).first();
   await expect(papa).toContainText("Pia Papa is here");

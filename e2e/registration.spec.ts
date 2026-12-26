@@ -6,9 +6,9 @@ import { prisma } from "../src/lib/prisma";
 test("invitation-only entry fits phones and desktops in both themes", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chromium", "Explicit viewport and theme matrix.");
   await page.goto("/register");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("An invitation from someone you know");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Join by invitation");
   await expect(page.locator("form")).toHaveCount(0);
-  await expect(page.getByText(/Each member has three invitations/)).toBeVisible();
+  await expect(page.getByText(/Open your invitation link to create an account/)).toBeVisible();
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     for (const width of [320, 390, 768, 1440]) {
@@ -125,7 +125,7 @@ test.describe("invited registrations", () => {
       page.getByRole("button", { name: "Create free account" }).click()
     ]);
     const user = await prisma.user.findUniqueOrThrow({ where: { email: typo } });
-    await page.getByText("Typed the wrong email?", { exact: true }).click();
+    await page.getByText("Change email address", { exact: true }).click();
     const change = page.locator("details.verify-email-change");
     await expect(change.getByLabel("Email you signed up with")).toHaveValue(typo);
     await page.setViewportSize({ width: 320, height: 900 });

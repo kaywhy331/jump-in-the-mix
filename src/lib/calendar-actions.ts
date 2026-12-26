@@ -125,8 +125,8 @@ export async function calendarConnectionAction(data: FormData) {
     else if (intent === "disconnect") await prisma.calendarConnection.deleteMany({ where: { id, workspaceId: workspace.id } });
     else if (intent === "sync") await syncCalendarConnection(workspace.id, id);
     else throw new CalendarConnectionError("Choose a calendar action.");
-  } catch (error) { redirect(`${withViewerError("/calendar", error instanceof CalendarConnectionError || error instanceof UserFacingError ? error.message : "The calendar could not be updated.", session)}#calendar-connections`); }
-  redirect("/calendar?saved=1#calendar-connections");
+  } catch (error) { redirect(`${withViewerError("/calendar?settings=1", error instanceof CalendarConnectionError || error instanceof UserFacingError ? error.message : "The calendar could not be updated.", session)}#calendar-connections`); }
+  redirect("/calendar?settings=1&saved=1#calendar-connections");
 }
 
 /**

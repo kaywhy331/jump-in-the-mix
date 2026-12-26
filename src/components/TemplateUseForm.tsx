@@ -113,7 +113,7 @@ export function TemplateUseForm({
       </section>
       <div className="save-area">
         {/* Two buttons, not one that changes type: the press that opens Review must not also submit the form. */}
-        <div className="save-bar">{setupStep < 2 ? <button key="continue" className="button primary" type="button" onClick={() => move(setupStep + 1)}>Continue</button>
+        <div className="save-bar">{setupStep < 2 ? <button key="continue" className="button primary" type="button" onClick={() => move(setupStep + 1)}>{setupStep === 0 ? "Choose people" : "Review Mix"}</button>
           : <button key="save" className="button primary" type="submit" disabled={status === "ACTIVE" && (!hasAudience || !audience.data)}>{status === "ACTIVE" ? (reviewBeforeActivation ? "Review and start" : "Save and activate") : "Save draft"}</button>}</div>
         {setupStep > 0 ? <button className="text-button save-cancel" type="button" onClick={() => move(setupStep - 1)}>Back</button> : <Link className="text-button save-cancel" href={`/templates?mix=${sharedMixId}`}>Cancel</Link>}
       </div>

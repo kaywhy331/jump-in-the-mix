@@ -157,8 +157,7 @@ export default async function AdminSupportTicketPage({
         </div>
 
         <aside id="ticket-controls" className="support-admin-side-column">
-          <section className="card">
-            <div className="card-header"><div><h2>Triage</h2></div></div>
+          <details className="card"><summary>Category and priority</summary>
             <AdminDraftForm draftKey={`support-triage:${ticket.id}`} fields={["category", "priority"]} saved={query.triageSaved ? ticket.updatedAt.toISOString() : undefined} action={adminUpdateSupportTicketTriageAction}>
               <input type="hidden" name="returnTo" value={returnTo} /><input type="hidden" name="ticketId" value={ticket.id} />
               <div className="form-grid"><label className="field">
@@ -173,18 +172,19 @@ export default async function AdminSupportTicketPage({
                   {SUPPORT_PRIORITIES.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}
                 </select>
               </label>
-              </div><FormSubmitButton label="Save triage" pendingLabel="Saving…" />
+              </div><FormSubmitButton className="button" label="Save category and priority" pendingLabel="Saving…" />
             </AdminDraftForm>
-          </section>
+          </details>
 
           <section className="card">
             <div className="card-header"><div><h2>Status</h2><p>{adminSupportStatusLabel(ticket.status)} · last activity {formatDateTime(ticket.lastActivityAt, displayPreferences)}</p></div></div>
+            <p className="muted-copy">A reply reopens a resolved ticket. After closing, the customer must start a new ticket.</p>
             <div className="support-status-actions">
               {ticket.status !== "WAITING_ON_SUPPORT" && (
                 <form action={adminUpdateSupportTicketStatusAction}><input type="hidden" name="returnTo" value={returnTo} /><input type="hidden" name="ticketId" value={ticket.id} /><input type="hidden" name="status" value="WAITING_ON_SUPPORT" /><button className="button" type="submit">Return to support queue</button></form>
               )}
               {ticket.status !== "RESOLVED" && (
-                <form action={adminUpdateSupportTicketStatusAction}><input type="hidden" name="returnTo" value={returnTo} /><input type="hidden" name="ticketId" value={ticket.id} /><input type="hidden" name="status" value="RESOLVED" /><button className="button primary" type="submit">Resolve ticket</button></form>
+                <form action={adminUpdateSupportTicketStatusAction}><input type="hidden" name="returnTo" value={returnTo} /><input type="hidden" name="ticketId" value={ticket.id} /><input type="hidden" name="status" value="RESOLVED" /><button className="button" type="submit">Resolve ticket</button></form>
               )}
               {ticket.status !== "CLOSED" ? (
                 <form action={adminUpdateSupportTicketStatusAction}><input type="hidden" name="returnTo" value={returnTo} /><input type="hidden" name="ticketId" value={ticket.id} /><input type="hidden" name="status" value="CLOSED" /><button className="button danger" type="submit">Close ticket</button></form>
@@ -194,7 +194,7 @@ export default async function AdminSupportTicketPage({
             </div>
           </section>
 
-          <details className="card" id="case-assignment" open={!ticket.assignedToUserId}>
+          <details className="card" id="case-assignment">
             <summary>Change assignment</summary><p>Reassignment ends active customer views.</p>
             <AdminDraftForm draftKey={`support-assignment:${ticket.id}`} fields={["assignedToUserId", "reason"]} revision={ticket.assignmentRevision} revisionField="assignmentRevision" saved={query.assignmentSaved ? String(ticket.assignmentRevision) : undefined} action={adminAssignSupportTicketAction}>
               <input type="hidden" name="returnTo" value={returnTo} /><input type="hidden" name="ticketId" value={ticket.id} />
@@ -204,7 +204,7 @@ export default async function AdminSupportTicketPage({
                 {assignees.map(person => <option key={person.id} value={person.id}>{person.name}{person.id === user.id ? " (you)" : ""}</option>)}
               </select></label>
               <label className="field"><span className="field-label">Assignment reason</span><textarea name="reason" minLength={10} maxLength={500} required /></label>
-              <FormSubmitButton label="Save assignment" pendingLabel="Saving…" />
+              <FormSubmitButton className="button" label="Save assignment" pendingLabel="Saving…" />
             </AdminDraftForm>
           </details>
           {permissions.includes("support.view_customer") && (

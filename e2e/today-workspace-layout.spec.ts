@@ -52,7 +52,7 @@ const viewports = [
 ] as const;
 
 for (const theme of ["light", "dark"] as const) {
-  test(`Today ${theme} stays centered at fractional widths`, async ({ page }, testInfo) => {
+  test(`Today ${theme} stays aligned at fractional widths`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 2200, height: 1147 });
     await page.emulateMedia({ colorScheme: theme });
     await page.goto("/jumps");
@@ -68,14 +68,14 @@ for (const theme of ["light", "dark"] as const) {
       // is fractional. Record and assert the effective width, not an assumed one.
       expect(measured.viewport).toBe(Math.round(width));
       expect(await frame!.evaluate(() => matchMedia("(min-width: 768px)").matches)).toBe(measured.viewport >= 768);
-      if (measured.viewport >= 768) expect(measured.width).toBeCloseTo(Math.min(1672, measured.available), 0);
+      if (measured.viewport >= 768) expect(measured.width).toBeCloseTo(measured.available, 0);
       await testInfo.attach(`fractional-${width}`, { body: JSON.stringify(measured), contentType: "application/json" });
     }
   });
 
   test(`Today ${theme} preserves keyboard review and enlarged text`, async ({ page }, testInfo) => {
     await page.emulateMedia({ colorScheme: theme });
-    for (const width of [320, 390, 430, 1440, 3110]) {
+    for (const width of [320, 390, 430, 768, 834, 1440, 3110]) {
       await page.setViewportSize({ width, height: 1147 });
       await page.goto("/jumps");
       await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
@@ -97,8 +97,9 @@ for (const theme of ["light", "dark"] as const) {
   });
 
   for (const [width, height] of viewports) {
-    test(`Today ${theme} ${width}x${height} centers its bounded queue and review`, async ({ page }, testInfo) => {
-      const docked = width >= 768 && height >= 481;
+    test(`Today ${theme} ${width}x${height} aligns the queue and review with the app frame`, async ({ page }, testInfo) => {
+      const docked = width >= 768 && height > 480;
+      const directory = width >= 1700 ? 440 : width >= 1200 ? 360 : null;
       await page.setViewportSize({ width, height });
       await page.emulateMedia({ colorScheme: theme });
       await page.goto("/jumps");
@@ -111,10 +112,10 @@ for (const theme of ["light", "dark"] as const) {
       expect(closed.overflow).toBeLessThanOrEqual(1);
       const placeholder = page.locator(".today-review-placeholder");
       if (docked) {
-        expect(closed.width).toBeCloseTo(Math.min(1672, closed.available), 0);
+        expect(closed.width).toBeCloseTo(closed.available, 0);
         await expect(placeholder).toBeVisible();
         const prompt = await placeholder.boundingBox();
-        expect(prompt!.x).toBeCloseTo(closed.left + closed.queue + 24, 0);
+        expect(prompt!.x).toBeCloseTo(closed.left + (directory ?? closed.queue + 24), 0);
         expect(prompt!.x + prompt!.width).toBeCloseTo(closed.right, 0);
       } else {
         await expect(placeholder).toBeHidden();
@@ -126,18 +127,20 @@ for (const theme of ["light", "dark"] as const) {
       expect(opened.width).toBeCloseTo(closed.width, 0);
       if (docked) {
         expect(await page.locator("dialog").evaluate(node => node.matches(":modal"))).toBe(false);
-        expect(opened.review!.left).toBeCloseTo(opened.left + opened.queue + 24, 0);
+        expect(opened.review!.left).toBeCloseTo(opened.left + (directory ?? opened.queue + 24), 0);
         expect(opened.review!.right).toBeCloseTo(opened.right, 0);
         expect(opened.review!.width).toBeGreaterThan(0);
       } else {
         expect(await page.locator("dialog").evaluate(node => node.matches(":modal"))).toBe(true);
+        expect(opened.review!.width).toBeCloseTo(width, 0);
+        await expect(page.locator(".review-back")).toBeVisible();
       }
       await testInfo.attach("geometry", { body: JSON.stringify({ theme, width, height, closed, opened }, null, 2), contentType: "application/json" });
       await page.screenshot({ path: testInfo.outputPath(`today-${theme}-${width}x${height}.png`), scale: "css" });
     });
   }
 
-  test(`empty Today and full-width Journey ${theme} retain separate bounds`, async ({ page }, testInfo) => {
+  test(`empty Today and Journey ${theme} preserve their app frame`, async ({ page }, testInfo) => {
     await page.emulateMedia({ colorScheme: theme });
     for (const width of [390, 834, 1194, 1440, 3110]) {
       await page.setViewportSize({ width, height: 1147 });

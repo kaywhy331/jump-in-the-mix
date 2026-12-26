@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { AppIcon } from "@/components/AppIcon";
-import { DOCKED_REVIEW_MEDIA, openSheet } from "@/lib/sheet-layout";
+import { DOCKED_REVIEW_MEDIA, openSheet, reopenSheet } from "@/lib/sheet-layout";
 import { useSheetDismiss } from "@/lib/gestures/useSwipe";
 
 export function Sheet({
@@ -20,7 +20,7 @@ export function Sheet({
   trigger: ReactNode;
   title: string;
   accessibleTitle?: string;
-  description?: string;
+  description?: ReactNode;
   leading?: ReactNode;
   children: ReactNode;
   className?: string;
@@ -58,15 +58,7 @@ export function Sheet({
       const dialog = dialogRef.current;
       if (!dialog?.open) return;
       // The same editor stays mounted when rotating/resizing, retaining its draft.
-      const focused = document.activeElement;
-      // Reopening the parent puts it above its children in the native top layer.
-      // Rebuild the modal stack from the outside in so a nested picker stays usable.
-      const nested = Array.from(dialog.querySelectorAll<HTMLDialogElement>("dialog:modal"));
-      for (const child of [...nested].reverse()) child.close();
-      dialog.close();
-      openSheet(dialog);
-      for (const child of nested) child.showModal();
-      if (focused instanceof HTMLElement && dialog.contains(focused)) focused.focus({ preventScroll: true });
+      reopenSheet(dialog);
     };
     media.addEventListener("change", adapt);
     return () => media.removeEventListener("change", adapt);
@@ -130,7 +122,10 @@ export function Sheet({
               <h2 id={titleId} ref={titleRef} tabIndex={-1}>{title}</h2>
               {description && <p id={descriptionId}>{description}</p>}
             </div>
-            <button className="icon-button" type="button" onClick={close} aria-label={`Close ${accessibleTitle ?? title}`}><AppIcon name="close" /></button>
+            <button className="icon-button" type="button" onClick={close} aria-label={`Close ${accessibleTitle ?? title}`}>
+              {docked && <span className="review-back"><AppIcon name="chevronLeft" />Today</span>}
+              <AppIcon name="close" />
+            </button>
           </header>
           {/* Today shows follow-up confirmations here, each with its Undo, while this review is open (D70). */}
           {docked && <div className="sheet-momentum" data-sheet-momentum />}

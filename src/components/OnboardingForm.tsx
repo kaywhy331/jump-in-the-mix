@@ -204,7 +204,7 @@ export function OnboardingForm({ userName, industry, timezone, today, locale, sc
       <StarterPreview reason={selected === "suggested" ? scenario?.reason ?? reasons[0] : selected} businessType={businessType} scenarioId={selected === "suggested" ? scenario?.id : undefined} details={{ firstName, lastName, company: businessName, smsSignature: signature, ownerName: userName }} firstDate={followUpDate} timezone={selectedTimezone} locale={locale} onAvailable={onPreviewAvailable} onFirstChannel={onFirstChannel}>{signatureControl}</StarterPreview>
       </fieldset>
       <div className="setup-action">{step < 2
-        ? <button key="continue" className="button primary" type="button" onClick={continueSetup}>Continue</button>
+        ? <button key="continue" className="button primary" type="button" onClick={continueSetup}>{step === 0 ? "Set up business details" : "Review first follow-up"}</button>
         : <FormSubmitButton key="start" label={firstName ? `Start ${firstName}’s follow-up` : "Start the follow-up"} pendingLabel="Starting the follow-up…" disabled={!previewReady} describedBy={previewReady ? undefined : "starter-preview-status"} />}</div>
       <div className="skip-setup-form onboarding-alternatives"><button className="text-button" type="submit" formAction={skipOnboardingAction} formNoValidate>Skip for now</button>{step === 0 && <button type="button" className="text-button" onClick={() => switchTo("journey")}>Set up a whole pipeline instead</button>}</div>
     </ActionForm></div>

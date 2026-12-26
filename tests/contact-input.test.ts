@@ -3,6 +3,12 @@ import { buildAddressInputs, buildEmailInputs, buildPhoneInputs, normalizePhone 
 import { canonicalPhoneKey } from "../src/lib/phone-number";
 
 describe("contact input normalization", () => {
+  it("keeps phone punctuation and extensions but catches stray letters before matching", () => {
+    for (const value of ["(415) 555-0100 x123", "415 555 0100 ext. 123", "+1-415-555-0100;ext=123"]) {
+      expect(buildPhoneInputs([value], [])[0].value).toBe(value);
+    }
+    expect(() => buildPhoneInputs(["abc4155550100"], [])).toThrow(/Check the phone number/);
+  });
   it("normalizes, deduplicates, and preserves the selected primary email", () => {
     const rows = buildEmailInputs(
       [" Person@Example.COM ", "person@example.com", "other@example.com"],

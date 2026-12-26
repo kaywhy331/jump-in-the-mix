@@ -458,6 +458,7 @@ test.describe("stateful administrator security journey", () => {
     await page.goto("/calendar?new=1#schedule-event");
     await expect(page.getByText("The calendar can be read but not changed.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Save event" })).toBeDisabled();
+    await page.goto("/calendar?settings=1");
     await expect(page.getByRole("button", { name: "Import availability", includeHidden: true })).toBeDisabled();
 
     await Promise.all([

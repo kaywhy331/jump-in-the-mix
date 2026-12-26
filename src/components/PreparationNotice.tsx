@@ -120,8 +120,9 @@ export function PreparationNotice({ initial, contactId, canRetry = true, deferWh
     : status.state === "failed" ? "Your changes are saved. Try preparing follow-ups again for your business."
     : status.state === "delayed" ? "Your changes are saved. You can keep working and check again shortly."
     : "Your changes are saved. This list will update when they’re ready; you can keep working.");
-  return <aside className={`notice ${complete ? "success" : "info"} ${styles.notice}`} aria-label="Follow-up preparation" aria-busy={checking}>
-    <div role="status" aria-live="polite" aria-atomic="true"><strong>{title}</strong><p>{description}</p></div>
+  const compact = deferWhileEditing && !error && !deferred && status.state !== "failed";
+  return <aside className={`notice ${complete ? "success" : "info"} ${styles.notice}`} data-compact={compact || undefined} aria-label="Follow-up preparation" aria-busy={checking}>
+    <div role="status" aria-live="polite" aria-atomic="true"><strong>{compact && status.state === "delayed" ? "Follow-ups are taking longer." : title}</strong>{!compact && <p>{description}</p>}</div>
     <div className={styles.actions}>
       {deferred === "draft" ? <button type="button" className="button small" onClick={returnToDraft}>Return to draft</button>
         : complete ? <button type="button" className="button small" onClick={() => setDismissed(true)}>Dismiss</button>

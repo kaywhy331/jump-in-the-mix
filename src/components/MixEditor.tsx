@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ProgressBar } from "@/components/ProgressBar";
 import { SaveBar } from "@/components/SaveBar";
 import { MergeFieldEditor } from "@/components/MergeFieldEditor";
 import type { MergeFieldOption } from "@/lib/merge-field-parts";
@@ -120,6 +121,15 @@ export function MixEditor({
   /** The business's active Contact stages, or null when it has none: the stage field is shown only with stages. */
   contactStages?: ContactStageChoices | null;
 }) {
+  const [panel, setPanel] = useState<"start" | "audience" | "beats">(openStart ? "start" : "beats");
+  const showPanel = (next: typeof panel) => {
+    setPanel(next);
+    requestAnimationFrame(() => {
+      const section = formRef.current?.querySelector<HTMLElement>('[data-mix-panel="' + next + '"]');
+      section?.querySelector<HTMLElement>("summary")?.focus({ preventScroll: true });
+      section?.scrollIntoView({ block: "nearest" });
+    });
+  };
   const formRef = useRef<HTMLFormElement>(null);
   const activationInputRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(mix?.name ?? "");
@@ -235,6 +245,8 @@ export function MixEditor({
       refuse(UNCONFIRMED_SAVE);
     }
   };
+  const hasAudience = !!mix?.id || triggerMode !== "AFTER_MIX";
+  const setupSteps = hasAudience ? ["Start", "Audience", "Beats"] : ["Start", "Beats"];
   const saveLabel = status === "ACTIVE" && startsPeople ? (opensReview ? (reviewKind === "start" ? "Review and start" : reviewKind === "resume" ? "Review and turn on" : "Review and save") : reviewKind === "start" || reviewKind === "resume" ? "Save and activate" : "Save Mix") : mix?.id ? "Save Mix" : "Create a Mix";
   const submit = (event: FormEvent<HTMLFormElement>) => {
     if (mix?.id && !changedFields.length && !startsPeople) { event.preventDefault(); return; }
@@ -254,6 +266,8 @@ export function MixEditor({
     if (openedInvalid.current) return;
     openedInvalid.current = true;
     setTimeout(() => { openedInvalid.current = false; });
+    const section = (event.target as HTMLElement).closest<HTMLElement>("[data-mix-panel]")?.dataset.mixPanel;
+    if (section === "start" || section === "audience" || section === "beats") setPanel(section);
     let parent = event.target instanceof HTMLElement ? event.target.parentElement : null;
     while (parent) { if (parent instanceof HTMLDetailsElement) parent.open = true; parent = parent.parentElement; }
   };
@@ -264,9 +278,11 @@ export function MixEditor({
     {mix?.id && openedAt && <input type="hidden" name="mixUpdatedAt" value={openedAt} />}
     <input ref={activationInputRef} type="hidden" name="activationConfirmed" defaultValue="0" />
     <input type="hidden" name="workflowRevision" value={workflowRevision} />
+    <div className="mix-editor-fields">
+    {!mix?.id && <ProgressBar label="Create a Mix" steps={setupSteps} done={panel === "start" ? 0.5 : panel === "audience" ? 1.5 : setupSteps.length - 0.5} />}
     <RequiredFieldsNote />
 
-    <details className="card mix-editor-section mix-start-settings" open={openStart}>
+    <details className="card mix-editor-section mix-start-settings" data-mix-panel="start" open={panel === "start"} onToggle={e => { if (e.currentTarget.open) setPanel("start"); }}>
       <summary><strong>Name and start</strong><span>{name || "Set up this Mix"}</span></summary>
       <div className="form-grid">
         <label className="field full"><span>Mix name</span><input name="name" maxLength={160} value={name} onChange={(event) => setName(event.target.value)} placeholder="Estimate follow-up" required autoFocus={!mix?.id} /></label>
@@ -279,6 +295,16 @@ export function MixEditor({
       </div>
 
       {triggerMode === "AFTER_MIX" && <p className="muted-copy">For the person who finishes {workflowSources.find(item => item.id === sourceMixId)?.name ?? "the selected Mix"}. This connection starts future runs; it does not enroll everyone or replay previous completions.</p>}
+
+      <details className="plan-advanced-settings"><summary>Advanced Mix settings</summary><div className="form-grid">
+        <label className="field full"><span>Description (optional)</span><textarea name="description" maxLength={1200} defaultValue={mix?.description ?? ""} placeholder="What this Mix helps you remember" /></label>
+        <label className="field"><span>Goal</span><select name="category" defaultValue={planGoalLabel(mix?.category ?? "")}><option value="">None</option>{[...new Set([...categories.map(planGoalLabel), ...(mix?.category ? [planGoalLabel(mix.category)] : [])])].map((category) => <option key={category}>{category}</option>)}</select></label>
+        <label className="field"><span>Business type</span><select name="industry" defaultValue={mix?.industry ?? ""}><option value="">Any</option>{industries.map((industry) => <option key={industry}>{industry}</option>)}</select></label>
+        <label className="field full"><span>Internal approach (optional)</span><input name="framework" maxLength={160} defaultValue={mix?.framework ?? ""} /></label>
+      </div></details>
+    </details>
+    {hasAudience && <details className="card mix-editor-section mix-start-settings" data-mix-panel="audience" open={panel === "audience"} onToggle={e => { if (e.currentTarget.open) setPanel("audience"); }}>
+      <summary><strong>Audience</strong><span>{assignAllContacts ? "Everyone" : selectedGroups.length ? selectedGroups.length + (selectedGroups.length === 1 ? " tag" : " tags") : "Choose people later"}</span></summary>
       <div className="audience-options" id="mix-audience" hidden={triggerMode === "AFTER_MIX" && !mix?.id}>
         <h3>Who is this Mix for?</h3>
         <label className="checkbox-card"><input type="checkbox" name="assignAllContacts" checked={assignAllContacts} onChange={(event) => setAssignAllContacts(event.target.checked)} /><span><strong>Everyone</strong><small>{activeContactCount.toLocaleString()} active {activeContactCount === 1 ? "person" : "people"}, and anyone you add later</small></span></label>
@@ -290,15 +316,9 @@ export function MixEditor({
       </div>
 
       {contactStages && <div className="mix-stage-choice"><label className="field"><span>Contact stage</span><select name="stageId" aria-describedby="mix-stage-hint" value={stageId} onChange={(event) => setStageId(event.target.value)}><option value="">None</option>{contactStages.stages.map((stage) => <option key={stage.id} value={stage.id}>{stage.name}</option>)}</select></label><small id="mix-stage-hint">People who start this Mix move to this stage, and only the label changes. Choosing a stage moves no one already in the Mix. Adding a tag moves everyone it covers, and Everyone moves people who have no stage yet, after a review.{contactStages.paused ? " Automatic transitions are paused, so no one moves until you turn them back on." : ""} <Link href="/settings/journey">Manage Contact stages</Link></small></div>}
-
-      <details className="plan-advanced-settings"><summary>Advanced Mix settings</summary><div className="form-grid">
-        <label className="field full"><span>Description (optional)</span><textarea name="description" maxLength={1200} defaultValue={mix?.description ?? ""} placeholder="What this Mix helps you remember" /></label>
-        <label className="field"><span>Goal</span><select name="category" defaultValue={planGoalLabel(mix?.category ?? "")}><option value="">None</option>{[...new Set([...categories.map(planGoalLabel), ...(mix?.category ? [planGoalLabel(mix.category)] : [])])].map((category) => <option key={category}>{category}</option>)}</select></label>
-        <label className="field"><span>Business type</span><select name="industry" defaultValue={mix?.industry ?? ""}><option value="">Any</option>{industries.map((industry) => <option key={industry}>{industry}</option>)}</select></label>
-        <label className="field full"><span>Internal approach (optional)</span><input name="framework" maxLength={160} defaultValue={mix?.framework ?? ""} /></label>
-      </div></details>
-    </details>
-    <section className="card mix-editor-section mix-beats-section" aria-label="Beats">
+    </details>}
+    <details className="card mix-editor-section mix-start-settings mix-beats-section" data-mix-panel="beats" open={panel === "beats"} onToggle={e => { if (e.currentTarget.open) setPanel("beats"); }}>
+      <summary><strong>Beats</strong><span>{sequence.length} {sequence.length === 1 ? "Beat" : "Beats"}</span></summary>
       <p className="mix-beats-help">Day 0 is the start date. Each Beat prepares one follow-up.</p>
       {removedStep && <p role="status">Beat removed. <button type="button" className="text-button" onClick={() => { setSequence(current => { const next = [...current]; next.splice(Math.min(removedStep.index, next.length), 0, removedStep.item); return next; }); setRemovedStep(null); }}>Undo Beat removal</button></p>}
       <div className={styles.sequenceList}>{sequence.map((item, index) => {
@@ -324,10 +344,6 @@ export function MixEditor({
               : <label className="field mix-beat-minutes"><span>{item.anchor === "VISIT_COMPLETED" ? "Minutes after completion" : "Minutes"}</span><input id={fieldId("minutes")} type="number" step={1} min={0} max={MAX_STEP_OFFSET_MINUTES} value={item.offsetMinutes} onChange={(event) => updateStep(index, { offsetMinutes: event.target.value })} required /></label>}
             {item.anchor !== "CALENDAR_DAY" && item.anchor !== "VISIT_COMPLETED" && <label className="field"><span>Before or after</span><select id={fieldId("direction")} value={item.before ? "before" : "after"} onChange={(event) => updateStep(index, { before: event.target.value === "before" })}><option value="before">{item.anchor === "APPOINTMENT_END" ? "Before it ends" : "Before it starts"}</option><option value="after">{item.anchor === "APPOINTMENT_END" ? "After it ends" : "After it starts"}</option></select></label>}
 
-          </div>
-          <div className="form-grid mix-beat-message">
-            {item.channel === "EMAIL" && <MergeFieldEditor label="Subject" fields={customFields} name={`inlineSubject-${index}`} value={item.subject} onChange={subject => updateStep(index, { subject })} maxLength={300} multiline={false} required />}
-            {written ? <MergeFieldEditor label="Message" fields={customFields} name={`inlineBody-${index}`} value={item.body} onChange={body => updateStep(index, { body })} required /> : <MergeFieldEditor label={item.channel === "VOICEMAIL" ? "Voicemail" : "Call notes"} fields={customFields} includePrivate={item.channel === "PHONE_CALL"} name={`inlineScript-${index}`} value={item.script} onChange={script => updateStep(index, { script })} placeholder="What should you remember to ask?" required />}
           </div>
           <details className="mix-beat-options"><summary aria-label={`Options for Beat ${index + 1}`} title={`Options for Beat ${index + 1}`}><AppIcon name="more" /><span>Timing, versions and order</span></summary>
           <div className="mix-beat-options-body">
@@ -358,13 +374,17 @@ export function MixEditor({
           {item.anchor === "CALENDAR_DAY" && <details className="step-advanced-settings"><summary>More timing options</summary><div className="form-grid"><label className="field"><span>Position</span><select value={signedOffset < 0 ? "before" : "after"} onChange={(event) => updateStep(index, { dayOffset: event.target.value === "before" ? -Math.abs(item.dayOffset) : Math.abs(item.dayOffset) })} disabled={triggerMode === "MANUAL_START"}><option value="after">On or after the start</option><option value="before">Before the date</option></select></label><label className="field"><span>Specific time (optional)</span><input type="time" value={timeValue(item.sendTimeMinutes)} onChange={(event) => updateStep(index, { sendTimeMinutes: minutesValue(event.target.value) })} /></label><label className="field full"><span>Planned date (optional)</span><input type="datetime-local" value={item.plannedAt} onChange={(event) => updateStep(index, { plannedAt: event.target.value })} /><small>Becomes due at this date and time, in your timezone, for every contact who has reached this Beat.</small></label></div></details>}
           <div className="mix-beat-reorder"><button className="button small" type="button" onClick={() => moveStep(index, -1)} disabled={index === 0} aria-label={`Move Beat ${index + 1} up`}><AppIcon name="arrowUp" />Move up</button><button className="button small" type="button" onClick={() => moveStep(index, 1)} disabled={index === sequence.length - 1} aria-label={`Move Beat ${index + 1} down`}><AppIcon name="arrowDown" />Move down</button><button className="button small danger" type="button" onClick={() => removeStep(index)} disabled={sequence.length === 1}><AppIcon name="trash" />Remove</button></div>
           </div></details>
+          <div className="form-grid mix-beat-message">
+            {item.channel === "EMAIL" && <MergeFieldEditor label="Subject" fields={customFields} name={`inlineSubject-${index}`} value={item.subject} onChange={subject => updateStep(index, { subject })} maxLength={300} multiline={false} required />}
+            {written ? <MergeFieldEditor label="Message" fields={customFields} name={`inlineBody-${index}`} value={item.body} onChange={body => updateStep(index, { body })} required /> : <MergeFieldEditor label={item.channel === "VOICEMAIL" ? "Voicemail" : "Call notes"} fields={customFields} includePrivate={item.channel === "PHONE_CALL"} name={`inlineScript-${index}`} value={item.script} onChange={script => updateStep(index, { script })} placeholder="What should you remember to ask?" required />}
+          </div>
           </details>
         </fieldset>;
       })}</div>
       <button className="text-button mix-add-beat" type="button" onClick={addStep}><AppIcon name="plus" />Add a Beat</button>
-    </section>
+    </details>
 
-    {mix?.id && <p className="muted-copy">Saving changes the reusable Mix for new work. A person’s running Journey keeps its saved wording, Beats and connections. Review that person’s progress to change or stop existing work.</p>}
+    {mix?.id && <p className="muted-copy">Changes apply to new work. To update an active Journey, open the person’s progress.</p>}
     <SchedulePreview timezone={workspaceTimezone} steps={sequence.map(item => ({ anchor: item.anchor, offsetMinutes: signedMinutes(item), dayOffset: item.dayOffset, sendTimeMinutes: item.sendTimeMinutes, plannedAt: item.plannedAt }))} />
     <ReviewDialog open={reviewOpen} onClose={() => setReviewOpen(false)} title={reviewKind === "start" ? "Start this Mix?" : reviewKind === "resume" ? "Turn this Mix back on?" : "Save these changes?"} description={reviewKind === "start" ? "Check the audience and schedule before starting." : reviewKind === "resume" ? "Check what turning it back on does." : reviewKind === "reschedule" ? "Changing when this Mix starts reschedules everyone it covers." : "Check who this save starts before saving."}>{reviewKind === "resume" ? <div className={styles.reviewWarnings}><p>{`Turning it back on brings back the follow-ups it held for the people in it${assignAllContacts ? ", and starts anyone Everyone covers who isn’t in it yet" : ""}.`}</p>{pausedGroupIds.length > 0 && <p>{`It also starts the people in the ${pausedGroupIds.length === 1 ? "tag" : "tags"} added while it was paused.`}</p>}{retriggers && <p>Changing when it starts also reschedules everyone it covers.</p>}</div> : <div className={styles.reviewGrid}><div><strong>{audience.data ? audienceEstimate.toLocaleString() : "Checking…"}</strong><span>people</span></div><div><strong>{sequence.length}</strong><span>Beats each</span></div><div><strong>{audience.data ? projectedFollowUps.toLocaleString() : "Checking…"}</strong><span>potential follow-ups</span></div>{visitBeats > 0 && <div><strong>{visitBeats}</strong><span>{visitBeats === 1 ? "Beat waits for a visit" : "Beats wait for a visit"}</span></div>}</div>}<div className={styles.reviewWarnings}>{audience.error && <p className="notice error" role="alert">{audience.error} <button type="button" onClick={audience.retry}>Retry audience check</button></p>}{reviewKind !== "resume" && <p>People in multiple tags count once. Dates, pauses and scheduling rules determine the actual prepared follow-ups.</p>}{stageCounted && audience.data?.stageMoves !== undefined && <p>{audience.data.stageMoves ? `${reviewKind === "resume" ? "Turning it back on" : savingMore ? "Saving" : "Starting"} moves ${audience.data.stageMoves.toLocaleString()} ${audience.data.stageMoves === 1 ? "person" : "people"} to ${stageName}${audience.data.stageMovesFromOtherStages ? `, including ${audience.data.stageMovesFromOtherStages.toLocaleString()} now in another stage` : ""}. Pausing, removing or stopping the Mix doesn’t move them back.` : contactStages?.paused ? `No one moves to ${stageName}: automatic transitions are paused.` : `No one moves to ${stageName}.`}</p>}{reviewKind === "start" && !audienceChosen && (triggerMode === "MANUAL_START" ? <p>No one is enrolled yet. Line this Mix up with a visit from the calendar, or start it from one person’s page.</p> : <p className="notice error">Choose who gets this Mix.</p>)}{reviewKind !== "resume" && visitBeats > 0 && audienceEstimate > 0 && <p>{visitBeats === sequence.length ? "Every Beat is timed from an appointment, so these people get nothing until you line this Mix up with one of their visits from the calendar." : `The ${visitBeats} ${visitBeats === 1 ? "Beat" : "Beats"} timed from an appointment ${visitBeats === 1 ? "runs" : "run"} only for a visit you line up from the calendar; these people get the ${calendarBeats} calendar-day ${calendarBeats === 1 ? "Beat" : "Beats"}.`}</p>}{channels.includes("EMAIL") && (audience.data?.missingEmail ?? 0) > 0 && <p>{audience.data?.missingEmail} {reviewKind === "start" ? "selected people" : "people in this Mix’s audience"} have no email.</p>}{channels.some((channel) => channel !== "EMAIL") && (audience.data?.missingPhone ?? 0) > 0 && <p>{audience.data?.missingPhone} {reviewKind === "start" ? "selected people" : "people in this Mix’s audience"} have no phone.</p>}</div><div className="form-actions"><button className="button" type="button" onClick={() => setReviewOpen(false)}>Keep editing</button><button className="button primary" type="button" disabled={!canStart} onClick={confirmActivation}>{reviewKind === "start" ? "Start the Mix" : reviewKind === "resume" ? "Turn it back on" : "Save the Mix"}</button></div></ReviewDialog>
 
@@ -374,7 +394,15 @@ export function MixEditor({
     {saveError && <p ref={saveErrorRef} tabIndex={-1} role="alert" className="notice error">{saveError}</p>}
     <p id="mix-save-consequence" className="muted-copy" aria-live="polite">{mixEditConsequenceText(consequence, nextSave)}</p>
     {status === "ACTIVE" && startsPeople && !opensReview && <button className="button" type="button" onClick={() => { if (formRef.current?.reportValidity()) setReviewOpen(true); }}>Review first</button>}
-    <SaveBar cancelHref={mix?.id ? `/mixes?mix=${encodeURIComponent(mix.id)}` : "/mixes"}
-      label={saveLabel} saveLabel={saveLabel} describedBy="mix-save-consequence" />
+    </div>
+    {!mix?.id && panel !== "beats" ? <div className="save-area">
+      <div className="save-bar"><button type="button" className="button primary" onClick={() => {
+        const firstInvalid = formRef.current?.querySelector<HTMLInputElement | HTMLSelectElement>('[data-mix-panel="start"] :is(input, select, textarea):invalid');
+        if (firstInvalid) { firstInvalid.reportValidity(); return; }
+        showPanel(panel === "start" && hasAudience ? "audience" : "beats");
+      }}>{panel === "start" && hasAudience ? "Choose audience" : "Edit Beats"}</button></div>
+      <Link className="text-button save-cancel" href="/mixes">Cancel</Link>
+    </div> : <SaveBar cancelHref={mix?.id ? `/mixes?mix=${encodeURIComponent(mix.id)}` : "/mixes"}
+      label={saveLabel} saveLabel={saveLabel} describedBy="mix-save-consequence" />}
   </form>;
 }

@@ -34,7 +34,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   const targetMfa = target ? await prisma.adminMfaCredential.findUnique({ where: { userId: target.id }, select: { enabledAt: true } }) : null;
   const href = (page:number) => adminQuery("/admin/team", { view, q, page });
   const date = (value:Date) => formatDateTime(value,display);
-  return <div className="page"><header className="page-header"><div><h1>{PAGE_NAME}</h1></div>{view !== "add" && <Link className="button primary" href="/admin/team?view=add">Add a person</Link>}</header>
+  return <div className="page"><header className="page-header"><div><h1>{PAGE_NAME}</h1></div></header>
     <UrlErrorNotice params={params} viewer={session} />{params.saved && <Notice>Staff access updated. The person must sign in again.</Notice>}{params.invitation === "queued" && <Notice>Staff invitation queued. The recipient must accept and set up MFA.</Notice>}{params.invitation === "updated" && <Notice>Staff invitation updated.</Notice>}
     <nav className="admin-content-tabs" aria-label="Team views">{[["roster", "Staff"], ["invitations", "Invitations"], ["add", "Add a person"]].map(([key,label]) => <Link key={key} href={adminQuery("/admin/team", { view:key })} aria-current={view===key ? "page" : undefined}>{label}</Link>)}<Link href="/account/admin-mfa">Your security</Link></nav>
     {view !== "add" && <form method="get" className="admin-library-search live-search-form"><input name="view" type="hidden" value={view} /><label className="field"><span>{view === "roster" ? "Search staff name or email" : "Search invitation email"}</span><input name="q" type="search" defaultValue={q} maxLength={254} /></label><button className="button" type="submit">Search</button></form>}

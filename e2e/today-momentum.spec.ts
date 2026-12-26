@@ -62,6 +62,50 @@ const doneCount = (page: Page) => page.locator("details.today-queue-group:not([d
 const openReview = (page: Page) => page.locator(".follow-up-review-sheet[open]");
 const confirmationOf = (scope: Locator, id: string) => scope.locator(`[data-follow-up-undo][data-jump-workflow="${id}"]`);
 const status = async (id: string) => (await prisma.jump.findUniqueOrThrow({ where: { id } })).status;
+test("desktop shows the overdue time once and keeps the breakdown and Mix dates accessible", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/jumps"); await ready(page);
+  const panel = openReview(page);
+  await expect(panel).toBeVisible();
+  await expect(page.locator(".due-pill.overdue")).toHaveText("1 day overdue");
+  await expect(panel.locator(".review-time")).toBeHidden();
+  await expect(page.locator(".today-work-categories")).toBeHidden();
+  await expect(page.locator(".today-pagination")).toHaveCount(0);
+  await page.locator(".today-progress summary").press("Enter");
+  await expect(page.getByRole("list", { name: "Work categories" })).toContainText("Overdue · 1");
+  await expect(panel.locator(".review-beat-rhythm")).toBeHidden();
+  await panel.locator(".review-dates summary").press("Enter");
+  await expect(panel.getByRole("list", { name: "Follow-up dates in this Mix" }).getByRole("link")).toHaveCount(2);
+  await untouched(ids[0]);
+});
+
+test("recording an outcome in Today updates progress and opens the next review only after save", async ({ page }) => {
+  await page.goto("/jumps");
+  await ready(page);
+  if (!await openReview(page).count()) await page.locator(`[data-jump-workflow="${ids[0]}"] [data-review-trigger]`).click();
+  const panel = openReview(page);
+  const progress = page.getByRole("progressbar", { name: "Follow-ups completed today" });
+  await expect(progress).toHaveAttribute("aria-valuenow", "0");
+  await panel.getByRole("button", { name: "Record outcome" }).click();
+  await panel.getByRole("radio", { name: "Rescheduled" }).check();
+  await expect(panel.locator(".review-reschedule")).toBeVisible();
+  await panel.getByRole("radio", { name: "Sent", exact: true }).check();
+  await panel.getByLabel(/Outcome note/).fill("Requested a second estimate.");
+  await panel.getByLabel("Keep note private").check();
+  await untouched(ids[0]);
+  const request = page.waitForRequest(req => req.url().endsWith(`/jumps/${ids[0]}/outcome`) && req.method() === "POST");
+  await panel.getByRole("button", { name: "Save outcome" }).click();
+  const submitted = (await request).postDataJSON();
+  expect(submitted).toMatchObject({ outcome: "COMPLETED", visibility: "PRIVATE", note: "Requested a second estimate." });
+  expect(submitted).not.toHaveProperty("nextDate");
+  await expect.poll(() => status(ids[0])).toBe("DONE");
+  await expect(progress).toHaveAttribute("aria-valuenow", "1");
+  await expect(panel.locator(".sheet-header h2")).toHaveText(names[1]);
+  await confirmationOf(panel, ids[0]).getByRole("button", { name: "Undo" }).click();
+  await expect(progress).toHaveAttribute("aria-valuenow", "0");
+  await expect.poll(() => status(ids[0])).toBe("PENDING");
+});
+
 /** Inside a review the Undo keeps its own size beside its words, as in the floating stack. */
 async function undoBesideWords(confirmation: Locator) {
   const undo = (await confirmation.getByRole("button", { name: "Undo", exact: true }).boundingBox())!;

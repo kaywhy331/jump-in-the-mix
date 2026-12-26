@@ -33,7 +33,7 @@ export type ContactCandidate = { id: string; displayName: string; matched: Array
  */
 export class ContactChoiceRequiredError extends Error {
   constructor(public readonly candidates: ContactCandidate[]) {
-    super("More than one saved person matches the phone or email you entered. Choose who this visit is with.");
+    super("Several contacts share these details. Choose the person for this visit.");
     this.name = "ContactChoiceRequiredError";
   }
 }

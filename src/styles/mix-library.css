@@ -113,7 +113,7 @@
   /* List and Mix share the screen here, so the open Mix keeps the one violet button. */
   .mix-library-shell:has(> .mix-edit-columns .save-bar) .mix-directory-actions .button.primary { border-color: var(--border); background: var(--raised); color: var(--text); }
   .mix-phone-panes { display: none; }
-  .mix-library-shell { display: grid; grid-template-columns: 360px minmax(0, 1fr); min-height: 100dvh; }
+  .mix-library-shell { display: grid; grid-template-columns: var(--workspace-directory) minmax(0, 1fr); min-height: 100dvh; }
   .mix-library-directory { padding: 28px 24px; border-right: 1px solid var(--line); }
   .mix-directory-header h1 { font-size: var(--type-title); }
   .mix-library-directory .mix-library-nav { margin-inline: -16px; }
@@ -123,9 +123,46 @@
   .mix-context-pane { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 0 var(--space-5); padding: 0 28px 40px; border-top: 0; }
   .mix-library-shell > .empty-state { align-self: start; margin: 40px 28px; }
 }
+
+.mix-editor-fields { display: grid; gap: var(--space-2); align-content: start; min-width: 0; grid-template-columns: minmax(0,1fr); }
+.mix-editor-form .mix-editor-fields > .mix-editor-section { padding-block: 0; margin: 0; }
+.mix-editor-form .mix-editor-fields > .mix-editor-section[open] { padding-bottom: var(--space-2); }
+.mix-editor-fields > details > summary { min-height: 48px; cursor: pointer; align-items: center; }
+.mix-editor-fields .mix-start-settings a { display: inline-flex; align-items: center; min-height: 44px; }
+.mix-editor-fields > details[open] > summary { margin-bottom: var(--space-2); }
+.mix-editor-form .mix-editor-fields .mix-beat-options { margin: 0 0 var(--space-1); }
+.mix-editor-fields .mix-beat-options > summary { margin-inline: 0; }
+.mix-editor-fields .group-choice-grid { max-height: 16rem; overflow-y: auto; }
+.mix-editor-fields .mix-beat-message { min-width: 0; }
+@media (max-width: 900px) and (min-height: 600px) {
+  /* Give the scrollable editor and its actions separate rows. */
+  .mix-editor-form.simple-plan-editor {
+    display: grid; grid-template-rows: minmax(0, 1fr) auto;
+    /* With enlarged text, let the page scroll before the fields collapse. */
+    --editor-heading: 10rem;
+    max-height: max(60dvh, 100dvh - var(--phone-nav-height, 0px) - var(--editor-heading));
+    gap: var(--space-2);
+  }
+  .mix-editor-form .mix-editor-fields {
+    overflow-y: auto; overflow-x: hidden; padding: var(--space-1);
+    margin-inline: calc(-1 * var(--space-1)); scroll-padding-block: var(--space-3);
+  }
+  .mix-editor-form .mix-editor-fields :is(input,select,textarea,summary,button,a) { scroll-margin-block: var(--space-2); }
+  .mix-editor-form > .save-area {
+    display: grid; grid-template-columns: minmax(0,1fr) auto; gap: var(--space-2);
+    align-items: center; background: var(--page); padding-block: var(--space-2); border-top: 1px solid var(--line);
+  }
+  .mix-editor-form .save-area :is(.save-bar,.save-cancel) { grid-column: auto; position: static; box-shadow: none; }
+  .mix-editor-form .save-cancel { padding-inline: var(--space-2); }
+  @media (min-width: 601px) {
+    .mix-editor-form.simple-plan-editor { --editor-heading: 14.5rem; }
+  }
+  @media (max-width: 360px) {
+    .mix-editor-form.simple-plan-editor { --editor-heading: 13.5rem; }
+  }
+}
 @media (min-width: 1700px) {
-  .mix-library-shell { grid-template-columns: 440px minmax(0, 1fr); }
-  .mix-workspace-page .mix-edit-columns { display: grid; grid-template-columns: minmax(0, 1fr) 340px; align-items: start; gap: 0; }
+  .mix-workspace-page .mix-edit-columns { display: grid; grid-template-columns: minmax(0, 1fr) var(--workspace-context); align-items: start; gap: 0; }
   .mix-workspace-page .mix-editor-workspace { padding: 40px clamp(28px, 3.44vw, 66px); }
   .mix-context-pane { display: block; align-self: stretch; min-height: 100dvh; padding: 40px 28px; border-left: 1px solid var(--line); }
 }

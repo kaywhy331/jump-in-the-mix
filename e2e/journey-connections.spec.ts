@@ -32,7 +32,7 @@ test.beforeEach(async ({ context, page }) => {
   await prisma.$transaction(db => saveWorkflowConfiguration(db, workspaceId, emptyWorkflow(), current?.revision ?? 0, userId));
   await context.addCookies([{ name: "jitm_session", value: token, url: process.env.APP_URL!, httpOnly: true, sameSite: "Strict" }]);
   await page.setViewportSize({ width: 1440, height: 1200 });
-  await page.goto("/journey", { waitUntil: "networkidle" });
+  await page.goto("/journey?tools=progress", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Reset zoom to 100%", exact: true }).click();
 });
 test.afterEach(() => expect(failures).toEqual([]));

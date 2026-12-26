@@ -3,6 +3,10 @@ import { inferQuickCaptureReview } from "../src/lib/quick-add-capture";
 
 const now = new Date("2026-09-20T12:00:00Z");
 describe("combined Quick Add review", () => {
+  it.each(["Spoke with", "Talked with", "Talked to"])("uses the contact name after %s in a conversation note", phrase => {
+    const review = inferQuickCaptureReview(`${phrase} Sarah Chen today. Follow up tomorrow about the estimate.`, now, "UTC");
+    expect(review.name).toBe("Sarah Chen");
+  });
   it.each(["Meet Morgan", "Meet with Morgan", "Coffee with Morgan"])("keeps the named person and separates dates in %s", start => {
     const review = inferQuickCaptureReview(`${start} Friday at 2pm, then text them Monday about the estimate`, now, "UTC");
     expect(review.name).toBe("Morgan");

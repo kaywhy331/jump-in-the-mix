@@ -205,7 +205,7 @@ test("the New contacts setting preselects its Mix in Add a contact and Quick Add
   await Promise.all([page.waitForURL(/\/settings\/new-contacts$/), page.getByRole("link", { name: /^New contacts/ }).click()]);
   await page.getByRole("radio", { name: /Add them to a Mix/ }).check();
   await page.getByLabel("Mix for new contacts", { exact: true }).selectOption({ label: "Stay in touch" });
-  await Promise.all([page.waitForURL(/saved=1/), page.getByRole("button", { name: "Save", exact: true }).click()]);
+  await Promise.all([page.waitForURL(/saved=1/), page.getByRole("button", { name: "Save contact defaults", exact: true }).click()]);
   await expect(page.locator(".notice.success").filter({ hasText: "New contacts setting saved." })).toBeVisible();
   await expect(page.getByRole("radio", { name: /Add them to a Mix/ })).toBeChecked();
 
@@ -226,7 +226,7 @@ test("the New contacts setting preselects its Mix in Add a contact and Quick Add
   await ready(page);
   await page.getByRole("heading", { name: "Contacts", exact: true }).click(); await page.keyboard.press("n");
   await page.locator("#quick-add-capture").fill(`Met Indigo ${suffix} at the open house`);
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Review updates", exact: true }).click();
   const proposal = page.locator(".quick-add-proposal");
   await proposal.getByLabel("Name or search for someone", { exact: true }).fill(`Indigo ${suffix}`);
   await expect(proposal.getByRole("combobox", { name: /^Add to a Mix/ })).toHaveValue(nurtureMixId);
@@ -270,7 +270,7 @@ test("Add a contact and Quick Add open as each setting means, and a stage's Mix 
   await page.goto("/contacts"); await ready(page);
   await page.getByRole("heading", { name: "Contacts", exact: true }).click(); await page.keyboard.press("n");
   await page.locator("#quick-add-capture").fill(`Met Kit ${suffix} at the open house`);
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Review updates", exact: true }).click();
   const proposal = page.locator(".quick-add-proposal");
   await proposal.getByLabel("Name or search for someone", { exact: true }).fill(`Kit ${suffix}`);
   await expect(proposal.getByRole("combobox", { name: /^Add to a Mix/ })).toHaveValue("");

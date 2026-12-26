@@ -3,6 +3,7 @@ import { mkdir, appendFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { prisma } from "../src/lib/prisma";
 import { axeInPage } from "./axe-in-page";
+import { openMixSection } from "./mix-editor";
 
 const original = "  Hi {{First Name}},\r\nYour {{contact.custom.policy_number}}.\n{{SMS Signature}}\t ";
 const output = ".artifacts/uxa08";
@@ -38,7 +39,7 @@ test("unchanged save preserves the whole Mix and field insertion preserves exact
   await open(page);
   const before = await stored();
   const message = page.getByRole("textbox", { name: "Message", exact: true });
-  await expect(message.locator(".merge-field-chip")).toHaveText(["First Name", "Policy number", "SMS Signature"]);
+  await expect(message.locator(".merge-field-chip")).toHaveText(["First Name", "Policy number", "Text signature"]);
   await expect(message).not.toContainText("{{");
   await page.getByRole("button", { name: "Save Mix", exact: true }).click();
   expect(await stored()).toEqual(before);
@@ -65,6 +66,7 @@ test("create validates, retains failed saves, and supports typed fields and alte
   await page.goto("/mixes/new?custom=1");
   await page.getByLabel("Mix name", { exact: true }).fill("Created with fields");
   await page.getByRole("combobox", { name: "When should it start?", exact: true }).selectOption("MANUAL_START");
+  await openMixSection(page, "beats");
   const message = page.getByRole("textbox", { name: "Message", exact: true });
   await page.getByRole("button", { name: "Create a Mix" }).click();
   await expect(message).toHaveAttribute("aria-invalid", "true");
@@ -136,6 +138,7 @@ test("insertion replaces a selection, clipboard keeps tokens, and deleting a chi
 
 test("typing a field supports undo and redo without losing wording", async ({ page }) => {
   await page.goto("/mixes/new?custom=1");
+  await openMixSection(page, "beats");
   const message = page.getByRole("textbox", { name: "Message", exact: true });
   await expect(message).toBeEditable();
   await message.focus();
@@ -161,11 +164,14 @@ test("both themes, full width matrix, short height, keyboard and enlarged text",
       await bar.scrollIntoViewIfNeeded();
       const metrics = await page.evaluate(() => {
         const bar = document.querySelector(".mix-editor-form .save-bar")!;
-        return { overflow: document.documentElement.scrollWidth > innerWidth, position: getComputedStyle(bar).position, barHeight: bar.getBoundingClientRect().height };
+        const fields = document.querySelector(".mix-editor-form .mix-editor-fields")!;
+        // On a phone the fields scroll in their own row, so the bar under them needs no sticking.
+        const ownRow = /auto|scroll/.test(getComputedStyle(fields).overflowY) && bar.getBoundingClientRect().bottom <= innerHeight;
+        return { overflow: document.documentElement.scrollWidth > innerWidth, position: ownRow ? "own row" : getComputedStyle(bar.closest(".save-area")!).display === "contents" ? getComputedStyle(bar).position : getComputedStyle(bar.closest(".save-area")!).position, barHeight: bar.getBoundingClientRect().height };
       });
       expect(metrics.overflow, `${theme} ${width}x${height}`).toBe(false);
       // Save stays in reach at every width; a short screen keeps its height for the form (JITM-07 §2.26).
-      expect(metrics.position).toBe(height <= 480 ? "static" : "sticky");
+      expect(height <= 480 ? ["static"] : ["sticky", "own row"], `${theme} ${width}x${height} Save stays in reach`).toContain(metrics.position);
       const insertBounds = await page.getByRole("button", { name: "Insert field", exact: true }).first().boundingBox();
       expect(insertBounds!.width).toBeGreaterThanOrEqual(44); expect(insertBounds!.height).toBeGreaterThanOrEqual(44);
       await page.screenshot({ path: `${output}/${info.project.name}-${theme}-${width}x${height}.png` });

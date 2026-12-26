@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { expect, test, type Page, type BrowserContext } from "@playwright/test";
+import { openSection } from "./open-section";
 import { prisma } from "../src/lib/prisma";
 import { openTestAdmission } from "../tests/helpers/admission-fixture";
 import { encryptIntegrationCredentials } from "../src/lib/integration-crypto";
@@ -27,6 +28,7 @@ async function enter(page: Page) {
   await page.getByLabel("Total account and reservation limit").fill("1");
   await page.getByLabel("Outstanding invitation limit").fill("1");
   await page.getByLabel("Pause new member referrals").check();
+  await openSection(page, "Confirm changes");
   await page.getByLabel("Reason for admission change").fill(reason);
   await page.getByLabel("Your administrator password").fill(password);
 }
@@ -116,6 +118,7 @@ test("fresh MFA saves 1/1 unpaused; success cannot be forged in a URL and zero s
   expect(await policy()).toMatchObject({ accountCeiling: 1, outstandingCeiling: 1, collectionPaused: false, grantsPaused: false, referralsPaused: false, redemptionPaused: false });
   expect(await saves()).toBe(1);
   await page.getByLabel("Outstanding invitation limit").fill("0");
+  await openSection(page, "Confirm changes");
   await page.getByLabel("Reason for admission change").fill("Synthetic zero limit preserves warning");
   await page.getByLabel("Your administrator password").fill(password);
   await save(page);
@@ -169,6 +172,7 @@ test("failed password and reason validation retain the draft without a commit", 
   await expect(page.locator(".notice.error")).toContainText("current administrator password");
   await expectDraft(page);
   await page.reload(); await expectDraft(page);
+  await openSection(page, "Confirm changes");
   await page.getByLabel("Reason for admission change").fill("short");
   await page.getByLabel("Your administrator password").fill(password);
   await page.locator('form').filter({ has: page.getByLabel("Reason for admission change") }).evaluate((form: HTMLFormElement) => { form.noValidate = true; });
@@ -177,6 +181,7 @@ test("failed password and reason validation retain the draft without a commit", 
   await expect(page.getByLabel("Reason for admission change")).toHaveValue("short");
   await expect(page.getByLabel("Your administrator password")).toHaveValue("");
   expect(await policy()).toEqual(before); expect(await saves()).toBe(0);
+  await openSection(page, "Confirm changes");
   await page.getByLabel("Reason for admission change").fill(reason);
   await page.getByLabel("Outstanding invitation limit").fill("2");
   await page.getByLabel("Your administrator password").fill(password);

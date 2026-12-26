@@ -43,9 +43,9 @@ test("Today rows use the export's name and avatar sizes and sentence-case queue 
       const card = page.locator(`[data-jump-workflow="${jumpId}"]:visible`);
       await expect(card).toBeVisible();
       expect(await px(card.locator(".jump-card-heading h3"), "font-size")).toBe(16);
+      // A person's second row, under the first, has no avatar of its own.
       const avatar = card.locator(".jump-person-avatar");
-      const box = await avatar.boundingBox();
-      expect(Math.round(box!.width)).toBe(40); expect(Math.round(box!.height)).toBe(40);
+      if (await avatar.isVisible()) { const box = await avatar.boundingBox(); expect(Math.round(box!.width)).toBe(40); expect(Math.round(box!.height)).toBe(40); }
       for (const heading of await page.locator(".today-page .section-label h2:visible").all()) await expect(heading).toHaveCSS("text-transform", "none");
       // The time pill still fits beside a long name at the narrowest phone width. When the card is "Next up" it bleeds
       // 8 px into the page gutter by design, so measure the card's own contents and the page, not the row around it.
@@ -64,10 +64,10 @@ test("phone controls on Calendar, Journey, Marketplace and Contacts are 44 px ta
   await signIn(page);
   await page.setViewportSize(phone);
   await page.goto("/calendar");
-  await expectTargets(page.locator(".calendar-page .calendar-week-nav .button"), "calendar week navigation");
+  await expectTargets(page.locator(".plan-nav :is(a, button)"), "calendar navigation");
   await page.goto("/calendar?new=1");
   await expectTargets(page.locator(".calendar-form-row .when-chip"), "calendar duration chips");
-  await page.goto("/journey");
+  await page.goto("/journey?tools=progress");
   await openMixes(page);
   await openMapOptions(page);
   await expectTargets(page.locator('[aria-label="Journey view"] button'), "Journey view tabs");

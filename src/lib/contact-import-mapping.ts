@@ -1,4 +1,4 @@
-import { isValidEmail, normalizeEmail, normalizePhone } from "@/lib/contact-input";
+import { hasUnexpectedPhoneText, isValidEmail, normalizeEmail, normalizePhone } from "@/lib/contact-input";
 import { CONTACT_NAME_MAX_LENGTH, contactNamesOverLimit, importNameTooLongMessage } from "@/lib/field-validation";
 import { cleanImportValue, normalizedImportText, stableImportHash, stableKey } from "@/lib/contact-import-shared";
 import type {
@@ -179,55 +179,65 @@ function isValidCalendarDate(year: number, month: number, day: number): boolean 
   return date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day;
 }
 
-export function parseImportDate(value: string): { dateValue: string | null; month: number | null; day: number | null } | null {
+export type ImportDateOrder = "MDY" | "DMY";
+
+const numericDate = /^(\d{1,2})([/.-])(\d{1,2})(?:\2(\d{2}|\d{4}))?$/;
+const monthNames = "january february march april may june july august september october november december".split(" ");
+
+// Keep the calendar day in the file, even when an exported timestamp has an offset.
+export function parseImportDate(value: string, order: ImportDateOrder = "MDY"): { dateValue: string | null; month: number; day: number } | null {
   const raw = value.trim();
-  if (!raw) return null;
-
-  let match = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (!match) match = raw.match(/^(\d{4})(\d{2})(\d{2})$/);
-  if (match) {
-    const year = Number(match[1]);
-    const month = Number(match[2]);
-    const day = Number(match[3]);
-    if (!isValidCalendarDate(year, month, day)) return null;
-    return { dateValue: `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`, month, day };
+  function date(year: number | null, month: number, day: number) {
+    if (!isValidCalendarDate(year ?? 2000, month, day)) return null;
+    const dateValue = year === null ? null : [String(year).padStart(4, "0"), String(month).padStart(2, "0"), String(day).padStart(2, "0")].join("-");
+    return { dateValue, month, day };
   }
 
-  match = raw.match(/^--(\d{2})-?(\d{2})$/) ?? raw.match(/^(\d{1,2})\/(\d{1,2})$/);
-  if (match) {
-    const month = Number(match[1]);
-    const day = Number(match[2]);
-    if (!isValidCalendarDate(2000, month, day)) return null;
-    return { dateValue: null, month, day };
-  }
+  const iso = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?)?$/i)
+    ?? raw.match(/^(\d{4})(\d{2})(\d{2})$/)
+    ?? raw.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
+  if (iso) return date(+iso[1], +iso[2], +iso[3]);
+  const recurring = raw.match(/^--(\d{2})-?(\d{2})$/);
+  if (recurring) return date(null, +recurring[1], +recurring[2]);
 
-  match = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2}|\d{4})$/);
-  if (match) {
-    const month = Number(match[1]);
-    const day = Number(match[2]);
-    const shortYear = Number(match[3]);
-    const year = match[3].length === 2 ? (shortYear >= 50 ? 1900 + shortYear : 2000 + shortYear) : shortYear;
-    if (!isValidCalendarDate(year, month, day)) return null;
-    return { dateValue: `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`, month, day };
+  const numeric = raw.match(numericDate);
+  if (numeric) {
+    const [, first, , second, year] = numeric;
+    // The selected order only resolves ambiguity. A day above 12 identifies itself.
+    const dayFirst = +first > 12 || (+second <= 12 && order === "DMY");
+    const fullYear = !year ? null : year.length === 4 ? +year : +year + (+year >= 50 ? 1900 : 2000);
+    return date(fullYear, +(dayFirst ? second : first), +(dayFirst ? first : second));
   }
+  // Avoid Date.parse's permissive suffix handling and silent month rollover.
+  const named = raw.toLowerCase().match(/^(?:([a-z]+)\s+(\d{1,2})|(\d{1,2})\s+([a-z]+)),?\s+(\d{4})$/);
+  if (!named) return null;
+  const name = named[1] || named[4];
+  const month = monthNames.findIndex(m => m === name || m.slice(0, 3) === name) + 1;
+  return date(+named[5], month, +(named[2] || named[3]));
+}
 
-  const parsed = new Date(raw);
-  if (!Number.isNaN(parsed.getTime())) {
-    const year = parsed.getUTCFullYear();
-    const month = parsed.getUTCMonth() + 1;
-    const day = parsed.getUTCDate();
-    if (isValidCalendarDate(year, month, day)) {
-      return { dateValue: `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`, month, day };
+export function importDateQuestions(table: ParsedImportTable, mapping: ImportColumnMapping) {
+  return table.headers.flatMap(header => {
+    if (decodeMappingTarget(mapping[header] ?? "ignore").kind !== "DATE") return [];
+    for (const row of table.rows) {
+      const sample = cleanImportValue(row[header]);
+      if (!numericDate.test(sample)) continue;
+      const mdy = parseImportDate(sample, "MDY");
+      const dmy = parseImportDate(sample, "DMY");
+      if (mdy && dmy && mdy.month !== dmy.month) {
+        const format = ({ month, day }: NonNullable<typeof mdy>) => monthNames[month - 1].replace(/^./, c => c.toUpperCase()) + " " + day;
+        return [{ header, sample, MDY: format(mdy), DMY: format(dmy) }];
+      }
     }
-  }
-  return null;
+    return [];
+  });
 }
 
 function firstNonempty(values: string[]): string | null {
   return values.map(cleanImportValue).find(Boolean) ?? null;
 }
 
-export function buildImportRows(table: ParsedImportTable, mapping: ImportColumnMapping, groupIds: string[] = []): PreparedImportRow[] {
+export function buildImportRows(table: ParsedImportTable, mapping: ImportColumnMapping, groupIds: string[] = [], dateOrders: ReadonlyMap<string, ImportDateOrder> = new Map()): PreparedImportRow[] {
   return table.rows.map((raw, rowIndex) => {
     const firstNames: string[] = [];
     const lastNames: string[] = [];
@@ -264,7 +274,7 @@ export function buildImportRows(table: ParsedImportTable, mapping: ImportColumnM
         // Outlook writes 0/0/00 for an empty date. Any other unreadable date is left out with a
         // warning; the person still imports.
         if (/^0{1,2}[/.-]0{1,2}[/.-]0{2,4}$/.test(cell)) continue;
-        const parsed = parseImportDate(cell);
+        const parsed = parseImportDate(cell, dateOrders.get(header));
         if (!parsed) {
           warnings.push(`Column “${header}” has an unreadable date, so it was left out: ${cell}`);
           continue;
@@ -282,11 +292,14 @@ export function buildImportRows(table: ParsedImportTable, mapping: ImportColumnM
     }
 
     const emails = [...new Map(emailValues.map((item) => [normalizeEmail(item.value), item])).entries()].map(([normalized, item], index) => {
-      if (!isValidEmail(normalized)) errors.push(`Invalid email address: ${item.value}`);
+      if (!isValidEmail(normalized)) errors.push(`Check the email “${item.value}”. Use a format like name@example.com.`);
       return { value: item.value.trim(), label: item.label, isPrimary: index === 0 };
     });
+    for (const { value } of phoneValues) {
+      if (hasUnexpectedPhoneText(value)) errors.push(`Check the phone number “${value}”. Use digits and put any extension at the end.`);
+    }
     const phones = [...new Map(phoneValues.map((item) => [normalizePhone(item.value) ?? item.value, item])).entries()].map(([, item], index) => {
-      if (!normalizePhone(item.value)) errors.push(`Invalid phone number: ${item.value}`);
+      if (!normalizePhone(item.value)) errors.push(`Check the phone number “${item.value}”, including its area code.`);
       return { value: item.value.trim(), label: item.label, isPrimary: index === 0 };
     });
 
