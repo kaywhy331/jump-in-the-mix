@@ -2,9 +2,9 @@
 id: JITM-01
 title: Product concept, goals and non-goals
 status: active
-version: 3.0.8
+version: 3.0.9
 owner: Kevin
-last_reviewed: 2026-12-03
+last_reviewed: 2026-12-26
 applies_to: [product, features, onboarding, access, marketing, agents]
 supersedes: [docs/CANONICAL_PRODUCT_DECISIONS.md]
 sources:
@@ -133,13 +133,13 @@ New work SHOULD name the goal it serves. [SOURCE docs/CANONICAL_PRODUCT_DECISION
 | Feature | Status | Basis |
 |---|---|---|
 | Public fictional demo: edited SMS/email draft and call handoff, manual outcomes | Shipped at `edaf12f` (physical handlers NOT RUN) | D31; `docs/DEMO_NATIVE_HANDOFF_RELEASE_2026-10-04.md` |
-| Today: due and overdue follow-ups, outcomes, snooze, skip, undo, Needs your input, quiet-day check-ins | Shipped | `src/app/(app)/jumps/page.tsx:459-464` |
-| Contacts: search, notes, history, tags, saved dates, archive, duplicates, CSV/VCF import, device contact picker | Shipped | `README.md:10,12`; `docs/QUICK_ADD.md:12` |
-| Mixes: editor, start rules, text/email/call versions of every Beat, appointment timing | Shipped | `docs/CHANNEL_VERSIONS_FOR_EVERY_BEAT_2026-09-23.md:7` |
+| Today includes daily progress, due and overdue follow-ups, inline outcomes, snooze, skip, undo, Needs your input and quiet-day check-ins | Shipped | `src/app/(app)/jumps/page.tsx` · [3fa02b1](../TODAY_JOURNEY_CALENDAR_RELEASE_2026-12-26.md) |
+| Contacts include search, notes, history, tags, saved dates, archive, duplicates, CSV/VCF import with date review and a device contact picker | Shipped | `README.md:10,12` · `docs/QUICK_ADD.md:12` · [3fa02b1](../TODAY_JOURNEY_CALENDAR_RELEASE_2026-12-26.md) |
+| Mixes include collapsible start and audience settings, start rules, text/email/call versions of every Beat and appointment timing | Shipped | `docs/CHANNEL_VERSIONS_FOR_EVERY_BEAT_2026-09-23.md:7` · [3fa02b1](../TODAY_JOURNEY_CALENDAR_RELEASE_2026-12-26.md) |
 | Mega-Mixes: five ready-made, named sets, file export and import | Shipped | `docs/MEGA_MIXES_2026-09-22.md:7-13`; `docs/MARKETPLACE_AND_NUMBERING_2026-09-24.md:41-49` |
 | Marketplace: Jump in the Mix, Community and My shares; favorites, reports, staff review | Shipped | `docs/MARKETPLACE_AND_NUMBERING_2026-09-24.md:53-80` |
-| Journey: map of Mixes and Beats, A1/A1.a numbering, Setup/Progress/Results | Shipped | D4; `src/lib/journey-numbering.ts:10-16` |
-| Calendar: meetings, time blocks, iCalendar import, subscribe and export | Shipped | `docs/CUSTOMER_JOURNEY_AND_CONNECTIONS.md:21-30` |
+| Journey opens on progress and includes contact paths, a map of Mixes and Beats, A1/A1.a numbering, setup and results | Shipped | D4 · `src/lib/journey-numbering.ts:10-16` · [3fa02b1](../TODAY_JOURNEY_CALENDAR_RELEASE_2026-12-26.md) |
+| Calendar includes Month, Week and Agenda, filters for appointments and time blocks or grouped follow-ups, iCalendar import, subscriptions and export | Shipped | `docs/CUSTOMER_JOURNEY_AND_CONNECTIONS.md:21-30` · [3fa02b1](../TODAY_JOURNEY_CALENDAR_RELEASE_2026-12-26.md) |
 | Quick Add, typed or spoken; spoken Today summary | Shipped (devices NOT RUN) | `docs/design/QUICK_ADD_AND_ACTIVATION_2026-09-20.md:7`; `docs/VOICE_WORKFLOWS.md:31`; `docs/CANONICAL_PRODUCT_DECISIONS.md:131` |
 | Lead connections: hosted lead form, authenticated intake | Shipped | `README.md:15` |
 | Add from your phone: Android picker on Add a contact, iPhone saved-card import guide | Shipped (devices NOT RUN) | D32; `docs/PHONE_CONTACTS_2026-10-05.md`; `docs/PHONE_CONTACTS_RELEASE_2026-10-05.md` |
@@ -257,3 +257,5 @@ Known deviations at 9439fd6:
 - 3.0.7 — 2026-12-02 — Base bc6c382. §2.22: restore the tester-report preview release evidence from PR #112, citing the reconstructed October 3 record; current feature-map entries and product rules are preserved.
 
 - 3.0.8 — 2026-12-03 — Base 3f80c5d. §2.22: restore the public fictional demo release evidence from draft #115; preserve the tester-feedback entry from #203. Actual handler success and delivery remain NOT RUN.
+
+- 3.0.9 — 2026-12-26 — Base 3fa02b1. §2.22 records the live Today, Contacts, Mixes, Journey and Calendar changes. [SHIPPED 3fa02b1 docs/TODAY_JOURNEY_CALENDAR_RELEASE_2026-12-26.md]
