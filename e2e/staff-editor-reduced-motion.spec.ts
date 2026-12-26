@@ -64,7 +64,7 @@ async function scrollTitleAway(page: Page, start: "far" | "edge") {
   await page.locator(".admin-draft-readiness summary").click();
   await expect(page.getByRole("button", { name: "Add a title", exact: true })).toBeVisible();
   const title = page.getByLabel("Title", { exact: true });
-  if (start === "far") await page.locator(".admin-library-editor-grid").evaluate(grid => grid.scrollIntoView({ block: "end", behavior: "instant" }));
+  if (start === "far") await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
   else await title.evaluate(field => scrollBy({ top: field.getBoundingClientRect().top + field.getBoundingClientRect().height / 2, behavior: "instant" }));
   const box = await title.evaluate(field => { const { top, bottom } = field.getBoundingClientRect(); return { top, bottom }; });
   expect(box.top, "The title must start above the window's top edge").toBeLessThan(0);

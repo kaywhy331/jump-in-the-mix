@@ -78,7 +78,7 @@ test("demo fields retain keyboard focus and scale with enlarged text", async ({ 
   await expectPhoneFields(page);
 });
 
-test("compact desktop control sizes stay unchanged from 768px", async ({ page, context }) => {
+test("Contacts keeps large fields through 900px and compact sorting on wider screens", async ({ page, context }) => {
   await page.goto("/");
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
@@ -86,9 +86,10 @@ test("compact desktop control sizes stay unchanged from 768px", async ({ page, c
   }
   await context.addCookies(cookies);
   await page.goto("/contacts");
-  for (const width of [768, 1440]) {
+  for (const width of [768, 900, 901, 1440]) {
     await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
     await expect(page.locator('.contact-header-search input[type="search"]')).toHaveCSS("font-size", "16px");
-    await expect(page.locator('.contact-list-summary select')).toHaveCSS("font-size", "13px");
+    await expect(page.locator('.contact-list-summary select')).toHaveCSS("font-size", width <= 900 ? "16px" : "13px");
   }
 });

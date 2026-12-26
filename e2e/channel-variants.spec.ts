@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { openMixSection } from "./mix-editor";
 import { test, expect, type Page } from "@playwright/test";
 import { prisma } from "../src/lib/prisma";
 import { axeInPage } from "./axe-in-page";
@@ -65,6 +66,7 @@ test("the Beat editor authors text, email and call versions, refuses private not
   await page.goto("/mixes/new?custom=1"); await ready(page);
   await page.getByLabel("Mix name").fill(name);
   await page.getByLabel("When should it start?").selectOption("MANUAL_START");
+  await openMixSection(page, "beats");
   const beat = page.getByRole("group", { name: "Beat 1" });
   await beat.getByLabel("Message").fill(textBody);
   // The versions live in the beat's options. The beat is a text, so only the email and call versions are offered.
@@ -84,6 +86,7 @@ test("the Beat editor authors text, email and call versions, refuses private not
 
   // The editor reads the versions back; private notes in an outward version are refused, and nothing changes.
   await page.goto(`/mixes/${mix.id}/edit`); await ready(page);
+  await openMixSection(page, "beats");
   const saved = page.getByRole("group", { name: "Beat 1" });
   await saved.getByLabel("Options for Beat 1", { exact: true }).click();
   await saved.getByText("Text, email and call versions · 2 written by you", { exact: true }).click();
