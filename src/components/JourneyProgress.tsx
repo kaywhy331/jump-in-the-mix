@@ -3,7 +3,7 @@ import Link from "next/link";
 import { AppIcon } from "@/components/AppIcon";
 import { BackLink } from "@/components/BackLink";
 import { Sheet } from "@/components/Sheet";
-import { JourneyMap, JourneyRefresh, JourneyScope } from "@/components/JourneyMap";
+import { JourneyMap, JourneyMix, JourneyRefresh, JourneyScope } from "@/components/JourneyMap";
 import { readWorkflowPeople } from "@/lib/mix-workflow-analytics";
 import { readWorkflowDefinition, workflowDefinition } from "@/lib/mix-workflow";
 import { readJourneyPersonFocus } from "@/lib/journey-person-focus";
@@ -13,27 +13,18 @@ import { prisma } from "@/lib/prisma";
 import { formatDateTime, initials, type DisplayFormatPreferences } from "@/lib/format";
 import { localCalendarTime } from "@/lib/calendar-time";
 import { zonedDateTimeToUtc } from "@/lib/jump-schedule";
-import type { WorkflowDefinition, WorkflowRule } from "@/lib/mix-workflow-types";
+import { journeyPaths } from "@/lib/journey-paths";
+import { journeyOutline } from "@/lib/journey-outline";
+import type { WorkflowDefinition } from "@/lib/mix-workflow-types";
 
 export type JourneyQuery = {
   megaMix?: string; mix?: string; contactId?: string; touchpoint?: string; q?: string;
   start?: string; label?: string; work?: string; tools?: string; beat?: string; view?: string;
-  archived?: string; attention?: string; page?: string; jump?: string;
+  archived?: string; attention?: string; page?: string; jump?: string; roster?: string;
 };
 
-function routes(rules: WorkflowRule[]) {
-  return rules.flatMap(rule => rule.routes.flatMap(route => {
-    const label = route.when === "OUTCOME" ? route.outcome || route.label : route.label || rule.name;
-    const path = { from: rule.source.mixId, step: rule.source.stepId, to: route.target?.mixId, targetStep: route.target?.stepId, label };
-    return rule.join && route.target ? [path, {
-      from: route.target.mixId, step: null, to: rule.join.target.mixId, targetStep: rule.join.target.stepId,
-      label: rule.join.mode === "ALL" ? "All finished" : "First finished"
-    }] : [path];
-  }));
-}
 const peopleLabel = (n: number) => n === 1 ? "1 person" : n + " people";
 const attentionLabel = (n: number) => n === 1 ? "1 needs attention" : n + " need attention";
-const beatLabel = (n: number) => n === 1 ? "1 Beat" : n + " Beats";
 function beatName(def: WorkflowDefinition, mixId: string, stepId: string | null) {
   return def.mixes.find(m => m.id === mixId)?.steps.find(s => s.id === stepId)?.name;
 }
@@ -66,42 +57,41 @@ export async function JourneyProgress({ workspaceId, query, display, canEdit }: 
   const beat = mix?.steps.find(s => s.id === query.beat);
   const person = people.get(query.contactId ?? "");
   const view = query.view;
-  const directory = view === "people", insights = view === "insights";
+  const directory = !mix && view === "people", insights = !mix && view === "insights";
+  const showRoster = !!mix && (!!beat || query.roster === "1");
   const showAll = query.archived === "1";
   const search = query.q?.trim().slice(0,160) ?? "";
   const attention = query.attention === "1";
   const { rows, counts } = journeyProgress(people.values(), new Set(def.mixes.filter(m => inScope(m.id)).map(m => m.id)), midnight,
     { mix: mix?.id, beat: beat?.id, attention, search, includeAll: directory && !scope && !mix });
   const count = (id: string) => counts.get(id) ?? emptyProgress();
-  const mixes = def.mixes.filter(m => inScope(m.id) && (showAll || m.status !== "ARCHIVED" || count(m.id).total));
-  const ids = new Set(mixes.map(m => m.id));
-  const rules = def.rules.filter(rule => rule.enabled);
-  const transitions = routes(rules);
-  const connections = transitions.flatMap(t => t.to && t.to !== t.from && ids.has(t.from) && ids.has(t.to)
-    ? [{ from: t.from, to: t.to, label: t.label }] : []);
-  const paths = connections.filter((p,i) => connections.findIndex(item => item.from === p.from && item.to === p.to) === i).map(p => {
-    const labels = new Set(connections.filter(c => c.from === p.from && c.to === p.to).map(c => c.label));
-    return labels.size > 1 ? { ...p, label: labels.size + " outcomes" } : p;
-  });
+  const mixes = def.mixes.filter(m => inScope(m.id) && (showAll || m.status !== "ARCHIVED" || count(m.id).total || mix === m));
+  const transitions = journeyPaths(def.rules);
+  const outline = journeyOutline(mixes.map(m => m.id), transitions.flatMap(t => t.to ? [{ ...t, to: t.to }] : []));
+  const current = mix ?? mixes.find(m => count(m.id).attention) ??
+    (view === "list" ? mixes[0] : mixes.find(m => m.id === outline[0]?.id));
   const base = { ...(scope && { megaMix: scope }), ...(showAll && { archived: "1" }) };
   const href = (values: Record<string, string> = {}) => {
     const params = new URLSearchParams({ ...base, ...values });
     return params.size ? "/journey?" + params : "/journey";
   };
-  const back = href(view === "list" ? { view } : {});
-  const mixHref = (id: string) => inScope(id) ? href({ mix: id }) : "/journey?mix=" + encodeURIComponent(id);
-  const detail: Record<string,string> = mix ? { mix: mix.id, ...(beat && { beat: beat.id }) } : { view: "people" };
+  const origin: Record<string, string> = view === "list" || view === "map" ? { view } : {};
+  const mixHref = (id: string, stepId?: string | null) => {
+    const params = { ...origin, mix: id, ...(stepId && { beat: stepId }) };
+    return inScope(id) ? href(params) : "/journey?" + new URLSearchParams(params);
+  };
+  const detail: Record<string,string> = mix ? { ...origin, mix: mix.id, ...(beat ? { beat: beat.id } : { roster: "1" }) } : { view: "people" };
   const filter = { ...detail, ...(attention && { attention: "1" }), ...(search && { q: search }) };
   const size = 12;
   const page = Math.max(1, Math.min(Math.ceil(rows.length / size), Math.floor(Number(query.page) || 1)));
   const shown = rows.slice((page - 1) * size, page * size);
-  const participants = person ? [person.id] : directory || mix || mixes.length === 1 ? shown.map(r => r.person.id) : [];
+  const participants = person ? [person.id] : directory || showRoster ? shown.map(r => r.person.id) : [];
   const actions = participants.length ? (await readNextActions(workspaceId, { now, timeZone: display.timeZone, contactIds: participants })).items : [];
   const compact = !!mix || !directory;
   const roster = <section className="route-people" aria-label="People">
     <div className="route-title">
-      <h2>{compact ? beat?.name ?? "People in this Mix" : "People"} <small>{rows.length}</small></h2>
-      {beat && mix && <Link href={mixHref(mix.id)}>All Beats</Link>}
+      <h2>{compact ? beat ? "People at “" + beat.name + "”" : "People in this Mix" : "People"} <small>{rows.length}</small></h2>
+      {mix && <Link className="button" href={mixHref(mix.id)} scroll={false}><AppIcon name="chevronLeft" />All Beats</Link>}
       {attention && <Link href={href(detail)}>Clear filter</Link>}
       {search && <Link href={href(detail)}>Clear search</Link>}
     </div>
@@ -115,7 +105,7 @@ export async function JourneyProgress({ workspaceId, query, display, canEdit }: 
       return <Link key={contact.id} prefetch={false} className="route-row" href={href({ ...filter, contactId: contact.id })}>
         <strong><i>{initials(contact.displayName)}</i><span>{contact.displayName}<ContactCompany contact={contact} /></span></strong>
         {!compact && <span>{def.mixes.find(m => m.id === current?.mixId)?.name ?? "—"}</span>}
-        <span>{title ?? current?.reason ?? "—"}</span>
+        {!beat && <span>{title ?? current?.reason ?? "—"}</span>}
         {!compact && <span>{next?.title ?? current?.reason ?? "—"}</span>}
         <span data-alert={row.attention}>{row.overdue ? "Overdue · " : ""}{due ? formatDateTime(due, display) : row.attention ? "Needs attention" : "—"}</span>
         <AppIcon name="chevronRight" />
@@ -125,45 +115,95 @@ export async function JourneyProgress({ workspaceId, query, display, canEdit }: 
       <span>{page} of {Math.ceil(rows.length/size)}</span>{page * size < rows.length && <Link className="button" href={href({ ...filter, page: String(page+1) })}>Next</Link>}</nav>}
   </section>;
   const startable = mixes.filter(m => m.status === "ACTIVE" && m.source !== "ONE_TIME");
-  const start = canEdit && !person && (!mix || startable.includes(mix)) && <div className="route-start">
-    {mix || startable.length === 1 ? <Link className="button primary" href={href({ mix: (mix ?? startable[0]).id, start: "1" })}><AppIcon name="plus" />Start someone</Link>
+  const start = canEdit && !person && !mix && <div className="route-start">
+    {startable.length === 1 ? <Link className="button primary" href={href({ mix: startable[0].id, start: "1" })}><AppIcon name="plus" />Start someone</Link>
       : startable.length ? <Sheet title="Start someone" trigger={<button type="button" className="button primary"><AppIcon name="plus" />Start someone</button>}>
         <nav className="contact-tools-links">{startable.map(m => <Link key={m.id} href={href({ mix: m.id, start: "1" })}>{m.name}</Link>)}</nav>
       </Sheet> : <Link href="/templates/journeys" className="button primary">Add a Mega-Mix</Link>}
   </div>;
   const total = count("all");
+  const selection: Record<string, string> = showRoster ? { ...filter, ...(page > 1 && { page: String(page) }) }
+    : mix ? { mix: mix.id } : {};
   const controls = <div className="route-tools">
     <nav className="flow-tabs" aria-label="Journey view">
-      <Link href={href({ view: "list" })} className="route-list-toggle" aria-current={view === "list" ? "page" : undefined}>List</Link>
-      <Link href={href({ view: "map" })} aria-current={!directory && !insights && view !== "list" ? "page" : undefined}>Map</Link>
+      <Link href={href({ ...selection, view: "map" })} aria-current={!directory && !insights && view !== "list" ? "page" : undefined}>Map</Link>
+      <Link href={href({ ...selection, view: "list" })} className="route-list-toggle" aria-current={view === "list" ? "page" : undefined}>List</Link>
       <Link href={href({ view: "people" })} aria-current={directory ? "page" : undefined}>People</Link>
     </nav>
     <span>{peopleLabel(total.total)} in {mixes.length} {mixes.length === 1 ? "Mix" : "Mixes"}</span>
     {mixes.length > 1 && !!total.attention && !attention && <Link className="route-alert" href={href({ view: "people", attention: "1" })}><AppIcon name="clock" />{attentionLabel(total.attention)}</Link>}
     <Link className="route-insights" aria-current={insights ? "page" : undefined} href={href({ view: "insights" })}>Insights</Link>
-    {canEdit && <Link className="button" href={href({ tools: "setup" })}><AppIcon name="edit" />Edit flow</Link>}
+    {canEdit && <Link className="button" href={href({ tools: "setup", ...(mix && { mix: mix.id }) })}><AppIcon name="edit" />Edit flow</Link>}
   </div>;
   const sequence = (target: WorkflowDefinition["mixes"][number]) => {
     const exits = transitions.filter(t => t.from === target.id);
-    return <section className="route-sequence">
-      <div className="route-title"><h2><Link href={mixHref(target.id)}>{target.name}</Link></h2>
-        {canEdit && target.source !== "ONE_TIME" && target.status !== "ARCHIVED" && <Link className="button" href={"/mixes/" + target.id + "/edit"}><AppIcon name="edit" />Edit Mix</Link>}
-      </div>
-      <ol className="route-beats">{target.steps.map((step,i) => {
-        const c = count(step.id);
-        return <li key={step.id}><Link prefetch={false} aria-current={beat?.id === step.id ? "step" : undefined} href={href({ mix: target.id, beat: step.id }) + "#in-beat"}>
-          <i>{i+1}</i><strong>{step.name}</strong><span>{c.total ? peopleLabel(c.total) : "No one here"}</span>
-          {!!c.attention && <small><AppIcon name="clock" />{attentionLabel(c.attention)}</small>}
-        </Link></li>;
-      })}</ol>
-      {!!exits.length && <section className="route-exits"><h3>Where each outcome leads</h3>
-        {exits.map((t,i) => {
-          const destination = def.mixes.find(m => m.id === t.to);
-          return <div key={i}><span>{t.label}{t.step && <small>{beatName(def, target.id, t.step)}</small>}</span><span aria-hidden="true">→</span>
-            {destination ? <Link href={mixHref(destination.id)}>{destination.name}{t.targetStep && <small>{beatName(def, destination.id, t.targetStep)}</small>}</Link> : <span>End</span>}</div>;
-        })}
-      </section>}
-    </section>;
+    const sources = [...new Set(exits.map(t => t.step))];
+    const arrivals = new Set(transitions.filter(t => t.to === target.id && t.from !== target.id).map(t => t.from));
+    const inbound = def.mixes.filter(m => arrivals.has(m.id));
+    const totalHere = count(target.id).total;
+    const hasChoices = exits.some(t => t.to);
+    const outcomeBased = exits.some(t => t.recorded);
+    const editable = canEdit && target.source !== "ONE_TIME" && target.status !== "ARCHIVED";
+    return <JourneyMix name={target.name} actions={<>
+        {editable && <Link className="button" href={"/mixes/" + target.id + "/edit"}><AppIcon name="edit" />Edit Mix</Link>}
+        {canEdit && startable.includes(target) && <div className="route-start">
+          <Link className="button primary" href={href({ mix: target.id, start: "1" })}><AppIcon name="plus" />Start someone</Link>
+        </div>}
+      </>}>
+      {(inbound.length > 1 || (inbound.length === 1 && (view === "list" || !inScope(inbound[0].id)))) && <div className="route-sources">
+        <span>From</span>{inbound.map(m => <Link href={mixHref(m.id)} scroll={false} key={m.id}>{m.name}</Link>)}
+      </div>}
+      {showRoster ? <div id="in-beat" tabIndex={-1}>{roster}</div> : <>
+        <div className="route-subhead">
+          <h3>People by Beat</h3>
+          {totalHere ? <Link href={href({ ...origin, mix: target.id, roster: "1" }) + "#in-beat"}>
+            View {peopleLabel(totalHere)}<AppIcon name="chevronRight" />
+          </Link> : <span>No one here yet</span>}
+        </div>
+        {target.steps.length ? <ol className="route-beats">{target.steps.map((step,i) => {
+          const c = count(step.id);
+          return <li key={step.id}><Link prefetch={false} href={mixHref(target.id, step.id) + "#in-beat"}>
+            <i>{i+1}</i><strong>{step.name}</strong>
+            <span>{c.total ? peopleLabel(c.total) : "Empty"}{!!c.attention && <small>{attentionLabel(c.attention)}</small>}</span>
+            <AppIcon name="chevronRight" />
+          </Link></li>;
+        })}</ol> : <p>This Mix has no Beats yet.</p>}
+      </>}
+      <section className="route-exits">
+        <div className="route-subhead">
+          <h3>What happens next</h3>
+          {editable && <Link href={href({ tools: "setup", mix: target.id })}>Edit connections</Link>}
+        </div>
+        {exits.length ? <>
+          {hasChoices && <p>Preview a Mix without moving anyone.{outcomeBased && " Record outcomes in Today."}</p>}
+          {sources.map(source => <div key={source ?? "mix"} className="route-options">
+            {source && <h4>After “{beatName(def, target.id, source) ?? "this Beat"}”</h4>}
+            {exits.filter(t => t.step === source).map((t,i) => {
+              const destination = def.mixes.find(m => m.id === t.to);
+              const nextBeat = destination && t.targetStep && beatName(def, destination.id, t.targetStep);
+              const content = <>
+                <span>{t.condition}
+                  {t.parallel && <small>Other matches can run too.</small>}
+                  {t.endsOtherBeats && <small>Other unfinished Beats in this Mix stop.</small>}
+                  {t.limit !== null && <small>Up to {t.limit} {t.limit === 1 ? "visit" : "visits"}</small>}
+                </span>
+                <span className="route-arrow" aria-hidden="true">→</span>
+                <span>{t.wait && <small>{t.wait}</small>}
+                  <strong>{destination?.name ?? (t.to ? "Mix unavailable" : "This path ends")}</strong>
+                  {destination && t.targetStep && <small>{nextBeat ?? "Beat unavailable"}</small>}
+                  {destination && destination.status !== "ACTIVE" && <small>{destination.status === "ARCHIVED" ? "Archived" : "Paused"}</small>}
+                  {destination && !inScope(destination.id) && <small>Outside this view</small>}
+                </span>
+                {destination && <AppIcon name="chevronRight" />}
+              </>;
+              return destination ? <Link key={i} className="route-option" scroll={false} prefetch={false}
+                href={mixHref(destination.id, nextBeat ? t.targetStep : null)}>{content}</Link>
+                : <div key={i} className="route-option">{content}</div>;
+            })}
+          </div>)}
+        </> : <p>No next Mix is connected.</p>}
+      </section>
+    </JourneyMix>;
   };
   const profile = async (contact: NonNullable<typeof person>) => {
     const active = currentPositions(contact);
@@ -184,7 +224,7 @@ export async function JourneyProgress({ workspaceId, query, display, canEdit }: 
     const selected = actions.find(action => action.jumpId && action.jumpId === query.jump);
     const when = current ? current.dueAt : next?.dueAt;
     const jumpId = current ? current.jumpId : next?.jumpId;
-    const upcoming = routes(definition.rules.filter(rule => rule.enabled)).filter(t => t.from === currentMix?.id && t.to && (!t.step || t.step === step?.id));
+    const upcoming = journeyPaths(definition.rules).filter(t => t.from === currentMix?.id && t.to && (!t.step || t.step === step?.id));
     const scheduled = active.filter(p => p !== current && p.mixId === currentMix?.id && p.instanceId === run && p.dueAt && p.jumpId);
     const appointment = actions.find(a => a.kind === "appointment" && a.dueAt);
     const otherActions = actions.filter(a => a !== appointment && (!a.jumpId || a.jumpId !== jumpId || a !== next));
@@ -208,7 +248,7 @@ export async function JourneyProgress({ workspaceId, query, display, canEdit }: 
           <small>Scheduled · {formatDateTime(p.dueAt!, display)}</small>
         </div>)}
         {!!upcoming.length && <div className="route-future"><small>Possible next Mixes</small>
-          {upcoming.map((t,i) => <Link key={i} href={mixHref(t.to!)}>{definition.mixes.find(m => m.id === t.to)?.name}<small>{t.label}</small></Link>)}</div>}
+          {upcoming.map((t,i) => <Link key={i} href={mixHref(t.to!, t.targetStep)}>{definition.mixes.find(m => m.id === t.to)?.name}<small>{t.label}</small></Link>)}</div>}
       </div>
       <div className="route-duo">
         <section><h3>Recent activity</h3>
@@ -234,13 +274,12 @@ export async function JourneyProgress({ workspaceId, query, display, canEdit }: 
     </section>;
   };
   const nodes = mixes.map(m => ({ id: m.id, href: mixHref(m.id), name: m.name, status: m.status, beats: m.steps.length, count: count(m.id) }));
-  const single = mix ?? (mixes.length === 1 ? mixes[0] : undefined);
   return <div className="page routes-page" data-mode={view || "auto"}>
     <JourneyRefresh />
     <header className="route-header">
       <BackLink href="/more" label="More" phoneOnly returns="origin" />
       <h1>Journey</h1>
-      {!mix && !person && !!groups.length && <JourneyScope scope={scope} options={groups.map(({id,name}) => ({id,name}))} />}
+      {!person && !!groups.length && <JourneyScope scope={scope} options={groups.map(({id,name}) => ({id,name}))} />}
       <form action="/journey" role="search" className="route-search">
         {Object.entries(base).map(([key,value]) => <input key={key} type="hidden" name={key} value={value} />)}
         <input type="hidden" name="view" value="people" />
@@ -258,12 +297,12 @@ export async function JourneyProgress({ workspaceId, query, display, canEdit }: 
           <Link href="/mixes/mega">Manage Mega-Mixes</Link>
         </nav>
       </Sheet>
-      {(person || mix) && <Link className="button" href={person ? href(filter) : back}><AppIcon name="chevronLeft" />{person ? mix?.name ?? "People" : "Back to map"}</Link>}
-      {start}
+      {person && <Link className="button" href={href(filter)}><AppIcon name="chevronLeft" />{mix?.name ?? "People"}</Link>}
+      {(directory || insights || !current || !startable.length) && start}
     </header>
-    {!person && !mix && controls}
+    {!person && controls}
     {query.contactId && !person && <p>This person is unavailable.</p>}
-    {person ? await profile(person) : mix ? <div className="route-split">{sequence(mix)}<div id="in-beat">{roster}</div></div>
+    {person ? await profile(person)
       : directory ? roster : insights ? <section className="route-insight">
         <h2>Insights</h2>
         <div><strong>Mix</strong><strong>People</strong><strong>Overdue</strong><strong>Avg. time</strong></div>
@@ -273,12 +312,8 @@ export async function JourneyProgress({ workspaceId, query, display, canEdit }: 
             <span>{samples ? (samples.reduce((a,b) => a+b,0)/samples.length).toFixed(1) + " days" : "—"}</span></Link>;
         })}
         <small>Average time uses active runs with a recorded start. A dash means no start is available.</small>
-      </section> : !mixes.length ? <p>No Mixes in this view.</p> : <>
-        <div className="route-list">{nodes.map(node => <Link key={node.id} href={node.href} prefetch={false}>
-          <i>{node.count.total}</i><strong>{node.name}<small>{beatLabel(node.beats)}{node.count.attention > 0 && " · " + attentionLabel(node.count.attention)}</small></strong><AppIcon name="chevronRight" />
-        </Link>)}</div>
-        <div className="route-map">{single ? <div className="route-split">{sequence(single)}<div id="in-beat">{roster}</div></div>
-          : <JourneyMap nodes={nodes} paths={paths} rules={rules} />}</div>
-      </>}
+      </section> : !current ? <p>No Mixes in this view.</p> :
+        <JourneyMap nodes={nodes} outline={outline} current={current.id} selected={!!mix}
+          closeHref={href(origin)} flat={view === "list"}>{sequence(current)}</JourneyMap>}
   </div>;
 }
