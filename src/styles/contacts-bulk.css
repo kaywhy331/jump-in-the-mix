@@ -58,6 +58,25 @@
 .field-collection > .button { justify-self: start; }
 /* A full-width field keeps the whole row even where the contact form keeps two columns (768–900px). */
 .contact-quick-form .form-grid > .field.full { grid-column: 1 / -1; }
+/* Keep the name together while company and contact methods use the full row. */
+@media (max-width: 767px) {
+  .contact-identity > .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .contact-identity .field-collection { grid-column: 1 / -1; }
+  .contact-identity { margin-bottom: 0; }
+}
+@media (max-width: 767px) and (max-height: 740px) {
+  .contact-identity > legend { margin-bottom: var(--space-2); }
+  .contact-identity > .form-grid { row-gap: var(--space-2); }
+  .contact-identity .field-collection { gap: var(--space-2); }
+  .contact-identity .field { gap: var(--space-1); }
+  .page--form:has(.contact-identity) .page-header { margin-bottom: 0; }
+  /* Padding blocks taps through the gap between Save and the bottom navigation. */
+  .contact-editor:has(.contact-identity) .save-bar {
+    bottom: var(--phone-nav-height, 0px);
+    padding-block: var(--space-2);
+    box-shadow: none;
+  }
+}
 .placeholder-chip.static { display: inline-flex; align-items: center; cursor: default; user-select: text; }
 
 .broadcast-fields { display: grid; gap: var(--space-3); }
