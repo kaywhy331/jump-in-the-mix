@@ -93,7 +93,9 @@ export function OnboardingForm({ userName, industry, timezone, today, locale, sc
   useEffect(() => {
     if (!switched.current) return;
     switched.current = false;
-    heading.current?.scrollIntoView({ block: "start" }); heading.current?.focus({ preventScroll: true });
+    // The Back button precedes the heading. Keep both visible after a long first step.
+    heading.current?.closest(".onboarding-card")?.scrollIntoView({ block: "start", behavior: "instant" });
+    heading.current?.focus({ preventScroll: true });
   }, [setupMode]);
   const [pipelineReview, setPipelineReview] = useState(Boolean(initialSetup.preferences.reviewedAt));
   const [businessType, setBusinessType] = useState(industry ?? "Home services");
