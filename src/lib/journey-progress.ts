@@ -1,3 +1,4 @@
+import { matchesContact } from "@/lib/contact-identity";
 import type { WorkflowPerson, WorkflowPosition } from "@/lib/workflow-analytics";
 
 export type ProgressRow = {
@@ -46,7 +47,7 @@ export function journeyProgress(people: Iterable<WorkflowPerson>, scope: Set<str
     const list = filter.mix ? byMix.get(filter.mix) ?? [] : positions;
     const current = list[0], attention = list.some(needs);
     if (!current && (!filter.includeAll || filter.mix) || filter.beat && current?.stepId !== filter.beat ||
-        filter.attention && !attention || search && !person.displayName.toLocaleLowerCase().includes(search)) continue;
+        filter.attention && !attention || search && !matchesContact(person, search)) continue;
     rows.push({ person, current, attention, overdue: list.some(late) });
   }
   rows.sort((a,b) => Number(b.attention) - Number(a.attention) ||

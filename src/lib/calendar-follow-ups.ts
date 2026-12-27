@@ -1,3 +1,4 @@
+import { contactSearchFilters } from "@/lib/contact-identity";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 
@@ -21,7 +22,7 @@ export async function calendarFollowUpCounts(workspaceId: string, boundaries: Da
       JOIN "StepTemplate" t ON t.id = v."stepTemplateId"
     ` : Prisma.empty}
     WHERE j."workspaceId" = ${workspaceId} AND j.status = 'PENDING' AND c."archivedAt" IS NULL
-    ${search ? Prisma.sql`AND (j.reason ILIKE ${like} OR c."displayName" ILIKE ${like} OR m.name ILIKE ${like} OR t.name ILIKE ${like})` : Prisma.empty}
+    ${search ? Prisma.sql`AND (j.reason ILIKE ${like} OR c."displayName" ILIKE ${like} OR c.company ILIKE ${like} OR m.name ILIKE ${like} OR t.name ILIKE ${like})` : Prisma.empty}
     GROUP BY w.day
   `);
   return new Map(rows.map(row => [row.day, row.total]));
@@ -33,7 +34,7 @@ export async function calendarFollowUpPage(workspaceId: string, start: Date, end
   const match = { contains: search, mode: "insensitive" as const };
   const where: Prisma.JumpWhereInput = {
     workspaceId, status: "PENDING", scheduledAt: { gte: start, lt: end }, contact: { workspaceId, archivedAt: null },
-    ...(search && { OR: [{ reason: match }, { contact: { displayName: match } }, { mix: { name: match } }, { stepVersion: { stepTemplate: { name: match } } }] })
+    ...(search && { OR: [{ reason: match }, { contact: { OR: contactSearchFilters(search) } }, { mix: { name: match } }, { stepVersion: { stepTemplate: { name: match } } }] })
   };
   // Today and Journey can link directly to a reminder past the first page.
   if (focus) {
@@ -48,7 +49,7 @@ export async function calendarFollowUpPage(workspaceId: string, start: Date, end
   const items = await prisma.jump.findMany({
     where, orderBy: [{ scheduledAt: "asc" }, { id: "asc" }], skip: (page - 1) * followUpPageSize, take: followUpPageSize,
     select: {
-      id: true, contactId: true, scheduledAt: true, snoozedUntil: true, contact: { select: { displayName: true } },
+      id: true, contactId: true, scheduledAt: true, snoozedUntil: true, contact: { select: { displayName: true, company: true } },
       mix: { select: { name: true } }, stepVersion: { select: { stepTemplate: { select: { name: true } } } },
       mixStep: { select: { sendTimeMinutes: true, plannedAt: true, anchor: true } }, automatedDelivery: { select: { id: true } }
     }

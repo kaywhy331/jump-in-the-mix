@@ -20,7 +20,7 @@ export async function journeyRosterIds(input: {
       WHERE j."workspaceId" = ${workspaceId} AND j."contactId" = c.id AND j.status = 'PENDING'
       ${mixId ? Prisma.sql`AND j."mixId" = ${mixId}` : Prisma.empty}) n ON true
     WHERE c."workspaceId" = ${workspaceId} AND c."archivedAt" IS NULL AND ${membership} AND (${timing})
-      ${query ? Prisma.sql`AND c."displayName" ILIKE ${`%${query}%`}` : Prisma.empty}
+      ${query ? Prisma.sql`AND (c."displayName" ILIKE ${`%${query}%`} OR c.company ILIKE ${`%${query}%`})` : Prisma.empty}
     ORDER BY n.at ASC NULLS LAST, c."displayName" ASC, c.id ASC
     LIMIT 50 OFFSET ${(page - 1) * 50}`);
 }

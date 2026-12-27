@@ -1,5 +1,6 @@
 "use client";
 
+import { contactLabel } from "@/lib/contact-identity";
 import Link from "next/link";
 import { AppIcon } from "@/components/AppIcon";
 import { useRef } from "react";
@@ -25,7 +26,7 @@ export function WorkflowPeople({ selectedContactId = "", mapScope, resultsScope,
   const appliedNodeName = applied.node?.startsWith("beat:") ? mixes.flatMap(mix => mix.steps).find(step => `beat:${step.id}` === applied.node)?.name ?? "Unavailable Beat" : applied.node ? mixes.find(mix => `mix:${mix.id}` === applied.node)?.name ?? "Unavailable Mix" : undefined;
   return <section className={styles.people} aria-label="Journey people">
     <div className={styles.instanceHeading}><h2 ref={heading} tabIndex={-1}>{nodeName ?? "People"} <span className={styles.countBadge}>{data.total}</span></h2>{node && <button type="button" className="text-button" onClick={() => onFilter({ node: "", offset: 0 })}>All Mixes</button>}</div>
-    <form className={styles.peopleSearch} onSubmit={event => { event.preventDefault(); onFilter({ query: String(new FormData(event.currentTarget).get("query") ?? ""), offset: 0 }); }}><label className="sr-only" htmlFor="workflow-person-search">Find a person</label><input key={query} id="workflow-person-search" name="query" type="search" placeholder="Find a person" defaultValue={query} /><button className="button small">Search</button></form>
+    <form className={styles.peopleSearch} onSubmit={event => { event.preventDefault(); onFilter({ query: String(new FormData(event.currentTarget).get("query") ?? ""), offset: 0 }); }}><label className="sr-only" htmlFor="workflow-person-search">Find a person</label><input key={query} id="workflow-person-search" name="query" type="search" placeholder="Name or company" defaultValue={query} /><button className="button small">Search</button></form>
     <div className={styles.rosterFilters}><label><span className="sr-only">Journey status</span><select aria-label="Workflow status" value={status} onChange={event => onFilter({ status: event.target.value, offset: 0 })}><option value="all">All statuses</option>{workflowStatuses.map(value => <option key={value} value={value}>{workflowStatusLabels[value]}</option>)}</select></label><label><span className="sr-only">Contact stage</span><select aria-label="Contact stage" value={stage} onChange={event => onFilter({ stage: event.target.value, offset: 0 })}><option value="">All contact stages</option>{data.stages.map(item => <option key={item.id} value={item.id}>{item.name} · {item.count}</option>)}</select></label></div>
     {(status !== "all" || stage || query) && <button type="button" className="text-button" onClick={() => onFilter({ status: "all", stage: "", query: "", offset: 0 })}>Clear filters</button>}
     {pending && <p className={styles.rosterLoading} role="status">Updating people…</p>}
@@ -40,10 +41,10 @@ export function WorkflowPeople({ selectedContactId = "", mapScope, resultsScope,
         return `${current && mixNumbers[id] ? `${mixNumbers[id]} · ` : ""}${current?.name ?? "Previous Mix"}`;
       });
       return <article key={person.id} className={styles.personRow} data-selected={selectedContactId === person.id}>
-        <button className={styles.personSelect} type="button" title={details} aria-label={`View ${person.displayName}'s journey`} aria-pressed={selectedContactId === person.id} onClick={() => onPerson(person.id, person.positions.find(item => item.instanceId)?.instanceId ?? undefined)}>
-          <span className={styles.personCopy}><strong>{person.displayName}</strong><span className={styles.personMix}>Current Mix: {currentMixes.join(", ") || where}</span></span>
+        <button className={styles.personSelect} type="button" title={details} aria-label={`View ${contactLabel(person)}'s journey`} aria-pressed={selectedContactId === person.id} onClick={() => onPerson(person.id, person.positions.find(item => item.instanceId)?.instanceId ?? undefined)}>
+          <span className={styles.personCopy}><strong>{contactLabel(person)}</strong><span className={styles.personMix}>Current Mix: {currentMixes.join(", ") || where}</span></span>
         </button>
-        <Link className={styles.personContact} href={`/contacts/${person.id}`} aria-label={`Open ${person.displayName}'s contact`} title="Open contact"><AppIcon name="external" /></Link>
+        <Link className={styles.personContact} href={`/contacts/${person.id}`} aria-label={`Open ${contactLabel(person)}'s contact`} title="Open contact"><AppIcon name="external" /></Link>
         <dl className={styles.personDetails}>
           <div><dt>Stage</dt><dd>{person.stageName}</dd></div>
           <div><dt>Status</dt><dd>{person.statuses.map(value => workflowStatusLabels[value]).join(", ")}</dd></div>

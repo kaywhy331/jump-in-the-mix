@@ -1,3 +1,4 @@
+import { matchesContact } from "@/lib/contact-identity";
 import type { WorkflowState } from "@/lib/mix-workflow-types";
 import type { NextAction, NextActionProjection } from "@/lib/next-action";
 
@@ -6,7 +7,7 @@ export const workflowStatuses = ["active", "waiting", "attention", "paused", "co
 export type WorkflowStatus = typeof workflowStatuses[number];
 export const workflowStatusLabels: Record<WorkflowStatus, string> = { active: "Active", waiting: "Waiting", attention: "Needs attention", paused: "Paused", completed: "Completed", stopped: "Stopped", not_started: "Not started", no_mix: "No Mix" };
 export type WorkflowPosition = { mixId: string; stepId: string | null; instanceId: string | null; status: WorkflowStatus; reason: string; dueAt: string | null; jumpId?: string };
-export type WorkflowPerson = { id: string; displayName: string; stageId: string; stageName: string; positions: WorkflowPosition[]; noMix?: boolean };
+export type WorkflowPerson = { id: string; displayName: string; company?: string | null; stageId: string; stageName: string; positions: WorkflowPosition[]; noMix?: boolean };
 export type WorkflowPeopleFilter = { node?: string; status?: string; stage?: string; query?: string; offset?: number };
 export type WorkflowCounts = Record<WorkflowStatus, number> & { total: number; current: number; workItems: number };
 export type WorkflowAnalytics = {
@@ -76,7 +77,7 @@ export function summarizeWorkflowPeople(people: WorkflowPerson[], filter: Workfl
     for (const [key, positions] of byNode) increment(nodes[key] ??= emptyWorkflowCounts(), positions);
     const positions = filter.node ? byNode.get(filter.node) ?? [] : person.positions;
     const statuses: WorkflowStatus[] = [...positionStatuses(positions), ...(person.noMix && !filter.node ? ["no_mix" as const] : [])];
-    if (filter.node && !positions.length || filter.stage && filter.stage !== person.stageId || filter.status && filter.status !== "all" && !statuses.includes(filter.status as WorkflowStatus) || filter.query && !person.displayName.toLocaleLowerCase().includes(filter.query.trim().toLocaleLowerCase())) continue;
+    if (filter.node && !positions.length || filter.stage && filter.stage !== person.stageId || filter.status && filter.status !== "all" && !statuses.includes(filter.status as WorkflowStatus) || filter.query && !matchesContact(person, filter.query)) continue;
     // Show current positions first; old visits remain available in work history.
     const relevant = positions.filter(position => statuses.includes(position.status));
     const unique = new Map(relevant.map(position => [`${position.instanceId}:${position.mixId}:${position.stepId}:${position.status}:${position.reason}`, position]));

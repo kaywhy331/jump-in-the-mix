@@ -1,5 +1,8 @@
 "use client";
 
+import { CONTACT_NAME_MAX_LENGTH } from "@/lib/field-validation";
+import { ContactCompany } from "@/components/ContactCompany";
+import { contactLabel } from "@/lib/contact-identity";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -47,7 +50,7 @@ export function QuickAddDialog({ timezone, locale = "en-US" }: { timezone: strin
   const requestId = useRef("");
   const saveController = useRef<AbortController | null>(null);
   const [capture, setCapture] = useState("");
-  const [preview, setPreview] = useState<ReturnType<typeof inferQuickCaptureReview> | null>(null);
+  const [preview, setPreview] = useState<(ReturnType<typeof inferQuickCaptureReview> & { company?: string }) | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveNote, setSaveNote] = useState(true);
@@ -138,7 +141,7 @@ export function QuickAddDialog({ timezone, locale = "en-US" }: { timezone: strin
     end.setUTCMinutes(end.getUTCMinutes() + Number(preview.event.duration));
     const payload: QuickCaptureInput = {
       requestId: requestId.current,
-      person: person ? { mode: "existing", id: person.id } : { mode: "new", name: preview.name, phone: preview.phone ?? "", email: preview.email ?? "", allowDuplicate },
+      person: person ? { mode: "existing", id: person.id } : { mode: "new", name: preview.name, company: preview.company?.trim() || undefined, phone: preview.phone ?? "", email: preview.email ?? "", allowDuplicate },
       note: saveNote ? preview.note : null,
       event: preview.event.enabled ? { title: preview.event.title, startsAt: start, endsAt: Number.isFinite(end.getTime()) ? end.toISOString().slice(0, 16) : "", location: preview.event.location, allowOverlap: preview.event.allowOverlap } : null,
       followUp: preview.followUp.enabled ? { reason: preview.followUp.reason, when: `${preview.followUp.date}T${preview.followUp.time}`, channel: preview.followUp.channel as NonNullable<QuickCaptureInput["followUp"]>["channel"], subject: preview.followUp.subject, wording: preview.followUp.wording } : null,
@@ -158,7 +161,7 @@ export function QuickAddDialog({ timezone, locale = "en-US" }: { timezone: strin
         return;
       }
       const { event, followUp } = preview, way = { PHONE_CALL: "Call", VOICEMAIL: "Voicemail", SMS: "Text", EMAIL: "Email", WHATSAPP: "WhatsApp" }[followUp.channel] ?? "Follow-up";
-      setSaved({ name: person?.displayName || preview.name.trim() || "Your capture", items: [
+      setSaved({ name: contactLabel(person ?? { displayName: preview.name.trim() || preview.company?.trim() || "Your capture", company: preview.company }), items: [
         ...(result.receipt.jumpId ? [{ id: "follow-up", icon: ["Call", "Voicemail"].includes(way) ? "phone" as const : way === "Email" ? "email" as const : "message" as const, title: `${way}: ${followUp.reason}`, detail: localDateTimeLabel(followUp.date, followUp.time, locale, new Date(), timezone) }] : []),
         ...(result.receipt.eventId ? [{ id: "event", icon: "calendar" as const, title: event.title, detail: localDateTimeLabel(event.date, event.time, locale, new Date(), timezone) }] : []),
         ...(result.receipt.noteId ? [{ id: "note", icon: "edit" as const, title: "Private note" }] : [])
@@ -196,10 +199,11 @@ export function QuickAddDialog({ timezone, locale = "en-US" }: { timezone: strin
       <form className="quick-capture-form" onSubmit={e => { e.preventDefault(); void save(); }} onInvalid={e => { const details = (e.target as HTMLElement).closest("details"); if (details) details.open = true; }}>
       <fieldset disabled={saving} className="quick-capture-fields">
         <section className="quick-add-item" aria-label="Person"><h3><AppIcon name="contacts" />{person ? "Existing contact" : searching || contacts.length ? "Choose a contact" : "New contact"}</h3>
-          {person ? <div className="quick-capture-match"><div><strong>{person.displayName}</strong><small>{person.email || person.phone || "No contact details yet"}</small></div><button className="button small" type="button" onClick={() => { setPerson(null); setSearch(preview.name); }}>Someone else</button></div> : <>
-            <label className="field"><span>Name or search for someone</span><input value={search} maxLength={200} required onChange={e => { setSearch(e.target.value); setPreview({ ...preview, name: e.target.value }); setAllowDuplicate(false); }} /></label>
+          {person ? <div className="quick-capture-match"><div><strong>{person.displayName}</strong><ContactCompany contact={person} /><small>{person.email || person.phone || "No contact details yet"}</small></div><button className="button small" type="button" onClick={() => { setPerson(null); setSearch(preview.name); }}>Someone else</button></div> : <>
+            <label className="field"><span>Name or search for someone</span><input value={search} placeholder="Name or company" maxLength={200} required={!preview.company?.trim()} onChange={e => { setSearch(e.target.value); setPreview({ ...preview, name: e.target.value }); setAllowDuplicate(false); }} /></label>
             <div aria-live="polite">{searching && <small>Looking for a match…</small>}{searchError && <p>{searchError} Saving will still check for duplicates.</p>}</div>
-            {contacts.length > 0 && <div className="quick-capture-matches"><p>Use a saved contact?</p>{contacts.map(contact => <button type="button" className="quick-capture-match" key={contact.id} disabled={contact.archived} onClick={() => { setPerson(contact); setAllowDuplicate(false); setError(""); }}><span><strong>{contact.displayName}</strong><small>{contact.archived ? "Archived · restore from Contacts to use" : contact.email || contact.phone || "No contact details yet"}</small></span>{!contact.archived && <span>Choose</span>}</button>)}<label className="checkbox-label"><input type="checkbox" checked={allowDuplicate} onChange={e => setAllowDuplicate(e.target.checked)} />This is a different person. Create a new contact.</label></div>}
+            {contacts.length > 0 && <div className="quick-capture-matches"><p>Use a saved contact?</p>{contacts.map(contact => <button type="button" className="quick-capture-match" key={contact.id} disabled={contact.archived} onClick={() => { setPerson(contact); setAllowDuplicate(false); setError(""); }}><span><strong>{contact.displayName}</strong><ContactCompany contact={contact} /><small>{contact.archived ? "Archived · restore from Contacts to use" : contact.email || contact.phone || "No contact details yet"}</small></span>{!contact.archived && <span>Choose</span>}</button>)}<label className="checkbox-label"><input type="checkbox" checked={allowDuplicate} onChange={e => setAllowDuplicate(e.target.checked)} />This is a different person. Create a new contact.</label></div>}
+            <label className="field"><span>Company (optional)</span><input autoComplete="organization" value={preview.company ?? ""} maxLength={CONTACT_NAME_MAX_LENGTH} onChange={e => { setPreview({ ...preview, company: e.target.value }); setAllowDuplicate(false); }} /></label>
             <details><summary>{[preview.phone, preview.email].filter(Boolean).join(" · ") || "Add phone or email (optional)"}</summary><div className="form-grid"><label className="field"><span>Phone</span><input type="tel" value={preview.phone ?? ""} maxLength={80} onChange={e => { setPreview({ ...preview, phone: e.target.value }); setAllowDuplicate(false); }} /></label><label className="field"><span>Email</span><input type="email" value={preview.email ?? ""} maxLength={254} onChange={e => { setPreview({ ...preview, email: e.target.value }); setAllowDuplicate(false); }} /></label></div>{(preview.phone || preview.email) && <small>Recognized details are included when you save.</small>}</details>
           </>}
         </section>

@@ -1,3 +1,4 @@
+import { ContactCompany } from "@/components/ContactCompany";
 import Link from "next/link";
 import { AppIcon } from "@/components/AppIcon";
 import { BackLink } from "@/components/BackLink";
@@ -112,7 +113,7 @@ export async function JourneyProgress({ workspaceId, query, display, canEdit }: 
       const due = current?.dueAt ?? next?.dueAt;
       const title = current && beatName(def, current.mixId, current.stepId);
       return <Link key={contact.id} prefetch={false} className="route-row" href={href({ ...filter, contactId: contact.id })}>
-        <strong><i>{initials(contact.displayName)}</i>{contact.displayName}</strong>
+        <strong><i>{initials(contact.displayName)}</i><span>{contact.displayName}<ContactCompany contact={contact} /></span></strong>
         {!compact && <span>{def.mixes.find(m => m.id === current?.mixId)?.name ?? "—"}</span>}
         <span>{title ?? current?.reason ?? "—"}</span>
         {!compact && <span>{next?.title ?? current?.reason ?? "—"}</span>}
@@ -194,7 +195,7 @@ export async function JourneyProgress({ workspaceId, query, display, canEdit }: 
     const prior = focus?.paths.filter(p => p.instanceId === run && (p.status === "STARTED" || p.status === "FINISHED")) ?? [];
     const steps = history.filter(entry => entry.workflowInstanceId === (run ?? null) && entry.mixId === currentMix?.id && entry.status === "DONE").slice(0, 2).reverse();
     return <section className="route-person">
-      <div className="route-title"><i>{initials(contact.displayName)}</i><h2>{contact.displayName}</h2>
+      <div className="route-title"><i>{initials(contact.displayName)}</i><h2>{contact.displayName}<ContactCompany contact={contact} /></h2>
         <Link className="button" href={"/contacts/" + contact.id}>Open contact</Link></div>
       <div className="route-track">
         {prior.map((p,i) => <div key={i}><i><AppIcon name="check" /></i><strong>{definition.mixes.find(m => m.id === p.source.mixId)?.name}</strong>
@@ -244,7 +245,7 @@ export async function JourneyProgress({ workspaceId, query, display, canEdit }: 
         {Object.entries(base).map(([key,value]) => <input key={key} type="hidden" name={key} value={value} />)}
         <input type="hidden" name="view" value="people" />
         <button type="submit" aria-label="Search"><AppIcon name="search" /></button>
-        <input name="q" type="search" placeholder="Find a person" aria-label="Find a person" defaultValue={search} maxLength={160} />
+        <input name="q" type="search" placeholder="Name or company" aria-label="Find a person" defaultValue={search} maxLength={160} />
       </form>
       <Sheet trigger={<button type="button" className="icon-button" aria-label="More Journey tools"><AppIcon name="more" /></button>} title="Journey tools">
         <nav className="contact-tools-links">

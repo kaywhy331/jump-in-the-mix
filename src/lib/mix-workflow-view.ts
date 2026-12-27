@@ -1,3 +1,4 @@
+import { contactLabel, contactSearchFilters } from "@/lib/contact-identity";
 import { workflowPreparationFailures } from "@/lib/workflow-attention";
 import { businessUpdateRules, workflowFingerprint } from "@/lib/workflow-business-update";
 import { readWorkflowAnalytics } from "@/lib/mix-workflow-analytics";
@@ -25,7 +26,7 @@ export type WorkflowGraphView = {
   analytics: WorkflowAnalytics;
   revision: number; historical: boolean; configuration: WorkflowConfiguration; mixes: WorkflowGraphMix[]; canEdit: boolean;
   metrics: Record<string, { started: number; eligible: number; waiting: number; held: number; canceled: number; selected: number; decisions: number; undecided: number }>;
-  instances: WorkflowInstanceView[]; instanceTotal: number; people: Array<{ id: string; displayName: string }>;
+  instances: WorkflowInstanceView[]; instanceTotal: number; people: Array<{ id: string; displayName: string; company?: string | null }>;
   issues: Array<{ node: string; message: string }>; updatedAt: string;
   megaMixes: Array<{ id: string; name: string; mixIds: string[] }>;
 };
@@ -37,9 +38,9 @@ export async function readWorkflowGraph(workspaceId: string, options: { now?: Da
   const where = { workspaceId, ...(options.contactId ? { contactId: options.contactId } : {}) };
   const [counts, instances, instanceTotal, people, analytics, megaMixes, created, personFocus] = await Promise.all([
     prisma.jump.groupBy({ by: ["mixId", "status"], where, _count: true }),
-    prisma.mixWorkflowInstance.findMany({ where, orderBy: [{ updatedAt: "desc" }, { id: "asc" }], skip: options.offset ?? 0, take: 50, include: { contact: { select: { displayName: true } }, jumps: { select: { id: true, workflowVisitId: true, scheduledAt: true, status: true } } } }),
+    prisma.mixWorkflowInstance.findMany({ where, orderBy: [{ updatedAt: "desc" }, { id: "asc" }], skip: options.offset ?? 0, take: 50, include: { contact: { select: { displayName: true, company: true } }, jumps: { select: { id: true, workflowVisitId: true, scheduledAt: true, status: true } } } }),
     prisma.mixWorkflowInstance.count({ where }),
-    prisma.contact.findMany({ where: { workspaceId, archivedAt: null, ...(options.query ? { displayName: { contains: options.query, mode: "insensitive" as const } } : {}) }, select: { id: true, displayName: true }, orderBy: [{ displayName: "asc" }, { id: "asc" }], take: 50 }),
+    prisma.contact.findMany({ where: { workspaceId, archivedAt: null, ...(options.query ? { OR: contactSearchFilters(options.query) } : {}) }, select: { id: true, displayName: true, company: true }, orderBy: [{ displayName: "asc" }, { id: "asc" }], take: 50 }),
     // Selecting work changes the map focus and details, while the directory stays browsable.
     readWorkflowAnalytics(workspaceId, { now: options.now, timeZone: options.timeZone, node: options.node, status: options.status, stage: options.stage, query: options.query, offset: options.peopleOffset }),
     prisma.megaMixPipeline.findMany({ where: { workspaceId }, orderBy: [{ name: "asc" }, { id: "asc" }], select: { id: true, name: true, members: { orderBy: { position: "asc" }, select: { mixId: true } } } }),
@@ -47,11 +48,11 @@ export async function readWorkflowGraph(workspaceId: string, options: { now?: Da
     readJourneyPersonFocus(workspaceId, options.contactId)
   ]);
   if (options.focusedInstance && !instances.some(instance => instance.id === options.focusedInstance)) {
-    const focused = await prisma.mixWorkflowInstance.findFirst({ where: { ...where, id: options.focusedInstance }, include: { contact: { select: { displayName: true } }, jumps: { select: { id: true, workflowVisitId: true, scheduledAt: true, status: true } } } });
+    const focused = await prisma.mixWorkflowInstance.findFirst({ where: { ...where, id: options.focusedInstance }, include: { contact: { select: { displayName: true, company: true } }, jumps: { select: { id: true, workflowVisitId: true, scheduledAt: true, status: true } } } });
     if (focused) instances.unshift(focused);
   }
   if (options.contactId && !people.some(person => person.id === options.contactId)) {
-    const selected = await prisma.contact.findFirst({ where: { id: options.contactId, workspaceId, archivedAt: null }, select: { id: true, displayName: true } });
+    const selected = await prisma.contact.findFirst({ where: { id: options.contactId, workspaceId, archivedAt: null }, select: { id: true, displayName: true, company: true } });
     if (selected) people.unshift(selected);
   }
   const appointments = await prisma.calendarEntry.findMany({ where: { workspaceId, contactId: { in: [...new Set(instances.map(instance => instance.contactId))] }, canceledAt: null }, orderBy: { startsAt: "desc" }, take: 1000, select: { id: true, contactId: true, title: true, startsAt: true } });
@@ -103,7 +104,7 @@ export async function readWorkflowGraph(workspaceId: string, options: { now?: Da
     megaMixes: megaMixes.map(item => ({ id: item.id, name: item.name, mixIds: item.members.map(member => member.mixId) })),
     instances: instances.map(instance => {
       const saved = workflowDefinition(instance.definition), state = workflowState(instance.state);
-      return { preparationFailed: preparationFailures.has(instance.id), id: instance.id, contactId: instance.contactId, contactName: instance.contact.displayName, label: instance.label, status: instance.status, revision: instance.revision, definitionRevision: saved.revision, appointments: appointments.filter(entry => entry.contactId === instance.contactId).slice(0, 30).map(entry => ({ id: entry.id, title: entry.title, startsAt: entry.startsAt.toISOString() })), state: { ...state, commands: [], context: undefined, updates: state.updates?.map(({ before: _before, afterFingerprint, ...record }) => ({ ...record, canUndo: Boolean(!record.reversedAt && afterFingerprint === workflowFingerprint(state)) })) }, updatedAt: instance.updatedAt.toISOString(),
+      return { preparationFailed: preparationFailures.has(instance.id), id: instance.id, contactId: instance.contactId, contactName: contactLabel(instance.contact), label: instance.label, status: instance.status, revision: instance.revision, definitionRevision: saved.revision, appointments: appointments.filter(entry => entry.contactId === instance.contactId).slice(0, 30).map(entry => ({ id: entry.id, title: entry.title, startsAt: entry.startsAt.toISOString() })), state: { ...state, commands: [], context: undefined, updates: state.updates?.map(({ before: _before, afterFingerprint, ...record }) => ({ ...record, canUndo: Boolean(!record.reversedAt && afterFingerprint === workflowFingerprint(state)) })) }, updatedAt: instance.updatedAt.toISOString(),
         updateRuns: state.runs.filter(run => run.status !== "CANCELED").map(run => ({ id: run.id, name: saved.mixes.find(mix => mix.id === run.mixId)?.name ?? "Previous Mix", choices: businessUpdateRules(saved, state, run.id).flatMap(rule => [...new Set(rule.routes.filter(route => route.when === "OUTCOME").map(route => route.outcome))].map(outcome => ({ ruleId: rule.id, outcome, label: `${outcome} · ${rule.name}` }))) })),
         decisions: state.evaluations.filter(evaluation => evaluation.status !== "CANCELED" && !state.runs.find(run => run.id === evaluation.runId)?.resolution && !state.commitments?.some(item => item.runId === evaluation.runId && item.status === "OPEN")).flatMap(evaluation => {
           const rule = saved.rules.find(rule => rule.id === evaluation.ruleId);

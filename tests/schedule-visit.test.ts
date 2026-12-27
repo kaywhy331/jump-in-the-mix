@@ -71,26 +71,27 @@ describe.sequential("one-save visit creation", () => {
   });
 
   it("creates the person in the same save and never duplicates a saved phone", async () => {
-    const created = await visit({ newContact: { name: "Morgan Vale", phone: "+1 (555) 010-0777" }, planId, title: "New customer visit" });
+    const created = await visit({ newContact: { name: "Morgan Vale", company: "  Harbor Works  ", phone: "+1 (555) 010-0777" }, planId, title: "New customer visit" });
     expect(created.createdContact).toBe(true);
     const person = await prisma.contact.findUniqueOrThrow({ where: { id: created.contactId! }, include: { phones: true } });
-    expect(person).toMatchObject({ firstName: "Morgan", lastName: "Vale", displayName: "Morgan Vale" });
+    expect(person).toMatchObject({ firstName: "Morgan", lastName: "Vale", displayName: "Morgan Vale", company: "Harbor Works" });
     expect(person.phones.map((item) => item.normalized)).toEqual(["+15550100777"]);
     // Methods match by their normalized identity, so the same number written differently finds the same person.
-    const repeat = await visit({ newContact: { name: "M. Vale", phone: "+1 555 010 0777" }, planId, title: "Repeat visit" });
+    const repeat = await visit({ newContact: { name: "M. Vale", company: "Other", phone: "+1 555 010 0777" }, planId, title: "Repeat visit" });
     expect(repeat).toMatchObject({ contactId: created.contactId, createdContact: false });
+    expect((await prisma.contact.findUniqueOrThrow({ where: { id: person.id } })).company).toBe("Harbor Works");
     await expect(visit({ newContact: { name: "No Number", phone: "12" } })).rejects.toThrow(/7 to 15 digits/);
     await expect(visit({ planId })).rejects.toThrow(/Choose or add the person/);
     await expect(visit({ contactId: fixture.contactId, planId: "not-a-plan" })).rejects.toThrow(/active plan/);
   });
 
   it("reuses only an unambiguous match and asks for one choice when the phone and email point at different people", async () => {
-    const avery = await prisma.contact.create({ data: { workspaceId, firstName: "Avery", displayName: "Avery Stone", phones: { create: { phone: "+15550100888", normalized: "+15550100888", isPrimary: true } } } });
+    const avery = await prisma.contact.create({ data: { workspaceId, firstName: "Avery", displayName: "Avery Stone", company: "Stone Builders", phones: { create: { phone: "+15550100888", normalized: "+15550100888", isPrimary: true } } } });
     const blake = await prisma.contact.create({ data: { workspaceId, firstName: "Blake", displayName: "Blake Stone", emails: { create: { email: "stone@example.com", normalized: "stone@example.com", isPrimary: true } } } });
     const conflicting = { name: "A. Stone", phone: "+1 555-010-0888", email: "Stone@Example.com" };
     const error = await visit({ newContact: conflicting, planId, title: "Conflicting visit" }).then(() => null, (thrown: unknown) => thrown);
     expect(error).toBeInstanceOf(ContactChoiceRequiredError);
-    expect((error as ContactChoiceRequiredError).candidates).toEqual([{ id: avery.id, displayName: "Avery Stone", matched: ["phone"] }, { id: blake.id, displayName: "Blake Stone", matched: ["email"] }]);
+    expect((error as ContactChoiceRequiredError).candidates).toEqual([{ id: avery.id, displayName: "Avery Stone", company: "Stone Builders", matched: ["phone"] }, { id: blake.id, displayName: "Blake Stone", company: null, matched: ["email"] }]);
     // Nothing is saved while the choice is pending: no appointment, no binding, no third person.
     expect(await prisma.calendarEntry.count({ where: { workspaceId, title: "Conflicting visit" } })).toBe(0);
     expect(await prisma.contact.count({ where: { workspaceId, displayName: "A. Stone" } })).toBe(0);
