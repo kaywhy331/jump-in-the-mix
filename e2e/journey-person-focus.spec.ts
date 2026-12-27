@@ -126,11 +126,30 @@ test("Journey overview opens a Mix, a Beat, its person and the same follow-up on
   await expect(diagram).toBeVisible();
   await expect(page.locator(".route-condition")).toHaveCount(3);
   await expect(page.locator(".route-position").first()).toBeInViewport();
-  await expect(page.locator(".route-position").first()).toHaveCSS("position", "absolute");
+  await expect.poll(() => diagram.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await diagram.getByText("Earlier unrelated", { exact: true }).click();
+  const panel = page.locator("#mix-details");
+  await expect(panel.locator("h2").first()).toHaveText("Earlier unrelated");
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect(diagram).toBeVisible();
+  await expect(panel.locator(".route-option")).toContainText("The Mix finishes");
+  await panel.locator(".route-option").press("Enter");
+  await expect(panel.locator("h2").first()).toHaveText("Follow-up only");
+  await expect(panel).toBeFocused();
+  await expect(panel.getByRole("link", {name: "Start someone"})).toHaveAttribute("href", /start=1/);
+  await expect(diagram.locator('.route-node[aria-current="true"]')).toContainText("Follow-up only");
+  await expect(page.locator(".route-node")).toHaveCount(Object.keys(f.mixes).length);
   await page.screenshot({ path: ".artifacts/flow/diagram-" + info.project.name + ".png" });
-  await page.locator(".route-node").filter({ hasText:"Follow-up only" }).click();
+  await expect(page.locator(".route-beats")).toContainText("1 person");
   await page.locator(".route-beats a").first().click();
   await expect(page.locator("#in-beat")).toContainText("Pia Fixture");
+  for (const name of ["List", "Map"]) {
+    const tab = page.getByRole("link", { name, exact: true });
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-current", "page");
+    await expect(panel.locator("h2").first()).toHaveText("Follow-up only");
+    await expect(panel.locator("#in-beat")).toContainText("Pia Fixture");
+  }
   await page.locator("#in-beat .route-row").first().click();
   await expect(page.locator(".route-person")).toContainText("Follow-up Beat");
   await page.getByRole("link", { name:"Open in Calendar" }).click();
