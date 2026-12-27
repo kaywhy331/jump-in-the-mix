@@ -9,7 +9,7 @@ const read = (path: string) => readFileSync(path, "utf8");
 
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(directory, entry.name);
+    const path = join(directory, entry.name).replaceAll("\\", "/");
     if (entry.isDirectory()) return sourceFiles(path);
     return /\.(?:ts|tsx)$/.test(entry.name) ? [path] : [];
   });

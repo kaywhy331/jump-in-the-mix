@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // the other connection intents still return to the calendar as before.
 const mocks = vi.hoisted(() => ({
   workspace: vi.fn(), refresh: vi.fn(),
-  count: vi.fn(), create: vi.fn(), remove: vi.fn(), removeMany: vi.fn(), disable: vi.fn(),
+  list: vi.fn(), count: vi.fn(), create: vi.fn(), remove: vi.fn(), removeMany: vi.fn(), disable: vi.fn(),
   preferenceUpsert: vi.fn(), preferenceRemoveMany: vi.fn(),
   importCalendar: vi.fn(), syncCalendar: vi.fn()
 }));
@@ -16,15 +16,16 @@ vi.mock("@/lib/env", async (importOriginal) => {
 });
 vi.mock("@/lib/auth", () => ({ requireWorkspace: mocks.workspace }));
 vi.mock("@/lib/prisma", () => ({ prisma: {
-  calendarConnection: { count: mocks.count, create: mocks.create, delete: mocks.remove, deleteMany: mocks.removeMany, updateMany: mocks.disable },
+  $transaction: (operation: (tx: unknown) => unknown) => operation({ $queryRaw: vi.fn(), calendarConnection: { count: mocks.count, create: mocks.create, findMany: mocks.list } }),
+  calendarConnection: { delete: mocks.remove, deleteMany: mocks.removeMany, updateMany: mocks.disable },
   calendarPreference: { upsert: mocks.preferenceUpsert, deleteMany: mocks.preferenceRemoveMany }
 } }));
 vi.mock("@/lib/calendar", () => ({ importCalendar: mocks.importCalendar, syncCalendarConnection: mocks.syncCalendar, queueBoundReconciliation: vi.fn() }));
 vi.mock("@/lib/appointment-bindings", () => ({ ContactChoiceRequiredError: class ContactChoiceRequiredError extends Error {}, recordAppointmentOutcome: vi.fn(), scheduleVisit: vi.fn(), setAppointmentBindingDelivery: vi.fn(), setAppointmentBindingHold: vi.fn() }));
-vi.mock("@/lib/integration-crypto", () => ({ encryptIntegrationCredentials: () => "encrypted" }));
+vi.mock("@/lib/integration-crypto", () => ({ encryptIntegrationCredentials: () => "encrypted", decryptIntegrationCredentials: (url: string) => ({ url }) }));
 vi.mock("@/lib/connection-tokens", () => ({ createConnectionToken: () => ({ tokenHash: "hash", tokenEncrypted: "token" }) }));
 
-import { addCalendarConnectionAction, calendarConnectionAction } from "./calendar-actions";
+import { addCalendarConnectionAction, calendarConnectionAction, organizeCalendarAction } from "./calendar-actions";
 import { viewerErrorMessage } from "./form-errors";
 import { UserFacingError } from "./user-facing-error";
 
@@ -50,6 +51,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.workspace.mockResolvedValue({ session: owner, user: { id: "owner" }, workspace: { id: "workspace-1" }, impersonation: null });
   mocks.count.mockResolvedValue(0);
+  mocks.list.mockResolvedValue([]);
   mocks.create.mockResolvedValue({ id: "connection-1" });
 });
 
@@ -335,6 +337,36 @@ describe("the other connection intents are unchanged", () => {
       const refused = await redirected(calendarConnectionAction(form({ intent, name: "Work", timezone: "UTC", url: "https://calendar.example/feed.ics" })));
       expect(viewerErrorMessage(Object.fromEntries(refused.searchParams), owner)).toBe("Choose a calendar action.");
     }
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("calendar labels and duplicate links", () => {
+  it("keeps separate calendars from one platform, but refuses the same normalized link", async () => {
+    mocks.list.mockResolvedValue([{ urlEncrypted: "https://calendar.example/feed.ics" }]);
+    mocks.syncCalendar.mockResolvedValue(2);
+    const duplicate = await connect({ url: "webcal://CALENDAR.example/feed.ics" });
+    expect(duplicate.error).toMatch(/already in use/);
+    expect(duplicate.error).not.toContain("feed.ics");
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.syncCalendar).not.toHaveBeenCalled();
+    await connect({ url: "https://calendar.example/another.ics", provider: "google", color: "iris", groupName: "  Shop    visits  " });
+    expect(mocks.list).toHaveBeenCalledWith({ where: { workspaceId: "workspace-1", urlEncrypted: { not: null } }, select: { urlEncrypted: true } });
+    expect(mocks.create).toHaveBeenCalledWith({ data: expect.objectContaining({ provider: "google", color: "iris", groupName: "Shop visits" }) });
+  });
+  it("scopes display edits to a connected calendar in the signed-in workspace", async () => {
+    mocks.disable.mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
+    const edit = (id: string) => organizeCalendarAction({}, form({ id, name: "Installations", color: "pine", groupName: "", workspaceId: "another", url: "ignored" }));
+    expect(await edit("mine")).toEqual({ notice: "Updated Installations." });
+    expect(mocks.disable).toHaveBeenCalledWith({ where: { id: "mine", workspaceId: "workspace-1", enabled: true },
+      data: { name: "Installations", color: "pine", groupName: null } });
+    expect((await edit("foreign")).error).toMatch(/no longer connected/);
+    expect(mocks.syncCalendar).not.toHaveBeenCalled();
+  });
+  it("rejects unsupported colors, groups and providers before creating rows", async () => {
+    expect((await connect({ color: "unknown" })).error).toMatch(/color/);
+    expect((await connect({ provider: "file" })).error).toMatch(/provider/);
+    expect((await connect({ groupName: "a".repeat(61) })).error).toMatch(/60/);
     expect(mocks.create).not.toHaveBeenCalled();
   });
 });

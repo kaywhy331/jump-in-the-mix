@@ -25,7 +25,7 @@ export async function saveContactViewAction(formData: FormData): Promise<void> {
   const permission = value(formData, "permission", 40);
   const mix = contactMixFilter(value(formData, "mix", 40));
   if (!name) fail("Give the saved view a name.", session);
-  const sort = ["last-name", "updated", "newest"].includes(value(formData, "sort", 20)) ? value(formData, "sort", 20) : "name";
+  const sort = ["last-name", "company", "updated", "newest"].includes(value(formData, "sort", 20)) ? value(formData, "sort", 20) : "name";
   const query = { sort, q: q || null, group: group || null, priority: priority || null, permission: permission || null, mix: mix || null } satisfies Prisma.InputJsonObject;
   const saved = await prisma.contactSavedView.upsert({
     where: { userId_workspaceId_name: { userId: user.id, workspaceId: workspace.id, name } },

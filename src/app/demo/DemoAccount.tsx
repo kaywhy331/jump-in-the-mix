@@ -1,5 +1,7 @@
 "use client";
 
+import { matchesContact } from "@/lib/contact-identity";
+import { ContactCompany } from "@/components/ContactCompany";
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import type { DemoSection } from "@/components/Nav";
@@ -61,7 +63,7 @@ function Contacts({ list, selected, review, preview }: {
 }) {
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState(selected);
-  const matches = people.filter(person => person.person.toLowerCase().includes(query.trim().toLowerCase()));
+  const matches = people.filter(person => matchesContact(person, query));
   const person = matches.find(item => item.id === openId) ?? matches[0];
   const next = person && list.find(task => task.person.id === person.id && !task.status);
   function select(id?: string) {
@@ -82,7 +84,7 @@ function Contacts({ list, selected, review, preview }: {
             displayName: person.person, stageName: "Quote sent", mixStatus: "in-mix",
             nextJump: next ? dayLabel(next.day) : "No pending Beat", nextJumpOverdue: false, doNotContact: false
           }} current={person.id === (openId ?? matches[0]?.id)} name={
-            <button id={`contact-${person.id}`} type="button" className="contact-open" onClick={() => select(person.id)}>{person.person}</button>
+            <button id={`contact-${person.id}`} type="button" className="contact-open" onClick={() => select(person.id)}>{person.person}<ContactCompany contact={person} /></button>
           } />;
         })}
         {!matches.length && <p>No contacts matched. Try a different name.</p>}
@@ -90,7 +92,7 @@ function Contacts({ list, selected, review, preview }: {
     </section>
     {person && <section className="contacts-selected" aria-label="Selected contact">
       <div className="page contact-detail-page contact-profile-embedded">
-        <ContactProfileHeader initials={<DemoPortrait person={person.person} />}
+        <ContactProfileHeader company={<ContactCompany contact={person} />} initials={<DemoPortrait person={person.person} />}
           back={<button type="button" className="text-button" onClick={() => select()}><AppIcon name="chevronLeft" />Contacts</button>}
           heading={<h2 id="contact-profile-heading" tabIndex={-1}>{person.person}</h2>}
           chips={<><span className="contact-stage-chip">Quote sent</span><span>{mix.name}</span></>}>

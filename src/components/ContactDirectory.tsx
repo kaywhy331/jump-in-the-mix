@@ -20,10 +20,10 @@ export function ContactDirectoryHeader({ actions, query, filters, children, onSe
       {actions && <div className="contacts-page-actions">{actions}</div>}
     </header>
     <div className="contact-search-row">
-      <form className="contact-header-search live-search-form" data-live-filter={onSearch ? "false" : undefined}
+      <form className="contact-header-search live-search-form" data-live-filter={onSearch ? "false" : "true"}
         action={onSearch ? undefined : "/contacts"} method="get"
         onSubmit={onSearch ? event => event.preventDefault() : undefined}>
-        <AppIcon name="search" /><input name="q" type="search" defaultValue={query} placeholder="Search" aria-label="Search contacts" autoComplete="off"
+        <AppIcon name="search" /><input name="q" type="search" defaultValue={query} placeholder="Name or company" aria-label="Search contacts" autoComplete="off"
           onChange={onSearch ? event => onSearch(event.target.value) : undefined} />
         {children}
       </form>{filters}
@@ -72,17 +72,18 @@ export function ContactNotes({ publicNotes, privateNotes, edit }: { publicNotes?
   </section>;
 }
 
-export function ContactProfileHeader({ back, initials, heading, chips, children }: {
+export function ContactProfileHeader({ back, initials, heading, company, chips, children }: {
   back?: ReactNode;
   initials: ReactNode;
   heading: ReactNode;
+  company?: ReactNode;
   chips: ReactNode;
   children: ReactNode;
 }) {
   return <header className="contact-profile-header">
     <div className="contact-detail-header-actions">{back}</div>
     <span className="person-initials profile-avatar" aria-hidden="true">{initials}</span>
-    <div className="profile-identity">{heading}
+    <div className="profile-identity">{heading}{company}
       <div className="contact-identity-chips">{chips}</div>
     </div>
     {children}

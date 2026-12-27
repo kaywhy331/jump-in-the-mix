@@ -5,6 +5,7 @@ const state = vi.hoisted(() => {
   return {
     prisma: {
       $transaction: vi.fn(async (operations: Promise<unknown>[]) => Promise.all(operations)),
+      phoneReview: removesOne(), phoneConnection: removesOne(),
       reportExport: removesOne(),
       reportDailySnapshot: removesOne(),
       reportStorageObservation: removesOne(),
@@ -27,7 +28,7 @@ import { cleanupOperationalData } from "@/lib/operational-retention";
 
 const now = new Date("2026-09-24T12:00:00Z");
 const otherPasses = [
-  state.prisma.reportExport, state.prisma.reportDailySnapshot, state.prisma.reportStorageObservation,
+  state.prisma.phoneReview, state.prisma.phoneConnection, state.prisma.reportExport, state.prisma.reportDailySnapshot, state.prisma.reportStorageObservation,
   state.prisma.job, state.prisma.workerHeartbeat, state.prisma.session, state.prisma.authOAuthState, state.prisma.stripeWebhookEvent
 ].map((model) => model.deleteMany);
 
@@ -36,7 +37,7 @@ afterEach(() => { vi.restoreAllMocks(); });
 
 describe("cleanupOperationalData", () => {
   it("removes rate-limit rows whose window opened over 48 hours ago unless they are still blocked", async () => {
-    await expect(cleanupOperationalData(now)).resolves.toBe(8 + 4 + 2 + 3);
+    await expect(cleanupOperationalData(now)).resolves.toBe(10 + 4 + 2 + 3);
     expect(state.prisma.authRateLimit.deleteMany).toHaveBeenCalledTimes(1);
     expect(state.prisma.authRateLimit.deleteMany).toHaveBeenCalledWith({
       where: {
@@ -67,7 +68,7 @@ describe("cleanupOperationalData", () => {
   it("finishes the other passes and reports when the rate-limit purge fails", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     state.prisma.authRateLimit.deleteMany.mockRejectedValueOnce(new Error("relation is locked"));
-    await expect(cleanupOperationalData(now)).resolves.toBe(8 + 4 + 2);
+    await expect(cleanupOperationalData(now)).resolves.toBe(10 + 4 + 2);
     for (const pass of otherPasses) expect(pass).toHaveBeenCalledTimes(1);
     expect(state.runDataRetention).toHaveBeenCalledWith(now);
     expect(error).toHaveBeenCalledWith("Stale rate-limit cleanup failed; the other retention passes completed.");

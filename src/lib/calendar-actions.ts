@@ -9,8 +9,9 @@ import { parseCalendarTime } from "@/lib/calendar-time";
 import { importCalendar, queueBoundReconciliation, syncCalendarConnection } from "@/lib/calendar";
 import { CALENDAR_CONNECTION_STAGES } from "@/lib/calendar-connection-stages";
 import { ContactChoiceRequiredError, recordAppointmentOutcome, scheduleVisit, setAppointmentBindingDelivery, setAppointmentBindingHold, type AppointmentOutcome, type ContactCandidate } from "@/lib/appointment-bindings";
+import { isColor, isProvider } from "@/lib/calendar-sources";
 import { calendarFeedUrl } from "@/lib/calendar-feed-fetch";
-import { encryptIntegrationCredentials } from "@/lib/integration-crypto";
+import { decryptIntegrationCredentials, encryptIntegrationCredentials } from "@/lib/integration-crypto";
 import { createConnectionToken } from "@/lib/connection-tokens";
 import { isValidTimezone } from "@/lib/mix-broadcast";
 import { UserFacingError } from "@/lib/user-facing-error";
@@ -25,7 +26,7 @@ export async function saveCalendarAction(_state: CalendarSaveState, data: FormDa
   const { workspace, user } = await context(); const timezone = value(data, "timezone");
   let result: Awaited<ReturnType<typeof scheduleVisit>>;
   try {
-    result = await scheduleVisit({ workspaceId: workspace.id, actorUserId: user.id, id: value(data, "id") || undefined, version: Number(value(data, "version")), title: value(data, "title"), kind: value(data, "kind"), location: value(data, "location"), link: value(data, "link"), details: value(data, "details"), contactId: value(data, "contactId"), startsAt: parseCalendarTime(value(data, "startsAt"), timezone), endsAt: parseCalendarTime(value(data, "endsAt"), timezone), timezone, planId: value(data, "planId") || null, newContact: value(data, "newContactName") ? { name: value(data, "newContactName"), phone: value(data, "newContactPhone"), email: value(data, "newContactEmail"), resolvedContactId: value(data, "resolvedContactId") || null } : null, allowOverlap: data.get("allowOverlap") === "on" });
+    result = await scheduleVisit({ workspaceId: workspace.id, actorUserId: user.id, id: value(data, "id") || undefined, version: Number(value(data, "version")), title: value(data, "title"), kind: value(data, "kind"), location: value(data, "location"), link: value(data, "link"), details: value(data, "details"), contactId: value(data, "contactId"), startsAt: parseCalendarTime(value(data, "startsAt"), timezone), endsAt: parseCalendarTime(value(data, "endsAt"), timezone), timezone, planId: value(data, "planId") || null, newContact: value(data, "newContactName") || value(data, "newContactCompany") ? { name: value(data, "newContactName"), company: value(data, "newContactCompany"), phone: value(data, "newContactPhone"), email: value(data, "newContactEmail"), resolvedContactId: value(data, "resolvedContactId") || null } : null, allowOverlap: data.get("allowOverlap") === "on" });
   } catch (error) {
     if (error instanceof ContactChoiceRequiredError) return { error: "", choice: { candidates: error.candidates } };
     return { error: error instanceof UserFacingError ? error.message : `This event could not be saved. ${ENTRIES_KEPT}` };
@@ -116,6 +117,32 @@ async function discardFailedConnection(workspaceId: string, id: string, cause: u
 /** Connecting a subscription or importing a file answers the open form: an error, or what was added. */
 export type CalendarConnectionState = { error?: string; notice?: string };
 
+function calendarLabels(data: FormData) {
+  const groupName = value(data, "groupName").replace(/\s+/g, " ");
+  const color = value(data, "color");
+  if (groupName.length > 60) throw new CalendarConnectionError("Use up to 60 characters for the group.");
+  if (color && !isColor(color)) throw new CalendarConnectionError("Choose a color from the list.");
+  return { ...(data.has("groupName") && { groupName: groupName || null }), ...(color && { color }) };
+}
+
+/** Change only how the calendar is displayed. Never rewrite the link or replace its busy times. */
+export async function organizeCalendarAction(_state: CalendarConnectionState, data: FormData): Promise<CalendarConnectionState> {
+  const { workspace } = await context();
+  const name = value(data, "name");
+  try {
+    if (!name || name.length > 100) throw new CalendarConnectionError("Give this calendar a name of up to 100 characters.");
+    const result = await prisma.calendarConnection.updateMany({
+      where: { workspaceId: workspace.id, id: value(data, "id"), ...CALENDAR_CONNECTION_STAGES.connected },
+      data: { name, ...calendarLabels(data) }
+    });
+    if (!result.count) return { error: "This calendar is no longer connected. Reload your calendars." };
+  } catch (error) {
+    return { error: error instanceof CalendarConnectionError ? error.message : "Couldn’t save the calendar details. Please try again." };
+  }
+  refresh();
+  return { notice: "Updated " + name + "." };
+}
+
 /** Refreshing, disconnecting and the private link return to the calendar; connecting and importing use addCalendarConnectionAction. */
 export async function calendarConnectionAction(data: FormData) {
   const { workspace, session } = await context(); const intent = value(data, "intent"), id = value(data, "id");
@@ -129,6 +156,35 @@ export async function calendarConnectionAction(data: FormData) {
   redirect("/calendar?settings=1&saved=1#calendar-connections");
 }
 
+// Serialize just the reservation, not the provider download. Two simultaneous adds
+// cannot exceed the workspace limit or reserve the same normalized subscription.
+async function reserveCalendar(workspaceId: string, name: string, labels: {
+  color?: string; groupName?: string | null; provider?: string;
+}, feed?: { url: string; timezone: string }) {
+  return prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM "Workspace" WHERE id = ${workspaceId} FOR NO KEY UPDATE`;
+    if (await tx.calendarConnection.count({ where: { workspaceId } }) >= 20) {
+      throw new CalendarConnectionError("Connect up to 20 calendars. Disconnect one before adding another.");
+    }
+    if (feed) {
+      const existing = await tx.calendarConnection.findMany({
+        where: { workspaceId, urlEncrypted: { not: null } }, select: { urlEncrypted: true }
+      });
+      for (const row of existing) {
+        if (!row.urlEncrypted) continue;
+        let url: string;
+        try { url = decryptIntegrationCredentials<{ url: string }>(row.urlEncrypted).url; }
+        catch { continue; } // A broken older connection must not block a different calendar.
+        if (url === feed.url) throw new CalendarConnectionError("That calendar link is already in use. Choose another calendar or organize the existing one.");
+      }
+    }
+    return tx.calendarConnection.create({ data: {
+      workspaceId, name, ...labels, ...(feed && { urlEncrypted: encryptIntegrationCredentials(feed) }),
+      ...CALENDAR_CONNECTION_STAGES.pending
+    } });
+  });
+}
+
 /**
  * The connect and import intents return their result to the open form, which keeps every entry on
  * an error (JITM-08 §2.24) and shows what was added on success (JITM-04 §2.7).
@@ -139,14 +195,18 @@ export async function addCalendarConnectionAction(_state: CalendarConnectionStat
   try {
     if (!name || name.length > 100) throw new CalendarConnectionError("Give this calendar a name of up to 100 characters.");
     if (!timezone || !isValidTimezone(timezone)) throw new CalendarConnectionError("Choose a valid timezone.");
-    if (await prisma.calendarConnection.count({ where: { workspaceId: workspace.id } }) >= 20) throw new CalendarConnectionError("Connect up to 20 calendars. Disconnect one before adding another.");
+    const provider = value(data, "provider");
+    if (provider && (!isProvider(provider) || (provider === "file") !== (intent === "import"))) {
+      throw new CalendarConnectionError("Choose a calendar provider or import a file.");
+    }
+    const labels = { ...calendarLabels(data), ...(provider && { provider }) };
     let busyTimes: number;
     if (intent === "connect") {
       // The address check fails only for a URL this app will not fetch, so its fixed advice is safe to show.
       let url: string;
       try { url = calendarFeedUrl(value(data, "url")).href; } catch { throw new CalendarConnectionError("Use an HTTPS calendar URL without a username, password, or custom port."); }
       // Created pending, so no refresh can use it until its first refresh succeeds and turns it on (DATA-01).
-      const connection = await prisma.calendarConnection.create({ data: { workspaceId: workspace.id, name, urlEncrypted: encryptIntegrationCredentials({ url, timezone }), ...CALENDAR_CONNECTION_STAGES.pending } });
+      const connection = await reserveCalendar(workspace.id, name, labels, { url, timezone });
       // A first refresh that fails connects nothing: like import, it removes only the row this request
       // created, and says so (F-02). Connections saved earlier, broken ones included, are left alone.
       // The reply always comes from the refresh failure, even when the cleanup is refused (DATA-01).
@@ -159,7 +219,7 @@ export async function addCalendarConnectionAction(_state: CalendarConnectionStat
     } else if (intent === "import") {
       const file = data.get("file");
       if (!(file instanceof File) || !file.size || file.size > 900_000) throw new CalendarConnectionError("Choose an .ics file of up to 900 KB.");
-      const connection = await prisma.calendarConnection.create({ data: { workspaceId: workspace.id, name, ...CALENDAR_CONNECTION_STAGES.pending } });
+      const connection = await reserveCalendar(workspace.id, name, labels);
       try { busyTimes = await importCalendar(workspace.id, connection.id, await file.text(), timezone, new Date(), "pending"); }
       catch (error) { await discardFailedConnection(workspace.id, connection.id, error); throw error; }
       listed = true;

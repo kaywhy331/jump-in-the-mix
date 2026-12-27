@@ -70,6 +70,12 @@ describe.skipIf(!local)("onboarding save retries with PostgreSQL", () => {
     expect(await counts()).toEqual({ contacts: 1, dates: 1, assignments: 1, starters: 1, receipts: 1 });
   });
 
+  it("keeps the first contact's company separate from the owner's business", async () => {
+    await result(submission(randomUUID(), { contactCompany: "Harbor Group", businessName: "Lee Plumbing" }));
+    expect(await prisma.contact.findFirstOrThrow({ where: { workspaceId } })).toMatchObject({ company: "Harbor Group", displayName: "Riley Retry" });
+    expect(await prisma.workspaceProfile.findUniqueOrThrow({ where: { workspaceId } })).toMatchObject({ company: "Lee Plumbing" });
+  });
+
   it("serializes concurrent submissions including starter creation", async () => {
     await result(submission(randomUUID()));
     const singleCount = await prisma.jump.count({ where: { workspaceId } });

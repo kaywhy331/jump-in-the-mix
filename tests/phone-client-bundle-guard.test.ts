@@ -124,7 +124,7 @@ describe("phone metadata stays out of browser bundles", () => {
 
   it("keeps src/lib/phone-number.ts the only importer of the package, with the min metadata", () => {
     const importers = files.filter((file) => specifiers(read(file)).some((specifier) => PARSER_PACKAGE.test(specifier)));
-    expect(importers.map((file) => relative(ROOT, file))).toEqual(["src/lib/phone-number.ts"]);
+    expect(importers.map((file) => relative(ROOT, file).replaceAll("\\", "/"))).toEqual(["src/lib/phone-number.ts"]);
     expect(specifiers(read(PARSER_MODULE)).filter((specifier) => PARSER_PACKAGE.test(specifier))).toEqual(["libphonenumber-js/min"]);
     for (const parserFree of ["contact-input.ts", "phone-dial.ts", "contact-import-mapping.ts"]) {
       expect(specifiers(read(join(SRC, "lib", parserFree))).filter((specifier) => specifier === "@/lib/phone-number" || PARSER_PACKAGE.test(specifier))).toEqual([]);

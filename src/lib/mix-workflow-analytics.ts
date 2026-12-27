@@ -13,8 +13,8 @@ export async function readWorkflowPeople(workspaceId: string, options: { now?: D
   const contactWhere = { workspaceId, archivedAt: null, ...(options.contactId ? { id: options.contactId } : {}) };
   let cursor: string | undefined;
   for (;;) {
-    const page = await prisma.contact.findMany({ where: contactWhere, orderBy: { id: "asc" }, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}), take: 250, select: { id: true, displayName: true, journey: { select: { stage: { select: { id: true, name: true } } } } } });
-    for (const person of page) people.set(person.id, { id: person.id, displayName: person.displayName, stageId: person.journey?.stage.id ?? "unassigned", stageName: person.journey?.stage.name ?? "No stage", positions: [] });
+    const page = await prisma.contact.findMany({ where: contactWhere, orderBy: { id: "asc" }, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}), take: 250, select: { id: true, displayName: true, company: true, journey: { select: { stage: { select: { id: true, name: true } } } } } });
+    for (const person of page) people.set(person.id, { id: person.id, displayName: person.displayName, company: person.company, stageId: person.journey?.stage.id ?? "unassigned", stageName: person.journey?.stage.name ?? "No stage", positions: [] });
     if (page.length < 250) break; cursor = page.at(-1)!.id;
   }
   cursor = undefined; const now = observedAt.getTime();

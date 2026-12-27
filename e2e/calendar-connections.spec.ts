@@ -18,7 +18,7 @@ const output = ".artifacts/uxs01";
 const SIZES = [{ width: 390, height: 844 }, { width: 1440, height: 900 }] as const;
 const KEPT = "Your entries are kept.";
 const WCAG = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
-const CONNECT = "Connect a calendar subscription", IMPORT = "Import a calendar file";
+const CONNECT = "Other calendar link", IMPORT = "Import a calendar file";
 let userId: string, workspaceId: string;
 
 test.beforeEach(async ({ context }) => {
@@ -38,7 +38,7 @@ test.afterEach(async () => {
 /** Calendar, once the browser session check has let go of the page (it is inert until then). */
 async function gotoCalendar(page: Page, colorScheme: "light" | "dark", size: { width: number; height: number }) {
   await page.goto("/calendar");
-  await page.getByRole("link", { name: "Calendar settings", exact: true }).click();
+  await page.getByRole("link", { name: /^(Add calendar|Calendar settings)$/ }).click();
   await expect(page.locator("#calendar-connections")).toBeVisible();
   await expect(page.locator("[data-browser-scope]")).not.toHaveAttribute("inert", "");
   await applyRenderedTheme(page, colorScheme, size);
@@ -260,4 +260,84 @@ test("a calendar left pending is listed as not connected, with Remove and no Ref
       expect(await prisma.calendarConnection.findUnique({ where: { id: leftover.id } }), at).toBeNull();
     }
   }
+});
+
+test("calendars can be grouped, recolored and isolated without changing busy time", async ({ page }) => {
+  const date = "2027-03-12";
+  const at = (hour: string) => new Date(date + "T" + hour + ":00:00Z");
+  const add = async (name: string, groupName: string, color: string, hour: string, end: string) => {
+    const connection = await prisma.calendarConnection.create({ data: {
+      workspaceId, name, provider: "google", color, groupName, lastSyncedAt: new Date()
+    } });
+    await prisma.calendarEntry.create({ data: {
+      workspaceId, connectionId: connection.id, title: name + " block", startsAt: at(hour), endsAt: at(end),
+      kind: "BUSY", timezone: "UTC", externalUid: randomUUID()
+    } });
+    return connection.id;
+  };
+  await add("Sales", "Studio", "ocean", "09", "10");
+  await add("Visits", "Studio", "pine", "11", "12");
+  const family = await add("Family", "Home", "iris", "14", "16");
+  await page.goto("/calendar?view=week&date=" + date);
+  const toggle = page.locator(".cal-source-filter > summary");
+  await expect(page.locator(".plan-slot[data-cal-color]")).toHaveCount(3);
+  await toggle.click();
+  await page.getByRole("button", { name: "Show only group Studio", exact: true }).click();
+  await expect(page.locator(".plan-slot[data-cal-color]")).toHaveCount(2);
+  await expect(page.locator(".plan-slot[data-cal-color=iris]")).toHaveCount(0);
+  await expect(page.locator(".cal-source-filter")).not.toHaveAttribute("open", "");
+  await toggle.click();
+  await page.getByRole("checkbox", { name: "Sales", exact: true }).click();
+  await expect(page.locator(".plan-slot[data-cal-color]")).toHaveCount(1);
+  const group = page.getByRole("checkbox", { name: "Group Studio" });
+  expect(await group.evaluate(el => (el as HTMLInputElement).indeterminate)).toBe(true);
+  await group.click();
+  await expect(page.locator(".plan-slot[data-cal-color]")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".cal-source-filter")).not.toHaveAttribute("open", "");
+  await expect(toggle).toBeFocused();
+  await page.getByRole("link", { name: "Agenda", exact: true }).click();
+  await expect(page.locator(".plan-agenda a[data-cal-color]")).toHaveCount(2);
+  await page.goto("/calendar?view=month&date=" + date);
+  await expect(page.locator(".plan-day")).not.toContainText("Family block");
+  await expect(page.locator(".plan-chip[data-cal-color=pine]")).toHaveCount(1);
+  const availability = await page.evaluate(async day => {
+    const response = await fetch("/api/calendar/availability?date=" + day + "&timezone=UTC");
+    return (await response.json()).entries.map((entry: { title: string }) => entry.title);
+  }, date);
+  expect(availability).toContain("Family block");
+  await page.getByRole("button", { name: "Show all calendars" }).click();
+  await expect(page.locator(".plan-day")).toContainText("Family block");
+  await page.getByRole("link", { name: "Calendar settings", exact: true }).click();
+  const card = page.locator(".connection-row").filter({ hasText: "Family" });
+  await card.getByText("Organize", { exact: true }).click();
+  await card.getByLabel("Calendar name", { exact: true }).fill("Family time");
+  await card.getByLabel("Group (optional)", { exact: true }).fill("Personal");
+  await card.getByRole("radio", { name: "Rose", exact: true }).check();
+  await card.getByRole("button", { name: "Save calendar details" }).click();
+  await expect(card.getByRole("heading")).toHaveText("Family time");
+  await expect(page.locator(".cal-group").filter({ hasText: "Personal" })).toBeVisible();
+  await expectNoSidewaysScroll(page, "organized");
+  const saved = await prisma.calendarConnection.findFirstOrThrow({ where: { workspaceId, id: family }, include: { entries: true } });
+  expect(saved).toMatchObject({ color: "berry", groupName: "Personal", provider: "google" });
+  expect(saved.entries[0].startsAt).toEqual(at("14"));
+  await page.locator(".cal-hub-back").click();
+  await expect(page.locator(".plan-item[data-cal-color=berry]")).toHaveCount(1);
+});
+
+test("provider guides are specific and distinguish live links from files", async ({ page }) => {
+  await page.goto("/calendar?settings=1");
+  const chooser = page.locator(".cal-providers");
+  for (const [name, phrase] of [["Google Calendar", "secret address"], ["Outlook", "Publish a calendar"], ["Apple Calendar", "Public Calendar"]]) {
+    const provider = chooser.locator("summary").filter({ hasText: name }).first();
+    await provider.click();
+    await expect(chooser.locator(".cal-guide:visible")).toContainText(phrase);
+    await expect(chooser.getByLabel("Calendar name", { exact: true }).filter({ visible: true })).toHaveValue(name);
+    await expect(chooser.locator("form:visible input[name=url]")).toHaveValue("");
+    await expectNoSidewaysScroll(page, name);
+    await provider.click();
+  }
+  await chooser.getByText(IMPORT, { exact: true }).click();
+  await chooser.locator("form:visible input[type=file]").setInputFiles({ name: "shop_visits.ics", mimeType: "text/calendar", buffer: Buffer.from(icsFile(new Date())) });
+  await expect(chooser.locator("form:visible input[name=name]")).toHaveValue("shop visits");
 });

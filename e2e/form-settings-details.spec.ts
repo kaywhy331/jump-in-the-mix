@@ -146,12 +146,12 @@ test.describe("Add contact", () => {
     const group = page.getByRole("group", { name: GROUP_RULE, exact: true });
     await expect(group).toBeVisible();
     await expect(page.getByText("Everything is required unless marked optional.", { exact: true })).toHaveCount(0);
-    for (const field of ["First name", "Last name", "Phone", "Email"]) await expect(group.getByLabel(field, { exact: true })).toBeVisible();
-    // Four fields to start; the rest wait in More details (JITM-08 §2.53).
+    for (const field of ["First name", "Last name", "Company", "Phone", "Email"]) await expect(group.getByLabel(field, { exact: true })).toBeVisible();
+    // The five identity fields are visible immediately. Notes and tags stay in More details.
     const more = page.locator(".contact-more-details");
-    await expect(more.getByLabel("Company", { exact: true })).not.toBeVisible();
+    await expect(more).toHaveJSProperty("open", false);
     await more.locator("> summary").click();
-    await expect(more.getByLabel("Company", { exact: true })).toBeVisible();
+    await expect(page.locator("#company")).toHaveCount(1);
     await review(page, testInfo, "add-contact", async label => { await expectAddContactLayout(page, label); await axe(page, label); });
     if (testInfo.project.name === "desktop-chromium") await atEveryWidth(page, "add-contact", label => expectAddContactLayout(page, label));
 
@@ -160,11 +160,11 @@ test.describe("Add contact", () => {
     await expect(page.getByLabel("First name", { exact: true })).toBeVisible();
     await page.getByLabel("First name", { exact: true }).focus();
     const stops: string[] = [];
-    for (let index = 0; index < 6; index++) {
+    for (let index = 0; index < 7; index++) {
       await page.keyboard.press("Tab");
       stops.push(await page.evaluate(() => { const active = document.activeElement as HTMLElement; return active.id || (active as HTMLInputElement).name || active.textContent || ""; }));
     }
-    expect(stops).toEqual(["lastName", "quick-phone-0", "Add another phone", "quick-email-0", "Add another email", "scheduleFollowUp"]);
+    expect(stops).toEqual(["lastName", "company", "quick-phone-0", "Add another phone", "quick-email-0", "Add another email", "scheduleFollowUp"]);
     for (let index = 0; index < 3; index++) await page.keyboard.press("Shift+Tab");
     await expect(page.getByRole("button", { name: "Add another phone", exact: true })).toBeFocused();
     await page.keyboard.press("Enter");

@@ -91,6 +91,15 @@ describe("service worker privacy boundary", () => {
     await w.dispatch("push", { data: { json: () => { throw new Error("Malformed"); } } });
     expect(w.showNotification).not.toHaveBeenCalled();
   });
+  it("opens an opaque reminder reference without replacing a draft in progress", async () => {
+    const w = worker(), reminderId = "a".repeat(64);
+    const existing = { url: "https://example.test/jumps/capture", navigate: vi.fn(), focus: vi.fn() };
+    w.clients.matchAll.mockResolvedValue([existing]);
+    await w.dispatch("notificationclick", { notification: { close: vi.fn(), data: { reminderId } } });
+    expect(existing.navigate).not.toHaveBeenCalled();
+    expect(w.clients.openWindow).toHaveBeenCalledWith("https://example.test/jumps/reminder?ref=" + reminderId);
+  });
+
   it("awaits same-origin navigation and ignores notification destination injection", async () => {
     const w = worker(), existing = { url: "https://example.test/jumps", navigate: vi.fn(), focus: vi.fn() };
     w.clients.matchAll.mockResolvedValue([existing]);

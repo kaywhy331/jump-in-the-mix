@@ -1,3 +1,4 @@
+import { contactLabel } from "@/lib/contact-identity";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BackLink } from "@/components/BackLink";
@@ -30,7 +31,7 @@ export default async function SystemMixPage({ searchParams }: { searchParams: Pr
   if (impersonation) return <div className="page"><Notice type="info">Personal invitations are unavailable in view-only support sessions.</Notice></div>;
   const [owner, invites] = await Promise.all([
     prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { referralInvitesIssued: true } }),
-    prisma.referralAccessInvite.findMany({ where: { inviterUserId: user.id, workspaceId: workspace.id }, select: { id: true, contactId: true, recipientEmail: true, acceptedAt: true, revokedAt: true, lastSentAt: true, recipientPhone: true, manualDelivery: true, reminder: { select: { id: true, status: true } }, delivery: { select: { status: true } }, contact: { select: { displayName: true } } }, orderBy: { createdAt: "asc" } })
+    prisma.referralAccessInvite.findMany({ where: { inviterUserId: user.id, workspaceId: workspace.id }, select: { id: true, contactId: true, recipientEmail: true, acceptedAt: true, revokedAt: true, lastSentAt: true, recipientPhone: true, manualDelivery: true, reminder: { select: { id: true, status: true } }, delivery: { select: { status: true } }, contact: { select: { displayName: true, company: true } } }, orderBy: { createdAt: "asc" } })
   ]);
   const remaining = Math.max(0, REFERRAL_INVITE_LIMIT - owner.referralInvitesIssued);
   const policy = await getAdmissionPolicy();
@@ -63,7 +64,7 @@ export default async function SystemMixPage({ searchParams }: { searchParams: Pr
       </> : <p className="invite-lede">You’ve used your three invitations. You can still see their status below.</p>}
     </section>
     {invites.length > 0 && <section className="invite-sent" aria-labelledby="invite-sent-heading"><h2 id="invite-sent-heading">Your invitations</h2><ul className="invite-list">{invites.map(invite => {
-      const [status, tone] = inviteStatus(invite), name = invite.contact?.displayName ?? "Deleted contact", address = invite.recipientEmail ?? invite.recipientPhone;
+      const [status, tone] = inviteStatus(invite), name = invite.contact ? contactLabel(invite.contact) : "Deleted contact", address = invite.recipientEmail ?? invite.recipientPhone;
       return <li key={invite.id} className="invite-list-row">
         <span className="invite-avatar" aria-hidden="true">{name.trim().charAt(0).toUpperCase() || "?"}</span>
         <span className="invite-person"><h3>{name}</h3><small>{address}</small></span>

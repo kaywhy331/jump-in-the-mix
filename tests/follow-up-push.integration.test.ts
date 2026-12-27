@@ -80,6 +80,8 @@ describe.skipIf(process.env.RUN_PUSH_DATABASE_TESTS !== "true" && process.env.CI
       expect(await run("2026-09-05T17:02:00Z")).toBe(0);
       expect(await run("2026-09-05T20:01:00Z")).toBe(1);
       expect(JSON.parse(state.send.mock.calls[1][1]).body).toMatch(/^1 follow-up/);
+      expect(JSON.parse(state.send.mock.calls[0][1]).reminderId).toBeUndefined();
+      expect(JSON.parse(state.send.mock.calls[1][1]).reminderId).toMatch(/^[a-f0-9]{64}$/);
       expect(await tx.followUpPushDelivery.count({ where: { workspaceId, status: "DELIVERED" } })).toBe(3);
 
       // A new device gets its own catch-up without repeating the first phone.

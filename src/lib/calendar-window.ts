@@ -48,6 +48,7 @@ export function followUpLabel(n: number, locale: string) {
 }
 
 export type CalendarItem = {
+  color?: import("./calendar-sources").CalendarColor | null; calendar?: string;
   id: string; kind: "appointment" | "block"; title: string; detail: string;
   time: string; startLabel: string; startMinute: number; endMinute: number;
 };

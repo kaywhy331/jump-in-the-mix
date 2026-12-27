@@ -1,5 +1,6 @@
 "use client";
 
+import { contactLabel } from "@/lib/contact-identity";
 import Link, { useLinkStatus } from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { TodayLink } from "@/components/TodayNavigation";
@@ -93,7 +94,7 @@ export function NextActionSummary({ projection, displayPreferences, today = fals
     <h2>Next</h2>
     {primary ? <>
       <div className="contact-next-description" data-next-action-id={primary.id} data-next-action-kind={primary.kind}>
-        <strong>{today ? `${primary.contactName} · ${primary.title}` : primary.title}</strong>
+        <strong>{today ? `${contactLabel(primary)} · ${primary.title}` : primary.title}</strong>
         <span className={primary.timing === "overdue" ? "overdue-text" : ""}>{nextActionTime(primary, live, displayPreferences)}</span>
       </div>
       <NextActionLink item={primary} today={today} primary={!today || primary.timing !== "future"} />

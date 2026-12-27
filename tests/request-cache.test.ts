@@ -21,7 +21,8 @@ const ts = typescript;
 const read = (path: string) => readFileSync(path, "utf8");
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap(name => {
-    const path = join(dir, name);
+    // The app and component matchers below use forward slashes on every platform.
+    const path = join(dir, name).replaceAll("\\", "/");
     if (statSync(path).isDirectory()) return name === "generated" ? [] : files(path);
     return /\.tsx?$/.test(name) && !/\.(test|d)\.tsx?$/.test(name) ? [path] : [];
   });

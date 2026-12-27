@@ -1,0 +1,58 @@
+.page:is(.phone-capture, .phone-setup) {
+  max-width: 42rem;
+  margin-inline: auto;
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+  overflow-wrap: anywhere;
+  & :is(h1,h2,p) { margin: 0; }
+  & h1 { font-size: var(--type-title); letter-spacing: -.025em; }
+  & h2 { font-size: var(--type-heading); }
+  & :is(small, .phone-links > span) { color: var(--text-2); font-size: var(--type-meta); }
+  & :is(.card, .phone-grant, .phone-review) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    min-width: 0;
+    gap: var(--space-4);
+  }
+  & .card { padding: clamp(16px, 4vw, 28px); }
+  & :is(button, .button, select, input:not([type=checkbox])) { min-height: 44px; }
+  & :is(select,input:not([type=checkbox]),textarea,progress) { min-width: 0; max-width: 100%; width: 100%; }
+  & textarea { font-family: inherit; }
+  & progress { height: 6px; border: none; border-radius: 20px; overflow: hidden; background: var(--surface-soft); accent-color: var(--brand); }
+  & progress::-webkit-progress-bar { background: var(--surface-soft); }
+  & progress::-webkit-progress-value { background: var(--brand); border-radius: 20px; }
+  & .phone-links { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+  & .phone-links > a { min-height: 44px; display: inline-flex; align-items: center; }
+  & .phone-summary { display: grid; gap: var(--space-2); padding: var(--space-4); border-radius: 12px; background: var(--surface-soft); }
+  & .phone-date { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--space-3); }
+  & summary { padding-block: var(--space-3); min-height: 44px; cursor: pointer; font-weight: 600; }
+  & details { border-block-start: 1px solid var(--line); }
+  & details > p, & li { margin-bottom: var(--space-3); max-width: 62ch; }
+  & ol { padding-inline-start: var(--space-5); }
+  & code { overflow-wrap: anywhere; white-space: normal; }
+  & .phone-grant { padding-top: var(--space-2); }
+  & .phone-grant .checkbox-label { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; cursor: pointer; }
+  & .phone-grant .checkbox-label input { flex: none; width: 20px; height: 20px; margin: 0; }
+  & .phone-grant p:empty { display: none; }
+  & .phone-matches { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  & .phone-matches button {
+    display: grid; width: 100%; gap: var(--space-1);
+    padding: var(--space-3) var(--space-4); text-align: left; border: none; border-radius: 0;
+    background: var(--surface); color: inherit; cursor: pointer;
+    &:is(:hover,:focus-visible,:active) { background: var(--surface-soft); outline-offset: -3px; }
+    & + button { border-top: 1px solid var(--line); }
+  }
+}
+@media (max-width: 540px) {
+  .page.phone-capture { gap: var(--space-2); }
+  .page.phone-capture :is(.phone-flow,.phone-review) { gap: var(--space-2); }
+  .page.phone-capture .phone-flow { padding: var(--space-4); }
+  .page.phone-capture .button.primary { scroll-margin-block-end: 112px; }
+  .page.phone-capture :is(input,select,textarea) { font-size: 16px; }
+  .page.phone-capture .phone-flow > .button.primary { margin-top: var(--space-3); }
+}
+@media (max-width: 379px) {
+  .page.phone-capture .phone-date { grid-template-columns: minmax(0,1fr); }
+}
