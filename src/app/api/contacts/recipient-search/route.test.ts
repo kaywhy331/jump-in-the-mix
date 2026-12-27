@@ -53,7 +53,14 @@ describe("recipient search by phone digits", () => {
 
   it("needs at least four digits before searching the stored digits", async () => {
     const where = await search("Bob 123");
-    expect(where.AND[1].OR).toHaveLength(3);
+    const text = { contains: "Bob 123", mode: "insensitive" };
+    expect(where.AND[1].OR).toEqual(expect.arrayContaining([
+      { displayName: text },
+      { company: text },
+      { emails: { some: { email: text } } },
+      { phones: { some: { phone: { contains: "Bob 123" } } } }
+    ]));
+    expect(mocks.findMany.mock.calls[0][0].select).toMatchObject({ displayName: true, company: true });
     expect(JSON.stringify(where)).not.toContain("normalized");
     // A query that cannot be a whole number never reads the region.
     expect(mocks.preference).not.toHaveBeenCalled();
