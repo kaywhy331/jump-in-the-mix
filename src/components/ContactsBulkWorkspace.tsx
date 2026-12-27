@@ -1,6 +1,7 @@
 "use client";
 
-import { contactCompany, contactLabel } from "@/lib/contact-identity";
+import { contactLabel } from "@/lib/contact-identity";
+import { ContactCompany } from "@/components/ContactCompany";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -254,10 +255,7 @@ export function ContactsBulkWorkspace({
       </div>}
       {contacts.length ? <div className="contact-list selectable-contact-list">{contacts.map((contact) => {
         const isSelected = selected.has(contact.id);
-        const company = contactCompany(contact);
-        const companyFirst = sort === "company" && Boolean(company);
-        const identity = <>{companyFirst ? company : contact.displayName}
-          {company && <span className="contact-company">{companyFirst ? contact.displayName : company}</span>}</>;
+        const identity = <>{contact.displayName}<ContactCompany contact={contact} /></>;
         const primaryEmail = contact.emails.find((item) => item.isPrimary)?.email ?? contact.emails[0]?.email;
         const primaryPhone = contact.phones.find((item) => item.isPrimary)?.phone ?? contact.phones[0]?.phone;
         // While selecting, a tap anywhere on the row ticks or unticks the person, as its checkbox does (D90); the checkbox itself

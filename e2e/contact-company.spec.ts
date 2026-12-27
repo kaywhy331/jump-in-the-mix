@@ -28,7 +28,7 @@ test.afterEach(async () => {
   await prisma.user.deleteMany({ where: { id: userId } });
 });
 
-test("sort by company, search coworkers and open the right contact", async ({ page }) => {
+test("keep the person first when sorting and searching by company", async ({ page }) => {
   const warnings: string[] = [];
   page.on("console", message => { if (message.type() === "error" && /hydrat/i.test(message.text())) warnings.push(message.text()); });
   await page.goto("/contacts");
@@ -36,13 +36,18 @@ test("sort by company, search coworkers and open the right contact", async ({ pa
   await expect(rows).toHaveCount(5);
   await expect(rows.filter({ hasText: "Bell Design" })).toHaveText("Bell Design");
   await expect(rows.filter({ hasText: "Alex Davis" })).toHaveText("Alex Davis");
+  const cedar = rows.filter({ hasText: "Cedar Lane" });
+  await expect(cedar).toHaveText(/Sam Rivera\s*Cedar Lane/);
+  await expect(cedar.locator(".contact-company")).toHaveText("Cedar Lane");
   await page.getByRole("combobox", { name: "Sort contacts" }).selectOption("company");
   await expect(page).toHaveURL(/sort=company/);
-  await expect(rows).toHaveText(["Bell Design", /Cedar Lane\s*Sam Rivera/, /Harbor Property Group\s*John Chen/, /Harbor Property Group\s*Sam Rivera/, "Alex Davis"]);
+  await expect(rows).toHaveText(["Bell Design", /Sam Rivera\s*Cedar Lane/, /John Chen\s*Harbor Property Group/, /Sam Rivera\s*Harbor Property Group/, "Alex Davis"]);
+  await expect(cedar.locator(".contact-company")).toHaveText("Cedar Lane");
   const search = page.getByRole("searchbox", { name: "Search contacts" });
   await search.fill("hArBor");
   await expect(rows).toHaveCount(2);
-  await expect(rows.first()).toHaveText(/Harbor Property Group\s*John Chen/);
+  await expect(rows.first()).toHaveText(/John Chen\s*Harbor Property Group/);
+  await expect(rows.locator(".contact-company")).toHaveText(["Harbor Property Group", "Harbor Property Group"]);
   await rows.filter({ hasText: "Sam Rivera" }).click();
   await expect(page.locator(".profile-identity .contact-company")).toHaveText("Harbor Property Group");
   await expect(page.locator(".profile-identity")).toContainText("Sam Rivera");
