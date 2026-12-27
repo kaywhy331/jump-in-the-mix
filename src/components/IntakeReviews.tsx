@@ -1,3 +1,4 @@
+import { contactLabel } from "@/lib/contact-identity";
 import Link from "next/link";
 import { TodayLink } from "@/components/TodayNavigation";
 import { journeyEventLabel } from "@/lib/journey-types";
@@ -33,14 +34,14 @@ export function IntakeReviewPanel({ review, viewOnly, basePath = "/contacts/revi
       // The first inquiry on Review inquiries carries the one filled button; with nobody to link, that is Create.
       const lead = !index && basePath === "/contacts/review", linkable = matches.some(contact => !contact.archivedAt);
       return <article className="intake-review" key={work.id} id={`receipt-${work.receiptId}`} data-work-item-id={work.id}>
-      <h3>{work.contactName}</h3><p>{sourceName} · {payload.email || "No email"} · {payload.phone || "No phone"}</p>
+      <h3>{contactLabel(work)}</h3><p>{sourceName} · {payload.email || "No email"} · {payload.phone || "No phone"}</p>
       <p className="muted-copy">{journeyEventLabel(payload.eventType)}. Accepting this inquiry applies your matching journey rules.</p>
       {payload.message && <p className="preserve-lines">{payload.message}</p>}
       <form action={reviewIntakeAction} className="form-stack">
         <input type="hidden" name="receiptId" value={work.receiptId} /><input type="hidden" name="returnTo" value={basePath} />
         <label className="field"><span>Matching contact</span><select name="contactId" defaultValue="" disabled={viewOnly} aria-describedby={viewOnly ? "review-view-only" : undefined}>
           <option value="">Choose a matching person</option>
-          {matches.filter(contact => !contact.archivedAt).map(contact => <option key={contact.id} value={contact.id}>{contact.displayName}</option>)}
+          {matches.filter(contact => !contact.archivedAt).map(contact => <option key={contact.id} value={contact.id}>{contactLabel(contact)}</option>)}
         </select></label>
         {matches.some(contact => contact.archivedAt) && <p className="muted-copy">An archived person matches these details. <Link className="inline-action" href="/contacts/archived">Restore them</Link> to link this inquiry, or create a separate contact if appropriate.</p>}
         {!matches.length && <p className="muted-copy">No matching contact is available. Create a separate contact or ignore this inquiry.</p>}

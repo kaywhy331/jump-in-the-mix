@@ -20,7 +20,7 @@ describe.skipIf(!local)("Journey roster with real memberships and pagination", (
     const template = await prisma.stepTemplate.create({ data: { workspaceId, name: "Text", channel: "SMS" } });
     const version = await prisma.stepVersion.create({ data: { stepTemplateId: template.id, version: 1, body: "Fixture" } });
     const mix = await prisma.mix.create({ data: { workspaceId, name: "Check-in", status: "ACTIVE", triggerMode: "MANUAL_START", steps: { create: { stepVersionId: version.id, dayOffset: 0, sortOrder: 1 } } }, include: { steps: true } }); mixId = mix.id;
-    await prisma.contact.createMany({ data: Array.from({ length: 55 }, (_, index) => ({ id: id(index), workspaceId: index === 54 ? otherWorkspaceId : workspaceId, displayName: `Person ${String(55-index).padStart(2,"0")}`, archivedAt: index === 53 ? new Date() : null })) });
+    await prisma.contact.createMany({ data: Array.from({ length: 55 }, (_, index) => ({ id: id(index), workspaceId: index === 54 ? otherWorkspaceId : workspaceId, displayName: `Person ${String(55-index).padStart(2,"0")}`, company: index === 1 || index >= 53 ? "Harbor Works" : null, archivedAt: index === 53 ? new Date() : null })) });
     await prisma.contactJourney.createMany({ data: Array.from({ length: 55 }, (_, index) => ({ contactId: id(index), workspaceId: index === 54 ? otherWorkspaceId : workspaceId, stageId: index === 54 ? otherStage.id : stageId })) });
     await prisma.jump.createMany({ data: Array.from({ length: 52 }, (_, index) => ({ workspaceId, contactId: id(index), mixId, mixStepId: mix.steps[0].id, stepVersionId: version.id, scheduledAt: new Date(dates.start.getTime() + (index-1)*86_400_000), uniquenessKey: `${prefix}-jump-${index}`, reason: "Roster fixture", templateSnapshot: {}, renderedSnapshot: {} })) });
     // A second, later follow-up must not count this overdue person twice.
@@ -39,6 +39,7 @@ describe.skipIf(!local)("Journey roster with real memberships and pagination", (
     expect(first.map(row => row.id)).toEqual(Array.from({ length: 50 }, (_, i) => id(i)));
     expect(second.map(row => row.id)).toEqual([id(50), id(51), id(52)]);
     expect(await journeyRosterIds({ ...input(), workspaceId: otherWorkspaceId })).toEqual([]);
+    expect(await journeyRosterIds({ ...input(), query: "hArBoR" })).toEqual([{ id: id(1) }]);
     expect(await journeyRosterIds({ ...input(), query: "Person 55" })).toEqual([{ id: id(0) }]);
     expect(await journeyRosterIds({ ...input(), query: "' OR 1=1 --" })).toEqual([]);
   });

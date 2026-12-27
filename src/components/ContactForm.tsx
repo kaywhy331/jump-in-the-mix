@@ -211,6 +211,7 @@ export function ContactForm({
             <div className="form-grid">
               <div className="field"><label htmlFor="firstName">First name</label><input id="firstName" name="firstName" autoComplete="given-name" defaultValue={contact?.firstName ?? ""} autoFocus {...invalid("firstName")} /><FieldError name="firstName" /></div>
               <div className="field"><label htmlFor="lastName">Last name</label><input id="lastName" name="lastName" autoComplete="family-name" defaultValue={contact?.lastName ?? ""} {...invalid("lastName")} /><FieldError name="lastName" /></div>
+              <div className="field full"><label htmlFor="company">Company</label><input id="company" name="company" autoComplete="organization" defaultValue={contact?.company ?? ""} {...invalid("company")} /><FieldError name="company" /></div>
               {/* Each add-another control sits under the fields it extends (JITM-08 §2.27). */}
               <div className="field-collection">
                 <input type="hidden" name="phonePrimaryIndex" value="0" />
@@ -227,7 +228,7 @@ export function ContactForm({
         </> : <div className="form-grid">
           <div className="field"><label htmlFor="firstName">First name</label><input id="firstName" name="firstName" autoComplete="given-name" defaultValue={contact?.firstName ?? ""} autoFocus {...invalid("firstName")} /><FieldError name="firstName" /></div>
           <div className="field"><label htmlFor="lastName">Last name <small>optional</small></label><input id="lastName" name="lastName" autoComplete="family-name" defaultValue={contact?.lastName ?? ""} {...invalid("lastName")} /><FieldError name="lastName" /></div>
-          <div className="field full"><label htmlFor="company">Company <small>optional</small></label><input id="company" name="company" defaultValue={contact?.company ?? ""} {...invalid("company")} /><FieldError name="company" /></div>
+          <div className="field full"><label htmlFor="company">Company <small>optional</small></label><input id="company" name="company" autoComplete="organization" defaultValue={contact?.company ?? ""} {...invalid("company")} /><FieldError name="company" /></div>
         </div>}
       </section>
 
@@ -283,7 +284,6 @@ export function ContactForm({
       <details className="contact-more-details" open={mode === "create" && Boolean(contact?.publicNotes) || undefined}><summary>{mode === "create" ? "More details" : "Addresses, tags, and notes"}</summary>
       {mode === "create" && <section className="card contact-editor-section">
           <div className="form-grid">
-              <div className="field full"><label htmlFor="company">Company</label><input id="company" name="company" autoComplete="organization" defaultValue={contact?.company ?? ""} {...invalid("company")} /><FieldError name="company" /></div>
             {groups.length > 0 && <label className="field"><span>Tag <small>optional</small></span><select name="groupIds" defaultValue=""><option value="">No tag yet</option>{groups.filter((group) => group.isActive).map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}</select></label>}
             {/* Dictate and its note sit under the field, so the label keeps its line on a phone. */}
             <div className="field full"><label htmlFor="publicNotes">Message context <small>optional · may appear in prepared messages</small></label><textarea id="publicNotes" name="publicNotes" defaultValue={contact?.publicNotes ?? ""} placeholder="Job, estimate, how you met, or anything worth remembering" /><VoiceNoteButton targetId="publicNotes" /></div>

@@ -1,3 +1,4 @@
+import { contactSearchFilters } from "@/lib/contact-identity";
 import { createHash } from "node:crypto";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -17,15 +18,15 @@ export class QuickCaptureError extends Error {
   constructor(message: string, public contacts: QuickCaptureContact[] = [], public receipt?: QuickCaptureReceipt) { super(message); }
 }
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
-const contactSelect = { id: true, displayName: true, archivedAt: true, emails: { select: { email: true }, orderBy: { isPrimary: "desc" as const }, take: 1 }, phones: { select: { phone: true }, orderBy: { isPrimary: "desc" as const }, take: 1 } };
-const candidate = (c: { id: string; displayName: string; archivedAt: Date | null; emails: { email: string }[]; phones: { phone: string }[] }): QuickCaptureContact => ({ id: c.id, displayName: c.displayName, archived: Boolean(c.archivedAt), email: c.emails[0]?.email ?? null, phone: c.phones[0]?.phone ?? null });
+const contactSelect = { id: true, displayName: true, company: true, archivedAt: true, emails: { select: { email: true }, orderBy: { isPrimary: "desc" as const }, take: 1 }, phones: { select: { phone: true }, orderBy: { isPrimary: "desc" as const }, take: 1 } };
+const candidate = (c: { id: string; displayName: string; company: string | null; archivedAt: Date | null; emails: { email: string }[]; phones: { phone: string }[] }): QuickCaptureContact => ({ id: c.id, displayName: c.displayName, company: c.company, archived: Boolean(c.archivedAt), email: c.emails[0]?.email ?? null, phone: c.phones[0]?.phone ?? null });
 
 export async function searchQuickCaptureContacts(workspaceId: string, query: string) {
   const q = query.trim().slice(0, 200);
   if (!q) return [];
   // A typed number finds the person under its canonical key or, for a row saved before the phone-key change, its old one.
   const phoneKeys = normalizePhone(q) ? phoneLookupKeys(q, await workspacePhoneRegion(prisma, workspaceId)) : [];
-  return (await prisma.contact.findMany({ where: { workspaceId, OR: [{ displayName: { contains: q, mode: "insensitive" } }, { emails: { some: { normalized: { contains: normalizeEmail(q) } } } }, ...phoneKeys.map((key) => ({ phones: { some: { normalized: { contains: key } } } }))] }, select: contactSelect, orderBy: [{ archivedAt: "asc" }, { displayName: "asc" }, { id: "asc" }], take: 10 })).map(candidate);
+  return (await prisma.contact.findMany({ where: { workspaceId, OR: [...contactSearchFilters(q), { emails: { some: { normalized: { contains: normalizeEmail(q) } } } }, ...phoneKeys.map((key) => ({ phones: { some: { normalized: { contains: key } } } }))] }, select: contactSelect, orderBy: [{ archivedAt: "asc" }, { displayName: "asc" }, { id: "asc" }], take: 10 })).map(candidate);
 }
 
 /** All selected records and the retry receipt commit together. Identity is supplied only by the authenticated route. */
@@ -53,14 +54,15 @@ export async function saveQuickCapture(context: { workspaceId: string; actorUser
       contactId = person.id;
       if (!data.note && !data.event && !data.followUp) throw new QuickCaptureError("Choose a note, event, or follow-up to save for this person.");
     } else {
-      const { name, phone, email, allowDuplicate } = data.person;
+      const { name, company, phone, email, allowDuplicate } = data.person;
+      const displayName = name || company || "";
       if (email && !isValidEmail(email)) throw new QuickCaptureError("Enter a valid email address or leave it blank.");
       if (phone && !normalizePhone(phone)) throw new QuickCaptureError("Enter a valid phone number or leave it blank.");
       const region = await workspacePhoneRegion(tx, workspaceId);
-      const matches = await tx.contact.findMany({ where: { workspaceId, OR: [{ displayName: { equals: name, mode: "insensitive" } }, ...(email ? [{ emails: { some: { normalized: normalizeEmail(email) } } }] : []), ...(phone ? [{ phones: { some: { normalized: { in: phoneLookupKeys(phone, region) } } } }] : [])] }, select: contactSelect, take: 10 });
+      const matches = await tx.contact.findMany({ where: { workspaceId, OR: [{ displayName: { equals: displayName, mode: "insensitive" } }, ...(email ? [{ emails: { some: { normalized: normalizeEmail(email) } } }] : []), ...(phone ? [{ phones: { some: { normalized: { in: phoneLookupKeys(phone, region) } } } }] : [])] }, select: contactSelect, take: 10 });
       if (matches.length && !allowDuplicate) throw new QuickCaptureError("There may already be a person with these details. Choose them, or confirm this is a different person.", matches.map(candidate));
-      const names = splitContactName(name);
-      const person = await tx.contact.create({ data: { workspaceId, displayName: name, ...names, ...(email ? { emails: { create: { email, normalized: normalizeEmail(email), isPrimary: true } } } : {}), ...(phone ? { phones: { create: { phone, normalized: canonicalPhoneKey(phone, region), isPrimary: true } } } : {}) } });
+      const names = name ? splitContactName(name) : { firstName: null, lastName: null };
+      const person = await tx.contact.create({ data: { workspaceId, displayName, company: company || null, ...names, ...(email ? { emails: { create: { email, normalized: normalizeEmail(email), isPrimary: true } } } : {}), ...(phone ? { phones: { create: { phone, normalized: canonicalPhoneKey(phone, region), isPrimary: true } } } : {}) } });
       contactId = person.id;
       await applyJourneyEvent(tx, { workspaceId, contactId, actorUserId, eventKey: `contact-created:${contactId}`, eventType: "CONTACT_RECEIVED", source: "Quick Add" });
       // A Mix the owner chose in the review starts for them, beside any Mix their Contact stage starts, or is refused

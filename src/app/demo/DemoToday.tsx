@@ -69,7 +69,7 @@ export function DemoToday({ list, selected, openPerson, change }: Props) {
       <button type="button" className="button" onClick={() => record(task, { status: "skipped" }, "Skipped this Beat")}><AppIcon name="skip" />Skip Beat</button>
     </div>;
     return <JumpCardFrame key={id} jumpId={id}>
-      <TodayTaskCard id={id} name={person.person} portrait={<DemoPortrait person={person.person} />} channel={step.stepVersion.stepTemplate.channel} directCall={call}
+      <TodayTaskCard id={id} name={person.person} company={person.company} portrait={<DemoPortrait person={person.person} />} channel={step.stepVersion.stepTemplate.channel} directCall={call}
         beatName={step.stepVersion.stepTemplate.name} mixName={mix.name} stage="Quote sent"
         phone={person.phone} email={person.email} notes={person.context} reason={person.label}
         snippet={draft.message} due={day ? undefined : "today"} dueLabel={task.time ? `${dayLabel(day)} · ${formatTimeLabel(task.time)}` : dayLabel(day)}

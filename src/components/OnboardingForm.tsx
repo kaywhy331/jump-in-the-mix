@@ -1,5 +1,7 @@
 "use client";
 
+import { CONTACT_NAME_MAX_LENGTH } from "@/lib/field-validation";
+import { contactLabel } from "@/lib/contact-identity";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DeviceContactQuickAdd } from "@/components/DeviceContactQuickAdd";
@@ -22,7 +24,7 @@ import type { JourneySetupValues } from "@/lib/journey-preferences";
 import { marketingScenario } from "@/lib/marketing-scenarios";
 import { splitContactName } from "@/lib/quick-add-capture";
 
-type ContactOption = { id: string; displayName: string; firstName: string | null; lastName: string | null; hasPhone: boolean; hasEmail: boolean };
+type ContactOption = { id: string; displayName: string; company?: string | null; firstName: string | null; lastName: string | null; hasPhone: boolean; hasEmail: boolean };
 
 /** Enter in a field moves to the next one: only Start starts the follow-up (JITM-09 §2.11). Enter that confirms IME text
  * is left alone; Safari sends it after composition ends, with keyCode 229. */
@@ -91,7 +93,9 @@ export function OnboardingForm({ userName, industry, timezone, today, locale, sc
   useEffect(() => {
     if (!switched.current) return;
     switched.current = false;
-    heading.current?.scrollIntoView({ block: "start" }); heading.current?.focus({ preventScroll: true });
+    // The Back button precedes the heading. Keep both visible after a long first step.
+    heading.current?.closest(".onboarding-card")?.scrollIntoView({ block: "start", behavior: "instant" });
+    heading.current?.focus({ preventScroll: true });
   }, [setupMode]);
   const [pipelineReview, setPipelineReview] = useState(Boolean(initialSetup.preferences.reviewedAt));
   const [businessType, setBusinessType] = useState(industry ?? "Home services");
@@ -102,9 +106,11 @@ export function OnboardingForm({ userName, industry, timezone, today, locale, sc
   useEffect(() => { setStandalone(window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true); }, []);
   const [contactId, setContactId] = useState("");
   const [personName, setPersonName] = useState("");
+  const [contactCompany, setContactCompany] = useState("");
+  const companyRef = useRef<HTMLInputElement>(null);
   // These are the first fields a new person meets: what they typed or chose before the page's code arrived stays.
   const nameRef = useRef<HTMLInputElement>(null), savedRef = useRef<HTMLSelectElement>(null);
-  useEffect(() => { if (nameRef.current?.value) setPersonName(nameRef.current.value); if (savedRef.current?.value) setContactId(savedRef.current.value); }, []);
+  useEffect(() => { if (nameRef.current?.value) setPersonName(nameRef.current.value); if (companyRef.current?.value) setContactCompany(companyRef.current.value); if (savedRef.current?.value) setContactId(savedRef.current.value); }, []);
   const [businessName, setBusinessName] = useState(company ?? "");
   const [signature, setSignature] = useState(smsSignature ?? userName);
   const [followUpDate, setFollowUpDate] = useState(today);
@@ -156,12 +162,16 @@ export function OnboardingForm({ userName, industry, timezone, today, locale, sc
       <input type="hidden" name="smsSignature" value={signature} />
       <fieldset className="onboarding-step-card" data-onboarding-step="0" hidden={step !== 0}>
         <legend tabIndex={-1}>{STEPS[0]}</legend>
-        {contacts.length > 0 && <label className="field"><span>Choose a saved person</span><select ref={savedRef} name="contactId" value={contactId} onChange={event => setContactId(event.target.value)}><option value="">Add someone new</option>{contacts.map(contact => <option key={contact.id} value={contact.id}>{contact.displayName}</option>)}</select></label>}
+        {contacts.length > 0 && <label className="field"><span>Choose a saved person</span><select ref={savedRef} name="contactId" value={contactId} onChange={event => setContactId(event.target.value)}><option value="">Add someone new</option>{contacts.map(contact => <option key={contact.id} value={contact.id}>{contactLabel(contact)}</option>)}</select></label>}
         {!contactId && <div className="form-grid onboarding-pair">
           <div className="field full"><label htmlFor="contactName">Name</label><input ref={nameRef} id="contactName" name="contactName" autoComplete="name" placeholder="Jordan Lee" required enterKeyHint="next" value={personName} onChange={event => setPersonName(event.target.value)} /></div>
           <div className="field"><label htmlFor="contactPhone">Mobile phone <small>optional</small></label><input ref={phoneRef} value={phone} onChange={event => setPhone(event.target.value)} id="contactPhone" name="contactPhone" inputMode="tel" autoComplete="tel" placeholder="(555) 555-0123" enterKeyHint="next" aria-describedby="contact-methods-help" /></div>
           <div className="field"><label htmlFor="contactEmail">Email <small>optional</small></label><input ref={emailRef} value={email} onChange={event => setEmail(event.target.value)} id="contactEmail" name="contactEmail" type={step === 0 ? "email" : "text"} inputMode="email" autoComplete="email" enterKeyHint="next" aria-describedby="contact-methods-help" /></div>
           <small id="contact-methods-help">{contactMethodsHint(firstChannel)}</small>
+          <div className="field full">
+            <label htmlFor="contactCompany">Their company <small>optional</small></label>
+            <input ref={companyRef} id="contactCompany" name="contactCompany" autoComplete="section-contact organization" maxLength={CONTACT_NAME_MAX_LENGTH} value={contactCompany} onChange={event => setContactCompany(event.target.value)} />
+          </div>
         </div>}
         <details className="onboarding-import">
           <summary>Have a list? Import a file</summary>
@@ -201,7 +211,7 @@ export function OnboardingForm({ userName, industry, timezone, today, locale, sc
             <small>Leave this blank to save the plan and add it in Today.</small>
           </label>)}
       {/* The preview loads while the first two steps are answered, so the last step opens with it. */}
-      <StarterPreview reason={selected === "suggested" ? scenario?.reason ?? reasons[0] : selected} businessType={businessType} scenarioId={selected === "suggested" ? scenario?.id : undefined} details={{ firstName, lastName, company: businessName, smsSignature: signature, ownerName: userName }} firstDate={followUpDate} timezone={selectedTimezone} locale={locale} onAvailable={onPreviewAvailable} onFirstChannel={onFirstChannel}>{signatureControl}</StarterPreview>
+      <StarterPreview reason={selected === "suggested" ? scenario?.reason ?? reasons[0] : selected} businessType={businessType} scenarioId={selected === "suggested" ? scenario?.id : undefined} details={{ firstName, lastName, contactCompany: saved ? saved.company : contactCompany, company: businessName, smsSignature: signature, ownerName: userName }} firstDate={followUpDate} timezone={selectedTimezone} locale={locale} onAvailable={onPreviewAvailable} onFirstChannel={onFirstChannel}>{signatureControl}</StarterPreview>
       </fieldset>
       <div className="setup-action">{step < 2
         ? <button key="continue" className="button primary" type="button" onClick={continueSetup}>{step === 0 ? "Set up business details" : "Review first follow-up"}</button>

@@ -1,3 +1,4 @@
+import { contactLabel } from "@/lib/contact-identity";
 import { commitContactImportBatch, findImportMatches } from "@/lib/contact-import-service";
 import type { ImportCommitResult, ImportMatch, ImportResolution } from "@/lib/contact-import-types";
 import { deviceContactToImportRecord, type DeviceContactInput } from "@/lib/device-contact";
@@ -6,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 export type QuickAddItemResult = {
   rowId: string;
   displayName: string;
+  company?: string | null;
   matchKind: ImportMatch["kind"];
   status: ImportCommitResult["status"];
   message: string;
@@ -79,10 +81,11 @@ export async function quickAddDeviceContacts(input: {
     return {
       rowId: record.rowId,
       displayName: record.displayName ?? record.firstName ?? record.emails[0]?.value ?? record.phones[0]?.value ?? "Unnamed Contact",
+      company: record.company,
       matchKind: match.kind,
       status: result.status,
       message: result.message,
-      existingContactName: match.candidates[0]?.displayName ?? null
+      existingContactName: match.candidates[0] ? contactLabel(match.candidates[0]) : null
     };
   });
 

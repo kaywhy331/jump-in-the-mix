@@ -40,7 +40,7 @@ export async function intakeMatches(tx: Prisma.TransactionClient, workspaceId: s
   if (data.email) conditions.push({ emails: { some: { normalized: data.email } } });
   if (data.phone) conditions.push({ phones: { some: { normalized: { in: phoneLookupKeys(data.phone, await workspacePhoneRegion(tx, workspaceId)) } } } });
   if (identity) conditions.push({ id: identity.contactId });
-  return conditions.length ? tx.contact.findMany({ where: { workspaceId, OR: conditions }, select: { id: true, displayName: true, archivedAt: true }, take: 21 }) : [];
+  return conditions.length ? tx.contact.findMany({ where: { workspaceId, OR: conditions }, select: { id: true, displayName: true, company: true, archivedAt: true }, take: 21 }) : [];
 }
 
 type IntakeSource = { id: string; workspaceId: string; name: string; kind: string; newContactPlacement: "NONE" | "MIX" | "ASK" | null; newContactMixId: string | null };

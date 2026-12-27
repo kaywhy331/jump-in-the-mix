@@ -56,7 +56,7 @@ test.afterEach(async () => {
 });
 
 async function chooseContact(page: Page, contact: { displayName: string; emails: { email: string }[] }) {
-  await page.getByRole("combobox", { name: "Person 1: name, email, or phone" }).fill(contact.displayName);
+  await page.getByRole("combobox", { name: "Person 1: name, company, email or phone" }).fill(contact.displayName);
   await page.getByRole("option", { name: new RegExp(contact.emails[0].email) }).click();
 }
 

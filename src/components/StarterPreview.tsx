@@ -54,8 +54,11 @@ export function StarterPreview({ reason, businessType, scenarioId, details, firs
   // The form's contact hint names what the first Beat needs: a mobile number for a text, an email address for an email.
   useEffect(() => { onFirstChannel?.(first?.channel ?? null); }, [first?.channel, onFirstChannel]);
   const person = details.firstName.trim();
+  const { standIns } = onboardingPreviewValues(details);
+  const hasMissingDetails = first && [first.subject, first.body ?? first.script].some(source =>
+    source && [...standIns].some(token => source.includes(token)));
   return <section className="onboarding-preview" aria-label="Preview of the first follow-up">
-    <h2>{person ? `${person}’s first follow-up` : "Their first follow-up"}</h2>
+    <h2>{person ? `${person}’s first follow-up` : "Their first follow-up"}{details.contactCompany?.trim() && <span className="contact-company">{details.contactCompany}</span>}</h2>
     {failed === key ? <p id="starter-preview-status" role="alert">The preview is unavailable. <button type="button" className="text-button" onClick={() => { setFailed(""); setRetry(value => value + 1); }}>Retry preview</button></p> : !preview || !first ? <p id="starter-preview-status" role="status">Preparing the preview…</p> : <>
       <h3>{preview.title}</h3>
       {scenarioId && <p className="onboarding-preview-note">{later.length
@@ -67,7 +70,7 @@ export function StarterPreview({ reason, businessType, scenarioId, details, firs
       <p className="speech-bubble onboarding-preview-message"><Message source={first.body ?? first.script ?? ""} details={details} /></p>
       {children}
       {later.length > 0 && <ol className="onboarding-preview-later" aria-label="Then">{later.map((step, index) => <li key={index}>Then {CHANNEL_LABEL[step.channel]?.toLowerCase() ?? "call"}: <strong>{step.name}</strong><When at={dated ? step.at : null} timezone={timezone} locale={locale} /></li>)}</ol>}
-      <p className="onboarding-preview-note">{onboardingPreviewValues(details).standIns.size ? "Highlighted words fill in when you add those details. " : ""}You review each message in Today before you send it.</p>
+      <p className="onboarding-preview-note">{hasMissingDetails ? "Highlighted words fill in when you add those details. " : ""}You review each message in Today before you send it.</p>
     </>}
     <input type="hidden" name="starterPreviewAvailable" value={available ? "1" : "0"} data-form-guard-ignore />
   </section>;

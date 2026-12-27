@@ -1,3 +1,4 @@
+import { contactSearchFilters } from "@/lib/contact-identity";
 import { NeedsReviewLink } from "@/components/IntakeReviews";
 import { readIntakeReviewCount } from "@/lib/intake-review-reader";
 import { contactDueLabel } from "@/lib/contact-profile-view";
@@ -156,7 +157,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
   const importBatchId = params.importBatch?.trim() ?? "";
   const requestedPage = Number(params.page ?? "1");
   const requestedSort = params.sort ?? (selectedView ? savedViewValue(selectedView.query, "sort") : "last-name");
-  const sort = ["last-name", "updated", "newest"].includes(requestedSort) ? requestedSort : "name";
+  const sort = ["last-name", "company", "updated", "newest"].includes(requestedSort) ? requestedSort : "name";
   let page = Number.isInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, 10_000) : 1;
   const intent = params.intent === "important-date" || params.intent === "one-time-jump" || params.intent === "log-note" ? params.intent : undefined;
 
@@ -190,8 +191,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
     ...(groupId ? { groupMemberships: { some: { groupId } } } : {}),
     ...(q ? {
       OR: [
-        { displayName: { contains: q, mode: "insensitive" } },
-        { company: { contains: q, mode: "insensitive" } },
+        ...contactSearchFilters(q),
         { publicNotes: { contains: q, mode: "insensitive" } },
         { privateNotes: { contains: q, mode: "insensitive" } },
         { emails: { some: { email: { contains: q, mode: "insensitive" } } } },
@@ -223,7 +223,8 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
         jumpDates: { where: { isActive: true }, include: { dateType: true }, orderBy: { dateValue: "asc" } },
         relationshipState: { select: { preferredChannel: true, priority: true, doNotContact: true } }
       },
-      orderBy: sort === "last-name" ? [{ lastName: { sort: "asc", nulls: "last" } }, { displayName: "asc" }, { id: "asc" }] : sort === "updated" ? [{ updatedAt: "desc" }, { id: "asc" }] : sort === "newest" ? [{ createdAt: "desc" }, { id: "asc" }] : [{ displayName: "asc" }, { id: "asc" }],
+      orderBy: sort === "company" ? [{ company: { sort: "asc", nulls: "last" } }, { displayName: "asc" }, { id: "asc" }]
+        : sort === "last-name" ? [{ lastName: { sort: "asc", nulls: "last" } }, { displayName: "asc" }, { id: "asc" }] : sort === "updated" ? [{ updatedAt: "desc" }, { id: "asc" }] : sort === "newest" ? [{ createdAt: "desc" }, { id: "asc" }] : [{ displayName: "asc" }, { id: "asc" }],
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE
     }),

@@ -3,7 +3,7 @@ import { formatDateTime, type DisplayFormatPreferences } from "@/lib/format";
 export type NextActionKind = "follow-up" | "outcome" | "commitment" | "appointment" | "repair" | "intake-review";
 export type NextActionCandidate = {
   /** The obligation's identity, shared by every representation of that obligation. */
-  id: string; contactId: string | null; contactName: string; kind: NextActionKind;
+  id: string; contactId: string | null; contactName: string; company?: string | null; kind: NextActionKind;
   title: string; detail: string; href: string; action: string;
   dueAt: string | null; updatedAt: string;
   /** A commitment's saved timezone, retained for its upcoming queue entry. */

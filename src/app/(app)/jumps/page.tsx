@@ -1,3 +1,4 @@
+import { contactLabel, contactSearchFilters } from "@/lib/contact-identity";
 import { NeedsReviewLink } from "@/components/IntakeReviews";
 import { WorkflowAttention, UpcomingWorkflowCommitments } from "@/components/WorkflowAttention";
 import { readNextActions, nextActionAttention } from "@/lib/next-action-reader";
@@ -155,7 +156,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const [outcomeRecorded, invitationsToSend] = await Promise.all([
     invitations && !promptDismissed ? hasRecordedOutcome(workspace.id) : false,
     // Prepared personal invitations wait here until the owner sends them from their own email or text app.
-    impersonation ? [] : prisma.jump.findMany({ where: { workspaceId: workspace.id, status: "PENDING", accessInvite: { is: { inviterUserId: user.id, acceptedAt: null, revokedAt: null } } }, select: { id: true, contact: { select: { displayName: true } }, accessInvite: { select: { recipientEmail: true, recipientPhone: true } } }, orderBy: [{ scheduledAt: "asc" }, { id: "asc" }], take: 3 })
+    impersonation ? [] : prisma.jump.findMany({ where: { workspaceId: workspace.id, status: "PENDING", accessInvite: { is: { inviterUserId: user.id, acceptedAt: null, revokedAt: null } } }, select: { id: true, contact: { select: { displayName: true, company: true } }, accessInvite: { select: { recipientEmail: true, recipientPhone: true } } }, orderBy: [{ scheduledAt: "asc" }, { id: "asc" }], take: 3 })
   ]);
   const displayPreferences = await displayPreferencesForUser(user.id);
   const timezone = displayPreferences.timeZone;
@@ -187,7 +188,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
 
   const where: Prisma.JumpWhereInput = params.jump ? { workspaceId: workspace.id, id: params.jump.slice(0, 120) } : { workspaceId: workspace.id, ...(params.jump ? { id: params.jump.slice(0, 120) } : {}), AND: [statusWhere, dateWhere, channelWhere,
     ...(priority === "overdue" ? [{ status: "PENDING" as const, scheduledAt: { lt: startToday } }] : []),
-    ...(query ? [{ OR: [{ contact: { displayName: { contains: query, mode: "insensitive" as const } } }, { mix: { name: { contains: query, mode: "insensitive" as const } } }, { reason: { contains: query, mode: "insensitive" as const } }] }] : [])
+    ...(query ? [{ OR: [{ contact: { OR: contactSearchFilters(query) } }, { mix: { name: { contains: query, mode: "insensitive" as const } } }, { reason: { contains: query, mode: "insensitive" as const } }] }] : [])
   ] };
   // Observe preparation first so a just-finished job cannot report ready beside an older list.
   const preparation = await readPreparationStatus(workspace.id);
@@ -487,7 +488,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     return (
       <JumpWorkflowCard displayPreferences={displayPreferences} nextScheduledLabel={nextScheduled ? formatDateTime(nextScheduled.scheduledAt, displayPreferences) : undefined} jumpId={followUp.id} contactName={followUp.contact.displayName} revision={followUp.updatedAt.toISOString()} key={followUp.id}>
         <TodayTaskCard
-          id={followUp.id} name={followUp.contact.displayName} channel={followUpChannel} directCall={directCall}
+          id={followUp.id} name={followUp.contact.displayName} company={followUp.contact.company} channel={followUpChannel} directCall={directCall}
           beatName={followUp.mix.source === "ONE_TIME" ? undefined : followUp.stepVersion.stepTemplate.name}
           mixName={mixShown ? followUp.mix.name : undefined} stage={followUp.contact.journey?.stage.name}
           phone={phone} email={email} notes={followUp.contact.publicNotes} reason={reason} snippet={snippet}
@@ -557,7 +558,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   // The day's result: who was contacted, once nothing is left to do (JITM-08 §2.51).
   const dayDone = plainDueView && !planReady && !currentCursor && attentionCount === 0 && completedTodayCount > 0 && Boolean(workflowAttention && !workflowAttention.total);
   const [contactedToday, finishedEver, megaMixes] = dayDone ? await Promise.all([
-    prisma.jump.findMany({ where: { workspaceId: workspace.id, status: "DONE", completedAt: { gte: startToday, lt: endToday }, OR: [{ completionMethod: null }, { completionMethod: { notIn: UNREACHED_COMPLETIONS } }] }, select: { id: true, contactId: true, completedAt: true, contact: { select: { displayName: true } } }, orderBy: { completedAt: "asc" }, take: 60 }),
+    prisma.jump.findMany({ where: { workspaceId: workspace.id, status: "DONE", completedAt: { gte: startToday, lt: endToday }, OR: [{ completionMethod: null }, { completionMethod: { notIn: UNREACHED_COMPLETIONS } }] }, select: { id: true, contactId: true, completedAt: true, contact: { select: { displayName: true, company: true } } }, orderBy: { completedAt: "asc" }, take: 60 }),
     prisma.jump.count({ where: { workspaceId: workspace.id, status: "DONE" } }),
     prisma.megaMixPipeline.count({ where: { workspaceId: workspace.id } }).catch(() => 1)
   ]) : [[], 0, 1];
@@ -602,8 +603,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       <UrlErrorNotice params={params} viewer={session} />
       </>}
       attentionLink={(!workflowAttention || workflowAttention.total > 0) && <a className="text-button" href="#needs-your-input">Needs your input{workflowAttention ? ` · ${workflowAttention.total}` : ""}</a>}
-      tools={!firstPersonNeeded && <div className="today-header-tools"><Sheet trigger={<button className={query ? "icon-button today-search-trigger active" : "icon-button today-search-trigger"} type="button" aria-label={query ? `Search: ${query}` : "Search Today"}><AppIcon name="search" /></button>} title="Search Today" description="Find a person, Mix, or reason.">
-          <form action="/jumps" className="search-row" role="search"><label className="field"><span>Find a person, Mix, or reason</span><input type="search" name="q" autoFocus defaultValue={query} maxLength={160} placeholder="Search this follow-up view" /></label>{[...viewParams].filter(([name]) => name !== "q").map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}<button className="button primary" type="submit"><AppIcon name="search" />Search</button></form>
+      tools={!firstPersonNeeded && <div className="today-header-tools"><Sheet trigger={<button className={query ? "icon-button today-search-trigger active" : "icon-button today-search-trigger"} type="button" aria-label={query ? `Search: ${query}` : "Search Today"}><AppIcon name="search" /></button>} title="Search Today">
+          <form action="/jumps" className="search-row" role="search"><label className="field"><span>Name, company, Mix or reason</span><input type="search" name="q" autoFocus defaultValue={query} maxLength={160} /></label>{[...viewParams].filter(([name]) => name !== "q").map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}<button className="button primary" type="submit"><AppIcon name="search" />Search</button></form>
           {query && <TodayLink className="button" href={`/jumps?${new URLSearchParams([...viewParams].filter(([name]) => name !== "q"))}`}>Clear search</TodayLink>}
         </Sheet>
         <Sheet trigger={<button className={activeFilterCount ? "button filter-trigger active" : "button filter-trigger"} type="button"><AppIcon name="filter" />Filter{activeFilterCount ? ` ${activeFilterCount}` : ""}</button>} title="Filter Today" description="Changes apply as soon as you choose them.">
@@ -623,9 +624,9 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           : <Link className="button primary" href={`/contacts/${plan[0].contactId}/edit?returnTo=${encodeURIComponent(`/jumps?jump=${plan[0].id}&range=all`)}`}>Add {firstNeedsEmail ? "an email address" : "a phone number"}</Link>}
       </ResultCard>}
       {dayDone && <ResultCard id="day-done" title="You’re done for today" items={[
-        ...reachedToday.slice(0, 5).map(item => ({ id: item.id, icon: "check" as const, done: true, title: item.contact.displayName, detail: `Contacted at ${formatTime(item.completedAt!, displayPreferences)}` })),
+        ...reachedToday.slice(0, 5).map(item => ({ id: item.id, icon: "check" as const, done: true, title: contactLabel(item.contact), detail: `Contacted at ${formatTime(item.completedAt!, displayPreferences)}` })),
         ...(reachedToday.length > 5 ? [{ id: "more", icon: "people" as const, title: `And ${reachedToday.length - 5} more` }] : []),
-        ...(nextLater ? [{ id: "next", icon: "calendar" as const, title: `Next: ${nextLater.contactName}`, detail: `${nextLater.title} · ${nextActionTime(nextLater, nextActions, displayPreferences)}` }] : [])
+        ...(nextLater ? [{ id: "next", icon: "calendar" as const, title: `Next: ${contactLabel(nextLater)}`, detail: `${nextLater.title} · ${nextActionTime(nextLater, nextActions, displayPreferences)}` }] : [])
       ]}>
         {megaMixNextStep && <Link href={megaMixNextStep.blueprint ? `/templates/journeys?journey=${encodeURIComponent(megaMixNextStep.blueprint.id)}` : "/templates/journeys"}>{megaMixNextStep.blueprint ? `Set up the ${megaMixNextStep.blueprint.name} Mega-Mix` : "Choose a complete Mega-Mix"}</Link>}
       </ResultCard>}
@@ -637,7 +638,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       {unlistedInvitations.length > 0 && <section className="invite-send" aria-labelledby="invite-send-heading">
         <div className="invite-send-head"><AppIcon name="gift" /><div><h2 id="invite-send-heading">{unlistedInvitations.length === 1 ? "1 invitation ready to send" : `${unlistedInvitations.length} invitations ready to send`}</h2><p>Not sent yet. Open each one and send it from your own email or text app.</p></div></div>
         <ul className="invite-send-list">{unlistedInvitations.map(item => {
-          const name = item.contact.displayName, address = item.accessInvite?.recipientEmail ?? item.accessInvite?.recipientPhone ?? "";
+          const name = contactLabel(item.contact), address = item.accessInvite?.recipientEmail ?? item.accessInvite?.recipientPhone ?? "";
           return <li key={item.id}><span className="invite-person"><strong>{name}</strong><small>{address}</small></span><Link className="button small primary" href={`/jumps?jump=${item.id}&range=all#jump-${item.id}`} aria-label={`Review and send the invitation to ${name}`}>Review and send</Link></li>;
         })}</ul>
       </section>}

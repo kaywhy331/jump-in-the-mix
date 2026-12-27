@@ -129,7 +129,7 @@ export function Planner({ mode, date, today, locale, zone, cookie, previous, nex
           <input type="hidden" name="view" value={mode} />
           <input type="hidden" name="filter" value={filter} />
           <label className="field"><span>Starting date</span><input type="date" name="date" defaultValue={date} required /></label>
-          <label className="field"><span>Find an event</span><input type="search" name="eventq" defaultValue={search} maxLength={160} /></label>
+          <label className="field"><span>Find an event</span><input type="search" name="eventq" placeholder="Event, name or company" defaultValue={search} maxLength={160} /></label>
           <button className="button">Show dates</button>
         </form>
       </details>

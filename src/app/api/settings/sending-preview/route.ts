@@ -1,3 +1,4 @@
+import { contactLabel } from "@/lib/contact-identity";
 import { isAutomaticDeliveryWindowChoice } from "@/lib/automatic-delivery-window-options";
 import { NextResponse } from "next/server";
 import { getCurrentSession } from "@/lib/auth";
@@ -42,7 +43,7 @@ export async function GET(request: Request) {
   const where: Prisma.JumpWhereInput = { workspaceId, status: "PENDING", accessInviteId: null, scheduledAt: { lte: latestBase }, createdAt: { lte: latestBase }, drafts: { none: {} }, contact: { archivedAt: null, OR: [{ relationshipState: null }, { relationshipState: { doNotContact: false } }] }, stepVersion: { stepTemplate: { channel: { in: channels } } }, AND: [{ OR: [{ appointmentBindingId: null }, { appointmentBinding: { automaticDelivery: true } }] }, { OR: [{ selectedFamily: null }, { selectedFamily: "EMAIL", stepVersion: { stepTemplate: { channel: "EMAIL" } } }, { selectedFamily: "TEXT", stepVersion: { stepTemplate: { channel: "SMS" } } }] }] };
   const count = await prisma.jump.count({ where }); const pages = Math.max(1, Math.ceil(count / PAGE_SIZE)); const page = Math.min(pages, Math.max(1, Number.parseInt(query.get("page") ?? "1", 10) || 1));
   const [rows, scheduling, timezone] = await Promise.all([
-    prisma.jump.findMany({ where, orderBy: [{ scheduledAt: "asc" }, { id: "asc" }], take: PAGE_SIZE, skip: (page - 1) * PAGE_SIZE, select: { id: true, renderedSnapshot: true, scheduledAt: true, createdAt: true, reason: true, manualOnly: true, mixId: true, contactId: true, appointmentBindingId: true, mix: { select: { status: true } }, workflowInstance: { select: { status: true, state: true } }, contact: { select: { displayName: true, emails: { select: { email: true }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }], take: 1 }, phones: { select: { phone: true }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }], take: 1 } } }, stepVersion: { select: { stepTemplate: { select: { channel: true } } } } } }),
+    prisma.jump.findMany({ where, orderBy: [{ scheduledAt: "asc" }, { id: "asc" }], take: PAGE_SIZE, skip: (page - 1) * PAGE_SIZE, select: { id: true, renderedSnapshot: true, scheduledAt: true, createdAt: true, reason: true, manualOnly: true, mixId: true, contactId: true, appointmentBindingId: true, mix: { select: { status: true } }, workflowInstance: { select: { status: true, state: true } }, contact: { select: { displayName: true, company: true, emails: { select: { email: true }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }], take: 1 }, phones: { select: { phone: true }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }], take: 1 } } }, stepVersion: { select: { stepTemplate: { select: { channel: true } } } } } }),
     prisma.workspacePreference.findUnique({ where: { workspaceId } }), timezoneForWorkspace(workspaceId)
   ]);
   const avoidAppointments = Boolean(scheduling && readJourneyPreferences(scheduling.journeyPreferences)?.avoidAppointments);
@@ -60,7 +61,7 @@ export async function GET(request: Request) {
     const blockedReason = holdReason(row, stop)
       ?? (attempted.has(row.id) ? "An earlier delivery attempt is recorded. Review its status; this message will not be sent again automatically." : !recipient ? "Missing recipient" : !preparedDelivery(row.renderedSnapshot, channel) ? "Prepared message is missing or incomplete" : channel === "EMAIL" ? (!automaticEmailConfigured() ? "Automatic email is unavailable" : null) : (!automaticSmsConfigured() ? "Automatic text is unavailable" : null))
       ?? (!window.opensAt ? "No time inside your working hours was found" : null);
-    return { blockedReason, id: row.id, name: row.contact.displayName, reason: row.reason, channel, recipient: recipient ?? null, earliestAt: blockedReason || !window.opensAt ? null : window.opensAt.toISOString() };
+    return { blockedReason, id: row.id, name: contactLabel(row.contact), reason: row.reason, channel, recipient: recipient ?? null, earliestAt: blockedReason || !window.opensAt ? null : window.opensAt.toISOString() };
   });
   return NextResponse.json({ items, count, page, pages, timezone, observedAt: now.toISOString() }, { headers });
 }
